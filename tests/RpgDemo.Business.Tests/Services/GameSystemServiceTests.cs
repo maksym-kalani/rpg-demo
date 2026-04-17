@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using RpgDemo.Business.Models;
 using RpgDemo.Business.Services;
 using RpgDemo.Data;
 using RpgDemo.Data.Entities;
@@ -73,9 +72,7 @@ public class GameSystemServiceTests : IDisposable
     [Fact]
     public async Task CreateAsync_WhenCalled_AddsToDbAndSetsIdAndCreatedAt()
     {
-        var model = new GameSystemModel { Name = "Shadowrun", Description = "Cyberpunk RPG" };
-
-        var result = await _service.CreateAsync(model);
+        var result = await _service.CreateAsync("Shadowrun", "Cyberpunk RPG", null);
 
         Assert.NotEqual(Guid.Empty, result.Id);
         Assert.NotEqual(default, result.CreatedAt);
@@ -94,10 +91,7 @@ public class GameSystemServiceTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
-        var result = await _service.UpdateAsync(id, new GameSystemModel
-        {
-            Name = "New Name", Description = "New Desc", CoverImageUrl = "https://example.com/img.png"
-        });
+        var result = await _service.UpdateAsync(id, "New Name", "New Desc", "https://example.com/img.png");
 
         Assert.NotNull(result);
         Assert.Equal("New Name", result.Name);
@@ -108,7 +102,7 @@ public class GameSystemServiceTests : IDisposable
     [Fact]
     public async Task UpdateAsync_WhenItemNotFound_ReturnsNull()
     {
-        var result = await _service.UpdateAsync(Guid.NewGuid(), new GameSystemModel { Name = "X" });
+        var result = await _service.UpdateAsync(Guid.NewGuid(), "X", null, null);
 
         Assert.Null(result);
     }

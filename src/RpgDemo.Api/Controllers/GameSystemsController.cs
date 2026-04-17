@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RpgDemo.Business.Interfaces;
-using RpgDemo.Business.Models;
+using RpgDemo.Mappers;
+using RpgDemo.Models;
 
 namespace RpgDemo.Controllers;
 
@@ -9,36 +10,38 @@ namespace RpgDemo.Controllers;
 public class GameSystemsController(IGameSystemService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<GameSystemModel>>> GetAll()
+    public async Task<ActionResult<List<GameSystemResponse>>> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
-        return await service.GetAllAsync();
+        var entities = await service.GetAllAsync(page, pageSize, ct);
+        return entities.Select(e => e.ToResponse()).ToList();
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<GameSystemModel>> GetById(Guid id)
+    public async Task<ActionResult<GameSystemResponse>> GetById(Guid id, CancellationToken ct)
     {
-        var result = await service.GetByIdAsync(id);
-        return result is null ? NotFound() : result;
+        var entity = await service.GetByIdAsync(id, ct);
+        return entity is null ? NotFound() : entity.ToResponse();
     }
 
     [HttpPost]
-    public async Task<ActionResult<GameSystemModel>> Create(GameSystemModel model)
+    public async Task<ActionResult<GameSystemResponse>> Create(CreateGameSystemRequest request, CancellationToken ct)
     {
-        var created = await service.CreateAsync(model);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        var created = await service.CreateAsync(request.Name, request.Description, request.CoverImageUrl, ct);
+        var response = created.ToResponse();
+        return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<GameSystemModel>> Update(Guid id, GameSystemModel model)
+    public async Task<ActionResult<GameSystemResponse>> Update(Guid id, UpdateGameSystemRequest request, CancellationToken ct)
     {
-        var result = await service.UpdateAsync(id, model);
-        return result is null ? NotFound() : result;
+        var updated = await service.UpdateAsync(id, request.Name, request.Description, request.CoverImageUrl, ct);
+        return updated is null ? NotFound() : updated.ToResponse();
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var deleted = await service.DeleteAsync(id);
+        var deleted = await service.DeleteAsync(id, ct);
         return deleted ? NoContent() : NotFound();
     }
 }
