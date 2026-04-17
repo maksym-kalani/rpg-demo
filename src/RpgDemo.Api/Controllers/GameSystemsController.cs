@@ -5,7 +5,7 @@ using RpgDemo.Business.Models.GameSystem;
 namespace RpgDemo.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/game-systems")]
 public class GameSystemsController(IGameSystemService service) : ControllerBase
 {
     [HttpGet]
