@@ -1,7 +1,7 @@
 using RpgDemo.Data.Entities;
-using RpgDemo.Models;
+using RpgDemo.Business.Models.GameSystem;
 
-namespace RpgDemo.Mappers;
+namespace RpgDemo.Business.Mappers;
 
 public static class GameSystemMapper
 {

@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using RpgDemo.Business.Interfaces;
-using RpgDemo.Mappers;
-using RpgDemo.Models;
+using RpgDemo.Business.Models.GameSystem;
 
 namespace RpgDemo.Controllers;
 
@@ -12,30 +11,28 @@ public class GameSystemsController(IGameSystemService service) : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<GameSystemResponse>>> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
-        var entities = await service.GetAllAsync(page, pageSize, ct);
-        return entities.Select(e => e.ToResponse()).ToList();
+        return await service.GetAllAsync(page, pageSize, ct);
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<GameSystemResponse>> GetById(Guid id, CancellationToken ct)
     {
-        var entity = await service.GetByIdAsync(id, ct);
-        return entity is null ? NotFound() : entity.ToResponse();
+        var result = await service.GetByIdAsync(id, ct);
+        return result is null ? NotFound() : result;
     }
 
     [HttpPost]
     public async Task<ActionResult<GameSystemResponse>> Create(CreateGameSystemRequest request, CancellationToken ct)
     {
-        var created = await service.CreateAsync(request.Name, request.Description, request.CoverImageUrl, ct);
-        var response = created.ToResponse();
-        return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
+        var created = await service.CreateAsync(request, ct);
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<GameSystemResponse>> Update(Guid id, UpdateGameSystemRequest request, CancellationToken ct)
     {
-        var updated = await service.UpdateAsync(id, request.Name, request.Description, request.CoverImageUrl, ct);
-        return updated is null ? NotFound() : updated.ToResponse();
+        var result = await service.UpdateAsync(id, request, ct);
+        return result is null ? NotFound() : result;
     }
 
     [HttpDelete("{id:guid}")]

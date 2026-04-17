@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace RpgDemo.Models;
+namespace RpgDemo.Business.Models.GameSystem;
 
 public class UpdateGameSystemRequest
 {
