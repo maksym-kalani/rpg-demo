@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using RpgDemo.Business.Models;
 using RpgDemo.Business.Services;
 using RpgDemo.Data;
@@ -18,7 +19,7 @@ public class GameSystemServiceTests : IDisposable
             .Options;
 
         _context = new AppDbContext(options);
-        _service = new GameSystemService(_context);
+        _service = new GameSystemService(_context, NullLogger<GameSystemService>.Instance);
     }
 
     public void Dispose()
