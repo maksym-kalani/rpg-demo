@@ -1,6 +1,0 @@
-@RpgDemo_HostAddress = http://localhost:8080
-
-GET {{RpgDemo_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
