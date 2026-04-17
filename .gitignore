@@ -5,3 +5,8 @@ riderModule.iml
 /_ReSharper.Caches/
 .devenv/
 .idea/
+*.DotSettings.user
+.devenv.flake.nix
+.direnv/
+*.user
+appsettings.*.local.json
