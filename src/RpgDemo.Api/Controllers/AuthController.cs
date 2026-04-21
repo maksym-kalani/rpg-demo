@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using RpgDemo.Business.Exceptions;
 using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Models.Auth;
 
@@ -16,7 +15,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request)
     {
         var response = await authService.RegisterAsync(request);
-        return Ok(response);
+        return StatusCode(StatusCodes.Status201Created, response);
     }
 
     [AllowAnonymous]

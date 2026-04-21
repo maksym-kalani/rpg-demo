@@ -172,9 +172,12 @@ public class AuthServiceTests : IDisposable
         Assert.NotEmpty(response.AccessToken);
         Assert.NotEqual("old-token", response.RefreshToken);
 
-        // Old revoked token is cleaned up; only the new token remains
-        Assert.Null(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("old-token")));
-        Assert.Single(_context.RefreshTokens);
+        // Old token is revoked with Rotated reason but preserved for reuse detection
+        var oldRevoked = await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("old-token"));
+        Assert.NotNull(oldRevoked);
+        Assert.NotNull(oldRevoked.RevokedAt);
+        Assert.Equal(RevokeReason.Rotated, oldRevoked.RevokeReason);
+        Assert.Equal(2, await _context.RefreshTokens.CountAsync());
     }
 
     [Fact]
@@ -191,7 +194,8 @@ public class AuthServiceTests : IDisposable
             UserId = "user-1",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
             CreatedAt = DateTime.UtcNow,
-            RevokedAt = DateTime.UtcNow.AddMinutes(-5)
+            RevokedAt = DateTime.UtcNow.AddMinutes(-5),
+            RevokeReason = RevokeReason.Rotated
         });
 
         _context.RefreshTokens.Add(new RefreshToken
@@ -262,7 +266,7 @@ public class AuthServiceTests : IDisposable
             CreatedAt = DateTime.UtcNow.AddDays(-8)
         });
 
-        // Previously revoked token (should be cleaned up)
+        // Previously user-revoked token (should be cleaned up)
         _context.RefreshTokens.Add(new RefreshToken
         {
             Id = Guid.NewGuid(),
@@ -270,7 +274,8 @@ public class AuthServiceTests : IDisposable
             UserId = "user-1",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
             CreatedAt = DateTime.UtcNow,
-            RevokedAt = DateTime.UtcNow.AddMinutes(-10)
+            RevokedAt = DateTime.UtcNow.AddMinutes(-10),
+            RevokeReason = RevokeReason.UserRevoked
         });
 
         await _context.SaveChangesAsync();
@@ -280,10 +285,12 @@ public class AuthServiceTests : IDisposable
         // Act
         await _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = "current-token" });
 
-        // Assert — only the newly generated token should remain
-        Assert.Single(_context.RefreshTokens);
+        // Assert — rotated token is preserved for reuse detection, stale tokens are cleaned up
+        Assert.Equal(2, await _context.RefreshTokens.CountAsync());
         Assert.Null(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("expired-stale")));
         Assert.Null(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("revoked-stale")));
+        // The rotated current-token is preserved
+        Assert.NotNull(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("current-token")));
     }
 
     [Fact]

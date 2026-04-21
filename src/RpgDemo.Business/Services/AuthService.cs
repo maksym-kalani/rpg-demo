@@ -34,6 +34,10 @@ public class AuthService(
         var result = await userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
         {
+            var duplicateErrors = new[] { "DuplicateUserName", "DuplicateEmail" };
+            if (result.Errors.Any(e => duplicateErrors.Contains(e.Code)))
+                throw new ConflictException("Email is already in use.");
+
             throw new PasswordValidationException(result.Errors.Select(e => e.Description));
         }
 
@@ -66,15 +70,18 @@ public class AuthService(
             .Include(r => r.User)
             .FirstOrDefaultAsync(r => r.Token == tokenHash);
 
-        // Token reuse detection: if a revoked token is presented, revoke all tokens for the user
-        if (storedToken is not null && storedToken.IsRevoked)
+        // Token reuse detection: only trigger when a rotated token is replayed (not explicitly revoked ones)
+        if (storedToken is not null && storedToken.IsRevoked && storedToken.RevokeReason == RevokeReason.Rotated)
         {
             var activeTokens = await dbContext.RefreshTokens
                 .Where(r => r.UserId == storedToken.UserId && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)
                 .ToListAsync();
 
             foreach (var token in activeTokens)
+            {
                 token.RevokedAt = DateTime.UtcNow;
+                token.RevokeReason = RevokeReason.SecurityRevocation;
+            }
 
             await dbContext.SaveChangesAsync();
 
@@ -87,15 +94,19 @@ public class AuthService(
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
         storedToken.RevokedAt = DateTime.UtcNow;
+        storedToken.RevokeReason = RevokeReason.Rotated;
         await dbContext.SaveChangesAsync();
 
         var response = await GenerateAuthResponseAsync(storedToken.User);
 
         await transaction.CommitAsync();
 
-        // Best-effort cleanup of expired/revoked tokens for this user
+        // Best-effort cleanup: remove expired tokens and user-revoked tokens, but keep
+        // rotated tokens so that reuse detection continues to work
         var staleTokens = await dbContext.RefreshTokens
-            .Where(r => r.UserId == storedToken.UserId && (r.RevokedAt != null || r.ExpiresAt <= DateTime.UtcNow))
+            .Where(r => r.UserId == storedToken.UserId &&
+                (r.ExpiresAt <= DateTime.UtcNow ||
+                 (r.RevokedAt != null && r.RevokeReason != RevokeReason.Rotated)))
             .ToListAsync();
         dbContext.RefreshTokens.RemoveRange(staleTokens);
         await dbContext.SaveChangesAsync();
@@ -116,6 +127,7 @@ public class AuthService(
             throw new AuthorizationException("Token does not belong to the current user.");
 
         storedToken.RevokedAt = DateTime.UtcNow;
+        storedToken.RevokeReason = RevokeReason.UserRevoked;
         await dbContext.SaveChangesAsync();
     }
 
@@ -184,6 +196,23 @@ public class AuthService(
 
     private async Task<(RefreshToken Entity, string RawToken)> GenerateRefreshTokenAsync(AppUser user)
     {
+        // Enforce max active sessions cap — revoke oldest tokens beyond limit (minus 1 for the new one)
+        var maxSessions = _jwtSettings.MaxActiveSessionsPerUser;
+        var activeTokens = await dbContext.RefreshTokens
+            .Where(r => r.UserId == user.Id && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync();
+
+        if (activeTokens.Count >= maxSessions)
+        {
+            var tokensToRevoke = activeTokens.Skip(maxSessions - 1);
+            foreach (var token in tokensToRevoke)
+            {
+                token.RevokedAt = DateTime.UtcNow;
+                token.RevokeReason = RevokeReason.SecurityRevocation;
+            }
+        }
+
         var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
         var refreshToken = new RefreshToken
         {
