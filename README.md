@@ -6,7 +6,7 @@ RPG campaign management API built with ASP.NET Core and PostgreSQL.
 
 - [Nix](https://nixos.org/download) with [devenv](https://devenv.sh/getting-started/)
 
-That's it — devenv provides .NET SDK, PostgreSQL, and Podman automatically.
+That's it — devenv provides .NET SDK and PostgreSQL automatically.
 
 ## Getting started
 
@@ -16,7 +16,7 @@ That's it — devenv provides .NET SDK, PostgreSQL, and Podman automatically.
 devenv up
 ```
 
-This starts PostgreSQL and the Podman socket. Run it in a separate terminal (or use `-d` for detached mode).
+This starts PostgreSQL. Run it in a separate terminal (or use `-d` for detached mode).
 
 ### 2. Enter the dev shell
 
