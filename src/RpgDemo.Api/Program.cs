@@ -72,6 +72,14 @@ builder.Services.AddAuthentication(options =>
         };
     });
 
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AppPolicies.RequireAdmin, policy =>
+        policy.RequireRole(AppRoles.Admin))
+    .AddPolicy(AppPolicies.RequireModerator, policy =>
+        policy.RequireRole(AppRoles.Admin, AppRoles.Moderator))
+    .AddPolicy(AppPolicies.RequireUser, policy =>
+        policy.RequireRole(AppRoles.Admin, AppRoles.Moderator, AppRoles.User));
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddSwaggerGen(c =>

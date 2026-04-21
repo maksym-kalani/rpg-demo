@@ -8,7 +8,7 @@ namespace RpgDemo.Controllers;
 
 [ApiController]
 [Route("api/game-systems")]
-[Authorize(Roles = AppRoles.User)]
+[Authorize(Policy = AppPolicies.RequireUser)]
 public class GameSystemsController(IGameSystemService service) : ControllerBase
 {
     [HttpGet]

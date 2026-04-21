@@ -34,7 +34,7 @@ public class AuthController(IAuthService authService) : ControllerBase
         return Ok(response);
     }
 
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
     [HttpPost("assign-role")]
     public async Task<IActionResult> AssignRole([FromBody] AssignRoleRequest request)
     {
