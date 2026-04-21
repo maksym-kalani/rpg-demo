@@ -38,6 +38,10 @@
     ConnectionStrings__DefaultConnection =
       "Host=localhost;Port=5432;Database=app;Username=api;Password=devpassword";
   };
+  
+  enterShell = ''
+    dotnet tool restore
+  '';
 
   # See full reference at https://devenv.sh/reference/options/
 }

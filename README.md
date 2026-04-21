@@ -26,19 +26,13 @@ In another terminal:
 devenv shell
 ```
 
-### 3. Restore local tools
-
-```bash
-dotnet tool restore
-```
-
-### 4. Build
+### 3. Build
 
 ```bash
 dotnet build
 ```
 
-### 5. Run the API
+### 4. Run the API
 
 ```bash
 dotnet run --project src/RpgDemo.Api
@@ -46,7 +40,7 @@ dotnet run --project src/RpgDemo.Api
 
 The API starts at `http://localhost:8080`. Database migrations run automatically on startup.
 
-### 6. Run tests
+### 5. Run tests
 
 ```bash
 dotnet test
