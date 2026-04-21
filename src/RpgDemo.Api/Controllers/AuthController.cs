@@ -1,0 +1,55 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using RpgDemo.Business.Exceptions;
+using RpgDemo.Business.Interfaces;
+using RpgDemo.Business.Models.Auth;
+
+namespace RpgDemo.Controllers;
+
+[ApiController]
+[Route("api/auth")]
+public class AuthController(IAuthService authService) : ControllerBase
+{
+    [AllowAnonymous]
+    [HttpPost("register")]
+    public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request)
+    {
+        var response = await authService.RegisterAsync(request);
+        return Ok(response);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("login")]
+    public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request)
+    {
+        var response = await authService.LoginAsync(request);
+        return Ok(response);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshTokenRequest request)
+    {
+        var response = await authService.RefreshTokenAsync(request);
+        return Ok(response);
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpPost("assign-role")]
+    public async Task<IActionResult> AssignRole([FromBody] AssignRoleRequest request)
+    {
+        await authService.AssignRoleAsync(request);
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("revoke")]
+    public async Task<IActionResult> Revoke([FromBody] RefreshTokenRequest request)
+    {
+        request.UserId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? throw new RpgDemo.Business.Exceptions.AuthenticationException("User ID not found in token.");
+        await authService.RevokeRefreshTokenAsync(request);
+        return NoContent();
+    }
+}

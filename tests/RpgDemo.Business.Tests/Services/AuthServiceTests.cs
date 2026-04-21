@@ -1,0 +1,487 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Options;
+using NSubstitute;
+using RpgDemo.Business.Exceptions;
+using RpgDemo.Business.Models.Auth;
+using RpgDemo.Business.Services;
+using RpgDemo.Data;
+using RpgDemo.Data.Entities;
+
+namespace RpgDemo.Business.Tests.Services;
+
+public class AuthServiceTests : IDisposable
+{
+    private readonly AppDbContext _context;
+    private readonly UserManager<AppUser> _userManager;
+    private readonly SignInManager<AppUser> _signInManager;
+    private readonly AuthService _service;
+
+    public AuthServiceTests()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+
+        _context = new AppDbContext(options);
+
+        var userStore = Substitute.For<IUserStore<AppUser>>();
+        _userManager = Substitute.For<UserManager<AppUser>>(
+            userStore, null, null, null, null, null, null, null, null);
+
+        var contextAccessor = Substitute.For<IHttpContextAccessor>();
+        var claimsFactory = Substitute.For<IUserClaimsPrincipalFactory<AppUser>>();
+        _signInManager = Substitute.For<SignInManager<AppUser>>(
+            _userManager, contextAccessor, claimsFactory, null, null, null, null);
+
+        var jwtSettings = Options.Create(new JwtSettings
+        {
+            Key = "test-key-that-is-at-least-32-bytes-long!!!!!",
+            Issuer = "TestIssuer",
+            Audience = "TestAudience",
+            AccessTokenExpirationMinutes = 15,
+            RefreshTokenExpirationDays = 7
+        });
+
+        _service = new AuthService(_userManager, _signInManager, _context, jwtSettings);
+    }
+
+    public void Dispose()
+    {
+        _context.Dispose();
+    }
+
+    private static string HashToken(string token)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToHexStringLower(bytes);
+    }
+
+    [Fact]
+    public async Task LoginAsync_OnLockedOutAccount_ThrowsWithLockoutMessage()
+    {
+        // Arrange
+        _signInManager.PasswordSignInAsync(
+                Arg.Any<string>(), Arg.Any<string>(), false, true)
+            .Returns(SignInResult.LockedOut);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "pass" }));
+
+        // Assert
+        Assert.Contains("locked out", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task LoginAsync_OnInvalidCredentials_ThrowsUnauthorized()
+    {
+        // Arrange
+        _signInManager.PasswordSignInAsync(
+                Arg.Any<string>(), Arg.Any<string>(), false, true)
+            .Returns(SignInResult.Failed);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "wrong" }));
+
+        // Assert
+        Assert.Contains("Invalid email or password", ex.Message);
+    }
+
+    [Fact]
+    public async Task RevokeRefreshTokenAsync_OnTokenOwnedByDifferentUser_ThrowsForbidden()
+    {
+        // Arrange
+        var token = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("valid-token"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        };
+        _context.RefreshTokens.Add(token);
+        await _context.SaveChangesAsync();
+
+        var request = new RefreshTokenRequest { RefreshToken = "valid-token", UserId = "user-2" };
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthorizationException>(
+            () => _service.RevokeRefreshTokenAsync(request));
+
+        // Assert
+        Assert.Contains("does not belong", ex.Message);
+    }
+
+    [Fact]
+    public async Task RevokeRefreshTokenAsync_OnOwnToken_RevokesSuccessfully()
+    {
+        // Arrange
+        var token = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("my-token"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        };
+        _context.RefreshTokens.Add(token);
+        await _context.SaveChangesAsync();
+
+        var request = new RefreshTokenRequest { RefreshToken = "my-token", UserId = "user-1" };
+
+        // Act
+        await _service.RevokeRefreshTokenAsync(request);
+
+        // Assert
+        var revoked = await _context.RefreshTokens.FirstAsync(r => r.Token == HashToken("my-token"));
+        Assert.NotNull(revoked.RevokedAt);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_OnValidToken_RevokesOldAndCreatesNew()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _context.Users.Add(user);
+        var oldToken = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("old-token"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        };
+        _context.RefreshTokens.Add(oldToken);
+        await _context.SaveChangesAsync();
+
+        _userManager.GetRolesAsync(Arg.Any<AppUser>()).Returns(new List<string> { "User" });
+
+        // Act
+        var response = await _service.RefreshTokenAsync(
+            new RefreshTokenRequest { RefreshToken = "old-token" });
+
+        // Assert
+        Assert.NotEmpty(response.AccessToken);
+        Assert.NotEqual("old-token", response.RefreshToken);
+
+        // Old revoked token is cleaned up; only the new token remains
+        Assert.Null(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("old-token")));
+        Assert.Single(_context.RefreshTokens);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_OnRevokedToken_RevokesAllUserTokensAndThrows()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _context.Users.Add(user);
+
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("stolen-token"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow,
+            RevokedAt = DateTime.UtcNow.AddMinutes(-5)
+        });
+
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("active-token"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _context.SaveChangesAsync();
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = "stolen-token" }));
+
+        // Assert
+        Assert.Contains("reuse detected", ex.Message, StringComparison.OrdinalIgnoreCase);
+
+        var activeToken = await _context.RefreshTokens.FirstAsync(r => r.Token == HashToken("active-token"));
+        Assert.NotNull(activeToken.RevokedAt);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_OnExpiredToken_ThrowsUnauthorized()
+    {
+        // Arrange
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("expired-token"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(-1),
+            CreatedAt = DateTime.UtcNow.AddDays(-8)
+        });
+        await _context.SaveChangesAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = "expired-token" }));
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_OnValidToken_CleansUpStaleTokens()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _context.Users.Add(user);
+
+        // Active token to refresh
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("current-token"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        });
+
+        // Expired token (should be cleaned up)
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("expired-stale"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(-1),
+            CreatedAt = DateTime.UtcNow.AddDays(-8)
+        });
+
+        // Previously revoked token (should be cleaned up)
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("revoked-stale"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow,
+            RevokedAt = DateTime.UtcNow.AddMinutes(-10)
+        });
+
+        await _context.SaveChangesAsync();
+
+        _userManager.GetRolesAsync(Arg.Any<AppUser>()).Returns(new List<string> { "User" });
+
+        // Act
+        await _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = "current-token" });
+
+        // Assert — only the newly generated token should remain
+        Assert.Single(_context.RefreshTokens);
+        Assert.Null(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("expired-stale")));
+        Assert.Null(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("revoked-stale")));
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_OnNonexistentToken_ThrowsUnauthorized()
+    {
+        // Act & Assert
+        await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.RefreshTokenAsync(new RefreshTokenRequest { RefreshToken = "no-such-token" }));
+    }
+
+    [Fact]
+    public async Task RegisterAsync_OnSuccess_ReturnsTokensAndCreatesUser()
+    {
+        // Arrange
+        _userManager.CreateAsync(Arg.Any<AppUser>(), Arg.Any<string>())
+            .Returns(IdentityResult.Success);
+        _userManager.AddToRoleAsync(Arg.Any<AppUser>(), AppRoles.User)
+            .Returns(IdentityResult.Success);
+        _userManager.GetRolesAsync(Arg.Any<AppUser>())
+            .Returns(new List<string> { "User" });
+
+        // Act
+        var response = await _service.RegisterAsync(
+            new RegisterRequest { Email = "new@test.com", Password = "Str0ng!Pass" });
+
+        // Assert
+        Assert.NotEmpty(response.AccessToken);
+        Assert.NotEmpty(response.RefreshToken);
+        Assert.True(response.ExpiresAt > DateTime.UtcNow);
+        Assert.Single(_context.RefreshTokens);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_OnFailure_ThrowsPasswordValidationException()
+    {
+        // Arrange
+        var errors = new[] { new IdentityError { Description = "Password too weak" } };
+        _userManager.CreateAsync(Arg.Any<AppUser>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(errors));
+
+        // Act
+        var ex = await Assert.ThrowsAsync<PasswordValidationException>(
+            () => _service.RegisterAsync(new RegisterRequest { Email = "a@b.com", Password = "weak" }));
+
+        // Assert
+        Assert.Contains("Password too weak", ex.Errors);
+    }
+
+    [Fact]
+    public async Task LoginAsync_OnSuccess_ReturnsTokensWithCorrectClaims()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _signInManager.PasswordSignInAsync(
+                Arg.Any<string>(), Arg.Any<string>(), false, true)
+            .Returns(SignInResult.Success);
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.GetRolesAsync(user).Returns(new List<string> { "User", "Admin" });
+
+        // Act
+        var response = await _service.LoginAsync(
+            new LoginRequest { Email = "a@b.com", Password = "correct" });
+
+        // Assert
+        Assert.NotEmpty(response.AccessToken);
+        Assert.NotEmpty(response.RefreshToken);
+
+        var handler = new JwtSecurityTokenHandler();
+        var jwt = handler.ReadJwtToken(response.AccessToken);
+        Assert.Equal("user-1", jwt.Subject);
+        Assert.Equal("a@b.com", jwt.Claims.First(c => c.Type == JwtRegisteredClaimNames.Email).Value);
+        Assert.Equal("TestIssuer", jwt.Issuer);
+        Assert.Contains(jwt.Claims, c => c.Value == "Admin");
+    }
+
+    [Fact]
+    public async Task LoginAsync_OnUserNotFoundAfterSignIn_ThrowsUnauthorized()
+    {
+        // Arrange
+        _signInManager.PasswordSignInAsync(
+                Arg.Any<string>(), Arg.Any<string>(), false, true)
+            .Returns(SignInResult.Success);
+        _userManager.FindByEmailAsync(Arg.Any<string>()).Returns((AppUser?)null);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.LoginAsync(new LoginRequest { Email = "gone@test.com", Password = "pass" }));
+    }
+
+    [Fact]
+    public async Task RevokeRefreshTokenAsync_OnNonexistentToken_ThrowsUnauthorized()
+    {
+        // Arrange
+        var request = new RefreshTokenRequest { RefreshToken = "nope", UserId = "user-1" };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.RevokeRefreshTokenAsync(request));
+    }
+
+    [Fact]
+    public async Task RevokeRefreshTokenAsync_OnAlreadyRevokedToken_ThrowsUnauthorized()
+    {
+        // Arrange
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("revoked-token"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow,
+            RevokedAt = DateTime.UtcNow.AddMinutes(-1)
+        });
+        await _context.SaveChangesAsync();
+
+        var request = new RefreshTokenRequest { RefreshToken = "revoked-token", UserId = "user-1" };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.RevokeRefreshTokenAsync(request));
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_OnSuccess_AddsRole()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.IsInRoleAsync(user, AppRoles.Moderator).Returns(false);
+        _userManager.AddToRoleAsync(user, AppRoles.Moderator).Returns(IdentityResult.Success);
+
+        // Act
+        await _service.AssignRoleAsync(new AssignRoleRequest { Email = "a@b.com", Role = AppRoles.Moderator });
+
+        // Assert
+        await _userManager.Received(1).AddToRoleAsync(user, AppRoles.Moderator);
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_OnUserNotFound_ThrowsNotFoundException()
+    {
+        // Arrange
+        _userManager.FindByEmailAsync(Arg.Any<string>()).Returns((AppUser?)null);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<NotFoundException>(
+            () => _service.AssignRoleAsync(new AssignRoleRequest { Email = "nobody@test.com", Role = AppRoles.User }));
+
+        // Assert
+        Assert.Contains("not found", ex.Message);
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_OnInvalidRole_ThrowsValidationException()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => _service.AssignRoleAsync(new AssignRoleRequest { Email = "a@b.com", Role = "SuperAdmin" }));
+
+        // Assert
+        Assert.Contains("Invalid role", ex.Message);
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_OnDuplicateRole_ThrowsConflictException()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.IsInRoleAsync(user, AppRoles.User).Returns(true);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<ConflictException>(
+            () => _service.AssignRoleAsync(new AssignRoleRequest { Email = "a@b.com", Role = AppRoles.User }));
+
+        // Assert
+        Assert.Contains("already has role", ex.Message);
+    }
+
+    [Fact]
+    public async Task AssignRoleAsync_OnAddToRoleFailure_ThrowsValidationException()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.IsInRoleAsync(user, AppRoles.Admin).Returns(false);
+        var errors = new[] { new IdentityError { Description = "Role store error" } };
+        _userManager.AddToRoleAsync(user, AppRoles.Admin).Returns(IdentityResult.Failed(errors));
+
+        // Act
+        var ex = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => _service.AssignRoleAsync(new AssignRoleRequest { Email = "a@b.com", Role = AppRoles.Admin }));
+
+        // Assert
+        Assert.Contains("Role store error", ex.Message);
+    }
+}

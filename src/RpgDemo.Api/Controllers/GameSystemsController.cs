@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RpgDemo.Business.Interfaces;
+using RpgDemo.Business.Models.Auth;
 using RpgDemo.Business.Models.GameSystem;
 
 namespace RpgDemo.Controllers;
 
 [ApiController]
 [Route("api/game-systems")]
+[Authorize(Roles = AppRoles.User)]
 public class GameSystemsController(IGameSystemService service) : ControllerBase
 {
     [HttpGet]
