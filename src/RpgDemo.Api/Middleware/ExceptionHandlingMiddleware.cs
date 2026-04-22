@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using RpgDemo.Business.Constants;
 using RpgDemo.Business.Exceptions;
 
 namespace RpgDemo.Middleware;
@@ -17,7 +18,7 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
             logger.LogWarning(ex, "[{TraceId}] Password validation failed", GetTraceId(context));
 
             await WriteProblemDetailsAsync(context, StatusCodes.Status400BadRequest,
-                "Password validation failed",
+                StringConstants.PasswordValidationFailed,
                 "https://tools.ietf.org/html/rfc9110#section-15.5.1",
                 new Dictionary<string, object?> { ["errors"] = ex.Errors });
         }
@@ -66,7 +67,7 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
             logger.LogError(ex, "[{TraceId}] Unhandled exception", GetTraceId(context));
 
             await WriteProblemDetailsAsync(context, StatusCodes.Status500InternalServerError,
-                "An internal error occurred",
+                StringConstants.InternalError,
                 "https://tools.ietf.org/html/rfc9110#section-15.6.1");
         }
     }

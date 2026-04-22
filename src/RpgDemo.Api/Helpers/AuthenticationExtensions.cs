@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using RpgDemo.Business.Configuration;
+using RpgDemo.Business.Constants;
 
 namespace RpgDemo.Api.Helpers;
 
@@ -18,9 +19,9 @@ public static class AuthenticationExtensions
         if (!environment.IsDevelopment())
         {
             if (jwtSettings.Key.Length < 32)
-                throw new InvalidOperationException("JWT key must be at least 32 bytes in production.");
+                throw new InvalidOperationException(StringConstants.JwtKeyTooShort);
             if (jwtSettings.Key.Contains("dev-key", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Development JWT key must not be used in production.");
+                throw new InvalidOperationException(StringConstants.DevJwtKeyInProduction);
         }
 
         services.AddAuthentication(options =>
@@ -52,7 +53,7 @@ public static class AuthenticationExtensions
                         await context.Response.WriteAsJsonAsync(new ProblemDetails
                         {
                             Status = StatusCodes.Status401Unauthorized,
-                            Title = "Authentication required.",
+                            Title = StringConstants.AuthenticationRequired,
                             Type = "https://tools.ietf.org/html/rfc9110#section-15.5.2"
                         });
                     },
@@ -63,7 +64,7 @@ public static class AuthenticationExtensions
                         await context.Response.WriteAsJsonAsync(new ProblemDetails
                         {
                             Status = StatusCodes.Status403Forbidden,
-                            Title = "Insufficient permissions.",
+                            Title = StringConstants.InsufficientPermissions,
                             Type = "https://tools.ietf.org/html/rfc9110#section-15.5.4"
                         });
                     }

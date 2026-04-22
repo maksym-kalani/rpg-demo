@@ -1,0 +1,28 @@
+namespace RpgDemo.Business.Constants;
+
+public static class StringConstants
+{
+    // Authentication
+    public const string EmailAlreadyInUse = "Email is already in use.";
+    public const string AccountLockedOut = "Account is locked out. Please try again later.";
+    public const string InvalidEmailOrPassword = "Invalid email or password.";
+    public const string TokenReuseDetected = "Token reuse detected. All sessions have been revoked.";
+    public const string InvalidOrExpiredRefreshToken = "Invalid or expired refresh token.";
+    public const string TokenDoesNotBelongToUser = "Token does not belong to the current user.";
+    public const string UserIdNotFoundInToken = "User ID not found in token.";
+
+    // Password validation
+    public const string PasswordValidationFailed = "Password validation failed.";
+
+    // Authorization / JWT
+    public const string AuthenticationRequired = "Authentication required.";
+    public const string InsufficientPermissions = "Insufficient permissions.";
+    public const string JwtKeyTooShort = "JWT key must be at least 32 bytes in production.";
+    public const string DevJwtKeyInProduction = "Development JWT key must not be used in production.";
+
+    // General
+    public const string InternalError = "An internal error occurred";
+    public const string UserNotFound = "User '{0}' not found.";
+    public const string InvalidRole = "Invalid role '{0}'. Valid roles: {1}";
+    public const string UserAlreadyHasRole = "User already has role '{0}'.";
+}

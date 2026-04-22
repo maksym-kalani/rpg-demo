@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using RpgDemo.Business.Constants;
 using RpgDemo.Business.Exceptions;
 using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Configuration;
@@ -37,7 +38,7 @@ public class AuthService(
         {
             var duplicateErrors = new[] { "DuplicateUserName", "DuplicateEmail" };
             if (result.Errors.Any(e => duplicateErrors.Contains(e.Code)))
-                throw new ConflictException("Email is already in use.");
+                throw new ConflictException(StringConstants.EmailAlreadyInUse);
 
             throw new PasswordValidationException(result.Errors.Select(e => e.Description));
         }
@@ -53,13 +54,13 @@ public class AuthService(
             request.Email, request.Password, isPersistent: false, lockoutOnFailure: true);
 
         if (result.IsLockedOut)
-            throw new AuthenticationException("Account is locked out. Please try again later.");
+            throw new AuthenticationException(StringConstants.AccountLockedOut);
 
         if (!result.Succeeded)
-            throw new AuthenticationException("Invalid email or password.");
+            throw new AuthenticationException(StringConstants.InvalidEmailOrPassword);
 
         var user = await userManager.FindByEmailAsync(request.Email)
-            ?? throw new AuthenticationException("Invalid email or password.");
+            ?? throw new AuthenticationException(StringConstants.InvalidEmailOrPassword);
 
         return await GenerateAuthResponseAsync(user);
     }
@@ -86,11 +87,11 @@ public class AuthService(
 
             await dbContext.SaveChangesAsync();
 
-            throw new AuthenticationException("Token reuse detected. All sessions have been revoked.");
+            throw new AuthenticationException(StringConstants.TokenReuseDetected);
         }
 
         if (storedToken is null || !storedToken.IsActive)
-            throw new AuthenticationException("Invalid or expired refresh token.");
+            throw new AuthenticationException(StringConstants.InvalidOrExpiredRefreshToken);
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
@@ -122,10 +123,10 @@ public class AuthService(
             .FirstOrDefaultAsync(r => r.Token == tokenHash);
 
         if (storedToken is null || !storedToken.IsActive)
-            throw new AuthenticationException("Invalid or expired refresh token.");
+            throw new AuthenticationException(StringConstants.InvalidOrExpiredRefreshToken);
 
         if (storedToken.UserId != request.UserId)
-            throw new AuthorizationException("Token does not belong to the current user.");
+            throw new AuthorizationException(StringConstants.TokenDoesNotBelongToUser);
 
         storedToken.RevokedAt = DateTime.UtcNow;
         storedToken.RevokeReason = RevokeReason.UserRevoked;
@@ -135,14 +136,14 @@ public class AuthService(
     public async Task AssignRoleAsync(AssignRoleRequest request)
     {
         var user = await userManager.FindByEmailAsync(request.Email)
-            ?? throw new NotFoundException($"User '{request.Email}' not found.");
+            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.Email));
 
         var validRoles = new[] { AppRoles.Admin, AppRoles.Moderator, AppRoles.User };
         if (!validRoles.Contains(request.Role))
-            throw new BusinessValidationException($"Invalid role '{request.Role}'. Valid roles: {string.Join(", ", validRoles)}");
+            throw new BusinessValidationException(string.Format(StringConstants.InvalidRole, request.Role, string.Join(", ", validRoles)));
 
         if (await userManager.IsInRoleAsync(user, request.Role))
-            throw new ConflictException($"User already has role '{request.Role}'.");
+            throw new ConflictException(string.Format(StringConstants.UserAlreadyHasRole, request.Role));
 
         var result = await userManager.AddToRoleAsync(user, request.Role);
         if (!result.Succeeded)
