@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace RpgDemo.Middleware;
 
@@ -9,6 +10,10 @@ public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggi
     {
         "Authorization", "Cookie", "Set-Cookie", "X-Api-Key", "X-Auth-Token"
     };
+
+    private static readonly Regex SensitiveBodyFieldsPattern = new(
+        @"(?<=""(?:password|token|secret|apiKey|accessToken|refreshToken)"":\s*)""[^""]*""",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -67,7 +72,13 @@ public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggi
         var body = await reader.ReadToEndAsync();
         request.Body.Seek(0, SeekOrigin.Begin);
 
-        logger.LogDebug("[{TraceId}] Request body: {Body}", traceId, body);
+        var sanitizedBody = SanitizeBody(body);
+        logger.LogDebug("[{TraceId}] Request body: {Body}", traceId, sanitizedBody);
+    }
+
+    private static string SanitizeBody(string body)
+    {
+        return SensitiveBodyFieldsPattern.Replace(body, @"""***""");
     }
 
     private async Task LogResponseBody(MemoryStream responseBody, string traceId)
@@ -78,7 +89,8 @@ public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggi
 
         if (!string.IsNullOrEmpty(body))
         {
-            logger.LogDebug("[{TraceId}] Response body: {Body}", traceId, body);
+            var sanitizedBody = SanitizeBody(body);
+            logger.LogDebug("[{TraceId}] Response body: {Body}", traceId, sanitizedBody);
         }
     }
 }
