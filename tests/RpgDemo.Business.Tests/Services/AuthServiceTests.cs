@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using RpgDemo.Business.Exceptions;
+using RpgDemo.Business.Configuration;
 using RpgDemo.Business.Models.Auth;
 using RpgDemo.Business.Services;
 using RpgDemo.Data;

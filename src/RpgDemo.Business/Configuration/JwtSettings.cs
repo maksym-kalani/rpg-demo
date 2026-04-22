@@ -1,4 +1,4 @@
-namespace RpgDemo.Business.Models.Auth;
+namespace RpgDemo.Business.Configuration;
 
 public class JwtSettings
 {

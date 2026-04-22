@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using RpgDemo.Business;
+using RpgDemo.Business.Configuration;
 using RpgDemo.Business.Models.Auth;
 using RpgDemo.Data;
 using RpgDemo.Middleware;

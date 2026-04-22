@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RpgDemo.Business.Interfaces;
-using RpgDemo.Business.Models.Auth;
+using RpgDemo.Business.Configuration;
 using RpgDemo.Business.Services;
 
 namespace RpgDemo.Business;

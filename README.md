@@ -55,3 +55,10 @@ dotnet ef migrations add MigrationName --project src/RpgDemo.Data --startup-proj
 ```
 
 Migrations are applied automatically when the API starts.
+
+## Production environment variables
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `ConnectionStrings__DefaultConnection` | PostgreSQL connection string | `Host=db;Port=5432;Database=app;Username=api;Password=secret` |
+| `Jwt__Key` | JWT signing key (min 32 bytes, must not contain "dev-key") | |
