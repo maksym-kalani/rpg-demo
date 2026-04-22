@@ -35,14 +35,6 @@ public class AuthController(IAuthService authService) : ControllerBase
         return Ok(response);
     }
 
-    [Authorize(Policy = AppPolicies.RequireAdmin)]
-    [HttpPost("assign-role")]
-    public async Task<IActionResult> AssignRole([FromBody] AssignRoleRequest request)
-    {
-        await authService.AssignRoleAsync(request);
-        return NoContent();
-    }
-
     [AllowAnonymous]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)

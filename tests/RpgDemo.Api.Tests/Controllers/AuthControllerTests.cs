@@ -75,20 +75,6 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task AssignRole_OnSuccess_ReturnsNoContent()
-    {
-        // Arrange
-        var request = new AssignRoleRequest { Email = "test@example.com", Role = AppRoles.Admin };
-
-        // Act
-        var result = await _controller.AssignRole(request);
-
-        // Assert
-        Assert.IsType<NoContentResult>(result);
-        await _authService.Received(1).AssignRoleAsync(request);
-    }
-
-    [Fact]
     public async Task Revoke_OnValidUser_ReturnsNoContent()
     {
         // Arrange
