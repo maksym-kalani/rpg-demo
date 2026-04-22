@@ -4,9 +4,25 @@
   config,
   ...
 }:
+let
+  new-migration = pkgs.writeShellScriptBin "new-migration" ''
+    set -e
+
+    if [ -z "$1" ]; then
+      echo "Usage: new-migration <MigrationName>"
+      exit 1
+    fi
+
+    dotnet ef migrations add "$1" \
+      --project src/RpgDemo.Data \
+      --startup-project src/RpgDemo.Api
+  '';
+in
 {
   # https://devenv.sh/packages/
-  packages = [ ];
+  packages = [ 
+    new-migration
+  ];
 
   # https://devenv.sh/languages/
   languages.dotnet = {
