@@ -20,7 +20,8 @@ public class AuthService(
     UserManager<AppUser> userManager,
     SignInManager<AppUser> signInManager,
     AppDbContext dbContext,
-    IOptions<JwtSettings> jwtSettings) : IAuthService
+    IOptions<JwtSettings> jwtSettings,
+    INotificationService notificationService) : IAuthService
 {
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
@@ -150,6 +151,35 @@ public class AuthService(
         {
             var errors = string.Join(", ", result.Errors.Select(e => e.Description));
             throw new BusinessValidationException(errors);
+        }
+    }
+
+    public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
+    {
+        var user = await userManager.FindByEmailAsync(request.Email);
+        if (user is null)
+            return;
+
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        await notificationService.SendPasswordResetTokenAsync(request.Email, token);
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        var user = await userManager.FindByEmailAsync(request.Email);
+        if (user is null)
+            throw new BusinessValidationException(StringConstants.PasswordResetFailed);
+
+        var result = await userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            var hasPasswordErrors = result.Errors.Any(e =>
+                e.Code.StartsWith("Password", StringComparison.Ordinal));
+
+            if (hasPasswordErrors)
+                throw new PasswordValidationException(result.Errors.Select(e => e.Description));
+
+            throw new BusinessValidationException(StringConstants.PasswordResetFailed);
         }
     }
 

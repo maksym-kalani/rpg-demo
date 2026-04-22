@@ -9,4 +9,6 @@ public interface IAuthService
     Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request);
     Task RevokeRefreshTokenAsync(RefreshTokenRequest request);
     Task AssignRoleAsync(AssignRoleRequest request);
+    Task ForgotPasswordAsync(ForgotPasswordRequest request);
+    Task ResetPasswordAsync(ResetPasswordRequest request);
 }

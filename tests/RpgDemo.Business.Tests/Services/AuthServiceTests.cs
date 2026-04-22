@@ -7,8 +7,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using RpgDemo.Business.Constants;
 using RpgDemo.Business.Exceptions;
 using RpgDemo.Business.Configuration;
+using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Models.Auth;
 using RpgDemo.Business.Services;
 using RpgDemo.Data;
@@ -21,6 +23,7 @@ public class AuthServiceTests : IDisposable
     private readonly AppDbContext _context;
     private readonly UserManager<AppUser> _userManager;
     private readonly SignInManager<AppUser> _signInManager;
+    private readonly INotificationService _notificationService;
     private readonly AuthService _service;
 
     public AuthServiceTests()
@@ -50,7 +53,8 @@ public class AuthServiceTests : IDisposable
             RefreshTokenExpirationDays = 7
         });
 
-        _service = new AuthService(_userManager, _signInManager, _context, jwtSettings);
+        _notificationService = Substitute.For<INotificationService>();
+        _service = new AuthService(_userManager, _signInManager, _context, jwtSettings, _notificationService);
     }
 
     public void Dispose()
@@ -491,5 +495,119 @@ public class AuthServiceTests : IDisposable
 
         // Assert
         Assert.Contains("Role store error", ex.Message);
+    }
+
+    [Fact]
+    public async Task ForgotPasswordAsync_OnExistingUser_SendsNotification()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.GeneratePasswordResetTokenAsync(user).Returns("reset-token-123");
+
+        // Act
+        await _service.ForgotPasswordAsync(new ForgotPasswordRequest { Email = "a@b.com" });
+
+        // Assert
+        await _notificationService.Received(1).SendPasswordResetTokenAsync("a@b.com", "reset-token-123");
+    }
+
+    [Fact]
+    public async Task ForgotPasswordAsync_OnNonexistentUser_DoesNotSendNotification()
+    {
+        // Arrange
+        _userManager.FindByEmailAsync(Arg.Any<string>()).Returns((AppUser?)null);
+
+        // Act
+        await _service.ForgotPasswordAsync(new ForgotPasswordRequest { Email = "nobody@test.com" });
+
+        // Assert
+        await _notificationService.DidNotReceive().SendPasswordResetTokenAsync(
+            Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_OnValidToken_Succeeds()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.ResetPasswordAsync(user, "valid-token", "NewStr0ng!Pass")
+            .Returns(IdentityResult.Success);
+
+        // Act & Assert (no exception)
+        await _service.ResetPasswordAsync(new ResetPasswordRequest
+        {
+            Email = "a@b.com",
+            Token = "valid-token",
+            NewPassword = "NewStr0ng!Pass"
+        });
+
+        await _userManager.Received(1).ResetPasswordAsync(user, "valid-token", "NewStr0ng!Pass");
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_OnInvalidToken_ThrowsBusinessValidationException()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        var errors = new[] { new IdentityError { Code = "InvalidToken", Description = "Invalid token." } };
+        _userManager.ResetPasswordAsync(user, Arg.Any<string>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(errors));
+
+        // Act
+        var ex = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => _service.ResetPasswordAsync(new ResetPasswordRequest
+            {
+                Email = "a@b.com",
+                Token = "bad-token",
+                NewPassword = "NewStr0ng!Pass"
+            }));
+
+        // Assert
+        Assert.Equal(StringConstants.PasswordResetFailed, ex.Message);
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_OnNonexistentUser_ThrowsBusinessValidationException()
+    {
+        // Arrange
+        _userManager.FindByEmailAsync(Arg.Any<string>()).Returns((AppUser?)null);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => _service.ResetPasswordAsync(new ResetPasswordRequest
+            {
+                Email = "nobody@test.com",
+                Token = "token",
+                NewPassword = "NewStr0ng!Pass"
+            }));
+
+        // Assert
+        Assert.Equal(StringConstants.PasswordResetFailed, ex.Message);
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_OnWeakPassword_ThrowsPasswordValidationException()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        var errors = new[] { new IdentityError { Code = "PasswordTooShort", Description = "Passwords must be at least 8 characters." } };
+        _userManager.ResetPasswordAsync(user, Arg.Any<string>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(errors));
+
+        // Act
+        var ex = await Assert.ThrowsAsync<PasswordValidationException>(
+            () => _service.ResetPasswordAsync(new ResetPasswordRequest
+            {
+                Email = "a@b.com",
+                Token = "valid-token",
+                NewPassword = "weak"
+            }));
+
+        // Assert
+        Assert.Contains("Passwords must be at least 8 characters.", ex.Errors);
     }
 }

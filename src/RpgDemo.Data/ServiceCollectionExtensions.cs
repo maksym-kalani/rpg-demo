@@ -30,6 +30,11 @@ public static class ServiceCollectionExtensions
             options.Password.RequireNonAlphanumeric = true;
         });
 
+        services.Configure<DataProtectionTokenProviderOptions>(options =>
+        {
+            options.TokenLifespan = TimeSpan.FromHours(1);
+        });
+
         return services;
     }
 }

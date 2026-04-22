@@ -11,6 +11,10 @@ public static class StringConstants
     public const string TokenDoesNotBelongToUser = "Token does not belong to the current user.";
     public const string UserIdNotFoundInToken = "User ID not found in token.";
 
+    // Password reset
+    public const string PasswordResetFailed = "Password reset failed.";
+    public const string PasswordResetTokenSubject = "Password Reset";
+
     // Password validation
     public const string PasswordValidationFailed = "Password validation failed.";
 
