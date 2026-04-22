@@ -1,8 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
-using RpgDemo.Api.Constants;
 using RpgDemo.Business.Configuration;
 using RpgDemo.Business.Constants;
 
@@ -44,33 +42,10 @@ public static class AuthenticationExtensions
                     ClockSkew = TimeSpan.Zero
                 };
 
-                options.Events = new JwtBearerEvents
-                {
-                    OnChallenge = async context =>
-                    {
-                        context.HandleResponse();
-                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        context.Response.ContentType = "application/problem+json";
-                        await context.Response.WriteAsJsonAsync(new ProblemDetails
-                        {
-                            Status = StatusCodes.Status401Unauthorized,
-                            Title = StringConstants.AuthenticationRequired,
-                            Type = RfcTypes.FromStatusCode(StatusCodes.Status401Unauthorized)
-                        });
-                    },
-                    OnForbidden = async context =>
-                    {
-                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        context.Response.ContentType = "application/problem+json";
-                        await context.Response.WriteAsJsonAsync(new ProblemDetails
-                        {
-                            Status = StatusCodes.Status403Forbidden,
-                            Title = StringConstants.InsufficientPermissions,
-                            Type = RfcTypes.FromStatusCode(StatusCodes.Status403Forbidden)
-                        });
-                    }
-                };
+                options.EventsType = typeof(ProblemDetailsJwtBearerEvents);
             });
+
+        services.AddScoped<ProblemDetailsJwtBearerEvents>();
 
         return services;
     }
