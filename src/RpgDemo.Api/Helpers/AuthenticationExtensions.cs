@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using RpgDemo.Api.Constants;
 using RpgDemo.Business.Configuration;
 using RpgDemo.Business.Constants;
 
@@ -54,7 +55,7 @@ public static class AuthenticationExtensions
                         {
                             Status = StatusCodes.Status401Unauthorized,
                             Title = StringConstants.AuthenticationRequired,
-                            Type = "https://tools.ietf.org/html/rfc9110#section-15.5.2"
+                            Type = RfcTypes.FromStatusCode(StatusCodes.Status401Unauthorized)
                         });
                     },
                     OnForbidden = async context =>
@@ -65,7 +66,7 @@ public static class AuthenticationExtensions
                         {
                             Status = StatusCodes.Status403Forbidden,
                             Title = StringConstants.InsufficientPermissions,
-                            Type = "https://tools.ietf.org/html/rfc9110#section-15.5.4"
+                            Type = RfcTypes.FromStatusCode(StatusCodes.Status403Forbidden)
                         });
                     }
                 };
