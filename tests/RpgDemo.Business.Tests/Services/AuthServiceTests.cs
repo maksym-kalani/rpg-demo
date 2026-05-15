@@ -610,4 +610,166 @@ public class AuthServiceTests : IDisposable
         // Assert
         Assert.Contains("Passwords must be at least 8 characters.", ex.Errors);
     }
+
+    [Fact]
+    public async Task ResetPasswordAsync_OnSuccess_RevokesAllActiveRefreshTokens()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.ResetPasswordAsync(user, Arg.Any<string>(), Arg.Any<string>())
+            .Returns(IdentityResult.Success);
+
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("active-1"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        });
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("active-2"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        });
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("other-user"),
+            UserId = "user-2",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        // Act
+        await _service.ResetPasswordAsync(new ResetPasswordRequest
+        {
+            Email = "a@b.com",
+            Token = "valid-token",
+            NewPassword = "NewStr0ng!Pass"
+        });
+
+        // Assert
+        var userTokens = await _context.RefreshTokens
+            .Where(r => r.UserId == "user-1").ToListAsync();
+        Assert.All(userTokens, t =>
+        {
+            Assert.NotNull(t.RevokedAt);
+            Assert.Equal(RevokeReason.SecurityRevocation, t.RevokeReason);
+        });
+
+        var otherUserToken = await _context.RefreshTokens.FirstAsync(r => r.UserId == "user-2");
+        Assert.Null(otherUserToken.RevokedAt);
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_OnSuccess_ChangesPasswordAndRevokesAllRefreshTokens()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByIdAsync("user-1").Returns(user);
+        _userManager.ChangePasswordAsync(user, "Old!Pass1", "New!Pass1")
+            .Returns(IdentityResult.Success);
+
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("active-1"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        });
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("active-2"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        // Act
+        await _service.ChangePasswordAsync("user-1",
+            new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" });
+
+        // Assert
+        await _userManager.Received(1).ChangePasswordAsync(user, "Old!Pass1", "New!Pass1");
+        var tokens = await _context.RefreshTokens.ToListAsync();
+        Assert.All(tokens, t =>
+        {
+            Assert.NotNull(t.RevokedAt);
+            Assert.Equal(RevokeReason.SecurityRevocation, t.RevokeReason);
+        });
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_OnWrongCurrentPassword_ThrowsAuthenticationException()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByIdAsync("user-1").Returns(user);
+        var errors = new[] { new IdentityError { Code = "PasswordMismatch", Description = "Incorrect password." } };
+        _userManager.ChangePasswordAsync(user, Arg.Any<string>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(errors));
+
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashToken("active-1"),
+            UserId = "user-1",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.ChangePasswordAsync("user-1",
+                new ChangePasswordRequest { CurrentPassword = "wrong", NewPassword = "New!Pass1" }));
+
+        // Assert
+        Assert.Equal(StringConstants.IncorrectCurrentPassword, ex.Message);
+        var token = await _context.RefreshTokens.FirstAsync();
+        Assert.Null(token.RevokedAt);
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_OnWeakNewPassword_ThrowsPasswordValidationException()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByIdAsync("user-1").Returns(user);
+        var errors = new[]
+        {
+            new IdentityError { Code = "PasswordTooShort", Description = "Passwords must be at least 8 characters." }
+        };
+        _userManager.ChangePasswordAsync(user, Arg.Any<string>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(errors));
+
+        // Act
+        var ex = await Assert.ThrowsAsync<PasswordValidationException>(
+            () => _service.ChangePasswordAsync("user-1",
+                new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "weak" }));
+
+        // Assert
+        Assert.Contains("Passwords must be at least 8 characters.", ex.Errors);
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_OnUserNotFound_ThrowsAuthenticationException()
+    {
+        // Arrange
+        _userManager.FindByIdAsync(Arg.Any<string>()).Returns((AppUser?)null);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.ChangePasswordAsync("ghost",
+                new ChangePasswordRequest { CurrentPassword = "x", NewPassword = "y" }));
+    }
 }

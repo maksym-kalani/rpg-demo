@@ -181,6 +181,50 @@ public class AuthService(
 
             throw new BusinessValidationException(StringConstants.PasswordResetFailed);
         }
+
+        await RevokeAllActiveRefreshTokensAsync(user.Id);
+    }
+
+    public async Task ChangePasswordAsync(string userId, ChangePasswordRequest request)
+    {
+        var user = await userManager.FindByIdAsync(userId)
+            ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
+
+        var result = await userManager.ChangePasswordAsync(
+            user, request.CurrentPassword, request.NewPassword);
+
+        if (!result.Succeeded)
+        {
+            var hasPasswordErrors = result.Errors.Any(e =>
+                e.Code.StartsWith("Password", StringComparison.Ordinal)
+                && !string.Equals(e.Code, "PasswordMismatch", StringComparison.Ordinal));
+
+            if (hasPasswordErrors)
+                throw new PasswordValidationException(result.Errors.Select(e => e.Description));
+
+            throw new AuthenticationException(StringConstants.IncorrectCurrentPassword);
+        }
+
+        await RevokeAllActiveRefreshTokensAsync(user.Id);
+    }
+
+    private async Task RevokeAllActiveRefreshTokensAsync(string userId)
+    {
+        var activeTokens = await dbContext.RefreshTokens
+            .Where(r => r.UserId == userId && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)
+            .ToListAsync();
+
+        if (activeTokens.Count == 0)
+            return;
+
+        var now = DateTime.UtcNow;
+        foreach (var token in activeTokens)
+        {
+            token.RevokedAt = now;
+            token.RevokeReason = RevokeReason.SecurityRevocation;
+        }
+
+        await dbContext.SaveChangesAsync();
     }
 
     private async Task<AuthResponse> GenerateAuthResponseAsync(AppUser user)

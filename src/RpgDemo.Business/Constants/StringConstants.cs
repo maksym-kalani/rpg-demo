@@ -15,6 +15,9 @@ public static class StringConstants
     public const string PasswordResetFailed = "Password reset failed.";
     public const string PasswordResetTokenSubject = "Password Reset";
 
+    // Password change
+    public const string IncorrectCurrentPassword = "Current password is incorrect.";
+
     // Password validation
     public const string PasswordValidationFailed = "Password validation failed.";
 

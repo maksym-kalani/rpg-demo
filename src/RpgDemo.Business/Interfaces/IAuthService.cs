@@ -11,4 +11,5 @@ public interface IAuthService
     Task AssignRoleAsync(AssignRoleRequest request);
     Task ForgotPasswordAsync(ForgotPasswordRequest request);
     Task ResetPasswordAsync(ResetPasswordRequest request);
+    Task ChangePasswordAsync(string userId, ChangePasswordRequest request);
 }

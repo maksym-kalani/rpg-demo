@@ -12,5 +12,6 @@ public class ResetPasswordRequest
     public string Token { get; set; } = string.Empty;
 
     [Required]
+    [MaxLength(128)]
     public string NewPassword { get; set; } = string.Empty;
 }

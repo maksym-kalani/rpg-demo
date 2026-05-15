@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -80,17 +81,7 @@ public class AuthControllerTests
         // Arrange
         var userId = Guid.NewGuid().ToString();
         var request = new RefreshTokenRequest { RefreshToken = "some-token" };
-
-        _controller.ControllerContext = new ControllerContext
-        {
-            HttpContext = new DefaultHttpContext
-            {
-                User = new ClaimsPrincipal(new ClaimsIdentity(
-                [
-                    new Claim(ClaimTypes.NameIdentifier, userId),
-                ]))
-            }
-        };
+        SetUser(userId);
 
         // Act
         var result = await _controller.Revoke(request);
@@ -106,17 +97,51 @@ public class AuthControllerTests
     {
         // Arrange
         var request = new RefreshTokenRequest { RefreshToken = "some-token" };
-
-        _controller.ControllerContext = new ControllerContext
-        {
-            HttpContext = new DefaultHttpContext
-            {
-                User = new ClaimsPrincipal(new ClaimsIdentity())
-            }
-        };
+        SetUser(null);
 
         // Act & Assert
         await Assert.ThrowsAsync<Business.Exceptions.AuthenticationException>(
             () => _controller.Revoke(request));
+    }
+
+    [Fact]
+    public async Task ChangePassword_OnAuthenticatedUser_ReturnsNoContentAndPassesUserId()
+    {
+        // Arrange
+        var userId = Guid.NewGuid().ToString();
+        var request = new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" };
+        SetUser(userId);
+
+        // Act
+        var result = await _controller.ChangePassword(request);
+
+        // Assert
+        Assert.IsType<NoContentResult>(result);
+        await _authService.Received(1).ChangePasswordAsync(userId, request);
+    }
+
+    [Fact]
+    public async Task ChangePassword_OnMissingUserId_ThrowsAuthenticationException()
+    {
+        // Arrange
+        var request = new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" };
+        SetUser(null);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<Business.Exceptions.AuthenticationException>(
+            () => _controller.ChangePassword(request));
+        await _authService.DidNotReceive().ChangePasswordAsync(Arg.Any<string>(), Arg.Any<ChangePasswordRequest>());
+    }
+
+    private void SetUser(string? userId)
+    {
+        var identity = userId is null
+            ? new ClaimsIdentity()
+            : new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, userId)]);
+
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
+        };
     }
 }
