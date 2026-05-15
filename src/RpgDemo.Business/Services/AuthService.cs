@@ -190,22 +190,27 @@ public class AuthService(
         var user = await userManager.FindByIdAsync(userId)
             ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
 
+        // Verify current password via SignInManager so failures count toward lockout.
+        var signInResult = await signInManager.CheckPasswordSignInAsync(
+            user, request.CurrentPassword, lockoutOnFailure: true);
+
+        if (signInResult.IsLockedOut)
+            throw new AuthenticationException(StringConstants.AccountLockedOut);
+
+        if (!signInResult.Succeeded)
+            throw new AuthenticationException(StringConstants.IncorrectCurrentPassword);
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+
         var result = await userManager.ChangePasswordAsync(
             user, request.CurrentPassword, request.NewPassword);
 
         if (!result.Succeeded)
-        {
-            var hasPasswordErrors = result.Errors.Any(e =>
-                e.Code.StartsWith("Password", StringComparison.Ordinal)
-                && !string.Equals(e.Code, "PasswordMismatch", StringComparison.Ordinal));
-
-            if (hasPasswordErrors)
-                throw new PasswordValidationException(result.Errors.Select(e => e.Description));
-
-            throw new AuthenticationException(StringConstants.IncorrectCurrentPassword);
-        }
+            throw new PasswordValidationException(result.Errors.Select(e => e.Description));
 
         await RevokeAllActiveRefreshTokensAsync(user.Id);
+
+        await transaction.CommitAsync();
     }
 
     private async Task RevokeAllActiveRefreshTokensAsync(string userId)
@@ -248,7 +253,8 @@ public class AuthService(
         {
             new(JwtRegisteredClaimNames.Sub, user.Id),
             new(JwtRegisteredClaimNames.Email, user.Email!),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(StringConstants.SecurityStampClaim, user.SecurityStamp ?? string.Empty)
         };
 
         foreach (var role in roles)

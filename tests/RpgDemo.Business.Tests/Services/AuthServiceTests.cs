@@ -673,6 +673,8 @@ public class AuthServiceTests : IDisposable
         // Arrange
         var user = new AppUser { Id = "user-1", Email = "a@b.com" };
         _userManager.FindByIdAsync("user-1").Returns(user);
+        _signInManager.CheckPasswordSignInAsync(user, "Old!Pass1", true)
+            .Returns(SignInResult.Success);
         _userManager.ChangePasswordAsync(user, "Old!Pass1", "New!Pass1")
             .Returns(IdentityResult.Success);
 
@@ -714,9 +716,8 @@ public class AuthServiceTests : IDisposable
         // Arrange
         var user = new AppUser { Id = "user-1", Email = "a@b.com" };
         _userManager.FindByIdAsync("user-1").Returns(user);
-        var errors = new[] { new IdentityError { Code = "PasswordMismatch", Description = "Incorrect password." } };
-        _userManager.ChangePasswordAsync(user, Arg.Any<string>(), Arg.Any<string>())
-            .Returns(IdentityResult.Failed(errors));
+        _signInManager.CheckPasswordSignInAsync(user, "wrong", true)
+            .Returns(SignInResult.Failed);
 
         _context.RefreshTokens.Add(new RefreshToken
         {
@@ -735,8 +736,30 @@ public class AuthServiceTests : IDisposable
 
         // Assert
         Assert.Equal(StringConstants.IncorrectCurrentPassword, ex.Message);
+        await _userManager.DidNotReceive().ChangePasswordAsync(
+            Arg.Any<AppUser>(), Arg.Any<string>(), Arg.Any<string>());
         var token = await _context.RefreshTokens.FirstAsync();
         Assert.Null(token.RevokedAt);
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_OnLockedOutAccount_ThrowsWithLockoutMessage()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
+        _userManager.FindByIdAsync("user-1").Returns(user);
+        _signInManager.CheckPasswordSignInAsync(user, Arg.Any<string>(), true)
+            .Returns(SignInResult.LockedOut);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.ChangePasswordAsync("user-1",
+                new ChangePasswordRequest { CurrentPassword = "x", NewPassword = "New!Pass1" }));
+
+        // Assert
+        Assert.Equal(StringConstants.AccountLockedOut, ex.Message);
+        await _userManager.DidNotReceive().ChangePasswordAsync(
+            Arg.Any<AppUser>(), Arg.Any<string>(), Arg.Any<string>());
     }
 
     [Fact]
@@ -745,6 +768,8 @@ public class AuthServiceTests : IDisposable
         // Arrange
         var user = new AppUser { Id = "user-1", Email = "a@b.com" };
         _userManager.FindByIdAsync("user-1").Returns(user);
+        _signInManager.CheckPasswordSignInAsync(user, "Old!Pass1", true)
+            .Returns(SignInResult.Success);
         var errors = new[]
         {
             new IdentityError { Code = "PasswordTooShort", Description = "Passwords must be at least 8 characters." }

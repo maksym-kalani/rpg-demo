@@ -26,6 +26,7 @@ public static class StringConstants
     public const string InsufficientPermissions = "Insufficient permissions.";
     public const string JwtKeyTooShort = "JWT key must be at least 32 bytes in production.";
     public const string DevJwtKeyInProduction = "Development JWT key must not be used in production.";
+    public const string SecurityStampClaim = "stamp";
 
     // General
     public const string InternalError = "An internal error occurred";

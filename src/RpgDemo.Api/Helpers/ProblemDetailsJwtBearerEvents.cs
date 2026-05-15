@@ -1,10 +1,34 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using RpgDemo.Business.Constants;
+using RpgDemo.Data.Entities;
 
 namespace RpgDemo.Api.Helpers;
 
-public class ProblemDetailsJwtBearerEvents : JwtBearerEvents
+public class ProblemDetailsJwtBearerEvents(UserManager<AppUser> userManager) : JwtBearerEvents
 {
+    public override async Task TokenValidated(TokenValidatedContext context)
+    {
+        var principal = context.Principal;
+        var userId = principal?.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        var stampInToken = principal?.FindFirstValue(StringConstants.SecurityStampClaim);
+
+        if (string.IsNullOrEmpty(userId) || stampInToken is null)
+        {
+            context.Fail("Missing required claims.");
+            return;
+        }
+
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null || user.SecurityStamp != stampInToken)
+        {
+            context.Fail("Security stamp mismatch.");
+            return;
+        }
+    }
+
     public override async Task Challenge(JwtBearerChallengeContext context)
     {
         context.HandleResponse();
