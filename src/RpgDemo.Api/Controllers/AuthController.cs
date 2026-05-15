@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using RpgDemo.Api.Helpers;
 using RpgDemo.Business.Constants;
 using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Models.Auth;
@@ -9,6 +11,7 @@ namespace RpgDemo.Controllers;
 
 [ApiController]
 [Route("api/auth")]
+[EnableRateLimiting(RateLimitingExtensions.AuthPolicy)]
 public class AuthController(IAuthService authService) : ControllerBase
 {
     [AllowAnonymous]

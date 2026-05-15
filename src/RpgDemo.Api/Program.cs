@@ -10,6 +10,7 @@ builder.Services
 
 builder.Services.AddJwtAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddAuthorizationPolicies();
+builder.Services.AddAuthRateLimiting();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddSwaggerWithJwt();
@@ -19,9 +20,9 @@ var app = builder.Build();
 app.ApplyMigrations();
 app.UseAppMiddleware();
 app.UseSwaggerInDevelopment();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapSwagger();
 
 app.Run();

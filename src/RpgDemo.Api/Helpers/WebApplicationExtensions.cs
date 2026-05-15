@@ -30,6 +30,7 @@ public static class WebApplicationExtensions
                 app.MapOpenApi();
                 app.UseSwagger();
                 app.UseSwaggerUI();
+                app.MapSwagger();
             }
 
             return app;
