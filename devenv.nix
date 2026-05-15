@@ -22,6 +22,7 @@ in
   # https://devenv.sh/packages/
   packages = [ 
     new-migration
+    pkgs.nodejs
   ];
 
   # https://devenv.sh/languages/
