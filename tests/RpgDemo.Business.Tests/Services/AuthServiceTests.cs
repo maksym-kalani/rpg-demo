@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Http;
@@ -68,6 +69,15 @@ public class AuthServiceTests : IDisposable
         return Convert.ToHexStringLower(bytes);
     }
 
+    private static ClaimsPrincipal MakeUserPrincipal(string? userId)
+    {
+        var identity = userId is null
+            ? new ClaimsIdentity()
+            : new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, userId)]);
+
+        return new ClaimsPrincipal(identity);
+    }
+
     [Fact]
     public async Task LoginAsync_OnLockedOutAccount_ThrowsWithLockoutMessage()
     {
@@ -115,11 +125,12 @@ public class AuthServiceTests : IDisposable
         _context.RefreshTokens.Add(token);
         await _context.SaveChangesAsync();
 
-        var request = new RefreshTokenRequest { RefreshToken = "valid-token", UserId = "user-2" };
+        _userManager.FindByIdAsync("user-2").Returns(new AppUser { Id = "user-2", Email = "b@b.com" });
+        var request = new RefreshTokenRequest { RefreshToken = "valid-token" };
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthorizationException>(
-            () => _service.RevokeRefreshTokenAsync(request));
+            () => _service.RevokeRefreshTokenAsync(MakeUserPrincipal("user-2"), request));
 
         // Assert
         Assert.Contains("does not belong", ex.Message);
@@ -140,10 +151,11 @@ public class AuthServiceTests : IDisposable
         _context.RefreshTokens.Add(token);
         await _context.SaveChangesAsync();
 
-        var request = new RefreshTokenRequest { RefreshToken = "my-token", UserId = "user-1" };
+        _userManager.FindByIdAsync("user-1").Returns(new AppUser { Id = "user-1", Email = "a@b.com" });
+        var request = new RefreshTokenRequest { RefreshToken = "my-token" };
 
         // Act
-        await _service.RevokeRefreshTokenAsync(request);
+        await _service.RevokeRefreshTokenAsync(MakeUserPrincipal("user-1"), request);
 
         // Assert
         var revoked = await _context.RefreshTokens.FirstAsync(r => r.Token == HashToken("my-token"));
@@ -389,11 +401,11 @@ public class AuthServiceTests : IDisposable
     public async Task RevokeRefreshTokenAsync_OnNonexistentToken_ThrowsUnauthorized()
     {
         // Arrange
-        var request = new RefreshTokenRequest { RefreshToken = "nope", UserId = "user-1" };
+        var request = new RefreshTokenRequest { RefreshToken = "nope" };
 
         // Act & Assert
         await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.RevokeRefreshTokenAsync(request));
+            () => _service.RevokeRefreshTokenAsync(MakeUserPrincipal("user-2"), request));
     }
 
     [Fact]
@@ -411,11 +423,11 @@ public class AuthServiceTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
-        var request = new RefreshTokenRequest { RefreshToken = "revoked-token", UserId = "user-1" };
+        var request = new RefreshTokenRequest { RefreshToken = "revoked-token" };
 
         // Act & Assert
         await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.RevokeRefreshTokenAsync(request));
+            () => _service.RevokeRefreshTokenAsync(MakeUserPrincipal("user-2"), request));
     }
 
     [Fact]
@@ -697,7 +709,7 @@ public class AuthServiceTests : IDisposable
         await _context.SaveChangesAsync();
 
         // Act
-        await _service.ChangePasswordAsync("user-1",
+        await _service.ChangePasswordAsync(MakeUserPrincipal("user-1"),
             new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" });
 
         // Assert
@@ -731,7 +743,7 @@ public class AuthServiceTests : IDisposable
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.ChangePasswordAsync("user-1",
+            () => _service.ChangePasswordAsync(MakeUserPrincipal("user-1"),
                 new ChangePasswordRequest { CurrentPassword = "wrong", NewPassword = "New!Pass1" }));
 
         // Assert
@@ -753,7 +765,7 @@ public class AuthServiceTests : IDisposable
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.ChangePasswordAsync("user-1",
+            () => _service.ChangePasswordAsync(MakeUserPrincipal("user-1"),
                 new ChangePasswordRequest { CurrentPassword = "x", NewPassword = "New!Pass1" }));
 
         // Assert
@@ -779,7 +791,7 @@ public class AuthServiceTests : IDisposable
 
         // Act
         var ex = await Assert.ThrowsAsync<PasswordValidationException>(
-            () => _service.ChangePasswordAsync("user-1",
+            () => _service.ChangePasswordAsync(MakeUserPrincipal("user-1"),
                 new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "weak" }));
 
         // Assert
@@ -794,7 +806,7 @@ public class AuthServiceTests : IDisposable
 
         // Act & Assert
         await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.ChangePasswordAsync("ghost",
+            () => _service.ChangePasswordAsync(MakeUserPrincipal("ghost"),
                 new ChangePasswordRequest { CurrentPassword = "x", NewPassword = "y" }));
     }
 }

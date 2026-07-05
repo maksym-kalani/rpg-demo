@@ -1,10 +1,7 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using RpgDemo.Api.Helpers;
-using RpgDemo.Business.Constants;
 using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Models.Auth;
 
@@ -59,9 +56,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     [HttpPost("revoke")]
     public async Task<IActionResult> Revoke([FromBody] RefreshTokenRequest request)
     {
-        request.UserId = User.FindFirstValue(JwtRegisteredClaimNames.Sub)
-            ?? throw new RpgDemo.Business.Exceptions.AuthenticationException(StringConstants.UserIdNotFoundInToken);
-        await authService.RevokeRefreshTokenAsync(request);
+        await authService.RevokeRefreshTokenAsync(User, request);
         return NoContent();
     }
 
@@ -69,9 +64,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
     {
-        var userId = User.FindFirstValue(JwtRegisteredClaimNames.Sub)
-            ?? throw new RpgDemo.Business.Exceptions.AuthenticationException(StringConstants.UserIdNotFoundInToken);
-        await authService.ChangePasswordAsync(userId, request);
+        await authService.ChangePasswordAsync(User, request);
         return NoContent();
     }
 }

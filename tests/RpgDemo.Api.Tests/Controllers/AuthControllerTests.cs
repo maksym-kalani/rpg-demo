@@ -88,24 +88,26 @@ public class AuthControllerTests
 
         // Assert
         Assert.IsType<NoContentResult>(result);
-        Assert.Equal(userId, request.UserId);
-        await _authService.Received(1).RevokeRefreshTokenAsync(request);
+        await _authService.Received(1).RevokeRefreshTokenAsync(_controller.User, request);
     }
 
     [Fact]
-    public async Task Revoke_OnMissingUserId_ThrowsAuthenticationException()
+    public async Task Revoke_OnMissingUserId_PassesUserToService()
     {
         // Arrange
         var request = new RefreshTokenRequest { RefreshToken = "some-token" };
         SetUser(null);
 
-        // Act & Assert
-        await Assert.ThrowsAsync<Business.Exceptions.AuthenticationException>(
-            () => _controller.Revoke(request));
+        // Act
+        var result = await _controller.Revoke(request);
+
+        // Assert
+        Assert.IsType<NoContentResult>(result);
+        await _authService.Received(1).RevokeRefreshTokenAsync(_controller.User, request);
     }
 
     [Fact]
-    public async Task ChangePassword_OnAuthenticatedUser_ReturnsNoContentAndPassesUserId()
+    public async Task ChangePassword_OnAuthenticatedUser_ReturnsNoContentAndPassesUserToService()
     {
         // Arrange
         var userId = Guid.NewGuid().ToString();
@@ -117,20 +119,22 @@ public class AuthControllerTests
 
         // Assert
         Assert.IsType<NoContentResult>(result);
-        await _authService.Received(1).ChangePasswordAsync(userId, request);
+        await _authService.Received(1).ChangePasswordAsync(_controller.User, request);
     }
 
     [Fact]
-    public async Task ChangePassword_OnMissingUserId_ThrowsAuthenticationException()
+    public async Task ChangePassword_OnMissingUserId_PassesUserToService()
     {
         // Arrange
         var request = new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" };
         SetUser(null);
 
-        // Act & Assert
-        await Assert.ThrowsAsync<Business.Exceptions.AuthenticationException>(
-            () => _controller.ChangePassword(request));
-        await _authService.DidNotReceive().ChangePasswordAsync(Arg.Any<string>(), Arg.Any<ChangePasswordRequest>());
+        // Act
+        var result = await _controller.ChangePassword(request);
+
+        // Assert
+        Assert.IsType<NoContentResult>(result);
+        await _authService.Received(1).ChangePasswordAsync(_controller.User, request);
     }
 
     private void SetUser(string? userId)

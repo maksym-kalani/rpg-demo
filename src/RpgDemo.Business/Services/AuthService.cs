@@ -117,7 +117,7 @@ public class AuthService(
         return response;
     }
 
-    public async Task RevokeRefreshTokenAsync(RefreshTokenRequest request)
+    public async Task RevokeRefreshTokenAsync(ClaimsPrincipal userPrincipal, RefreshTokenRequest request)
     {
         var tokenHash = HashToken(request.RefreshToken);
         var storedToken = await dbContext.RefreshTokens
@@ -126,7 +126,8 @@ public class AuthService(
         if (storedToken is null || !storedToken.IsActive)
             throw new AuthenticationException(StringConstants.InvalidOrExpiredRefreshToken);
 
-        if (storedToken.UserId != request.UserId)
+        var user = await GetUserAsync(userPrincipal);
+        if (storedToken.UserId != user.Id)
             throw new AuthorizationException(StringConstants.TokenDoesNotBelongToUser);
 
         storedToken.RevokedAt = DateTime.UtcNow;
@@ -185,10 +186,9 @@ public class AuthService(
         await RevokeAllActiveRefreshTokensAsync(user.Id);
     }
 
-    public async Task ChangePasswordAsync(string userId, ChangePasswordRequest request)
+    public async Task ChangePasswordAsync(ClaimsPrincipal userPrincipal, ChangePasswordRequest request)
     {
-        var user = await userManager.FindByIdAsync(userId)
-            ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
+        var user = await GetUserAsync(userPrincipal);
 
         // Verify current password via SignInManager so failures count toward lockout.
         var signInResult = await signInManager.CheckPasswordSignInAsync(
@@ -211,6 +211,15 @@ public class AuthService(
         await RevokeAllActiveRefreshTokensAsync(user.Id);
 
         await transaction.CommitAsync();
+    }
+
+    private async Task<AppUser> GetUserAsync(ClaimsPrincipal userPrincipal)
+    {
+        var userId = userPrincipal.FindFirstValue(JwtRegisteredClaimNames.Sub)
+            ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
+
+        return await userManager.FindByIdAsync(userId)
+            ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
     }
 
     private async Task RevokeAllActiveRefreshTokensAsync(string userId)
