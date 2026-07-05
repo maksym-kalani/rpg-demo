@@ -82,9 +82,12 @@ public class AuthServiceTests : IDisposable
     public async Task LoginAsync_OnLockedOutAccount_ThrowsWithLockoutMessage()
     {
         // Arrange
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
         _signInManager.PasswordSignInAsync(
                 Arg.Any<string>(), Arg.Any<string>(), false, true)
             .Returns(SignInResult.LockedOut);
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.CheckPasswordAsync(user, "pass").Returns(true);
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthenticationException>(
@@ -92,6 +95,108 @@ public class AuthServiceTests : IDisposable
 
         // Assert
         Assert.Contains("locked out", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WhenPermanentlyBanned_ThrowsWithReason()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _context.Users.Add(user);
+        _context.UserBans.Add(new UserBan
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            BannedAt = DateTime.UtcNow.AddMinutes(-5),
+            Reason = "cheating",
+        });
+        await _context.SaveChangesAsync();
+        _signInManager.PasswordSignInAsync("a@b.com", "pass", false, true).Returns(SignInResult.LockedOut);
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.CheckPasswordAsync(user, "pass").Returns(true);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "pass" }));
+
+        // Assert
+        Assert.Contains("permanently banned", ex.Message);
+        Assert.Contains("cheating", ex.Message);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WhenTemporarilyBanned_ThrowsWithReasonAndBannedUntil()
+    {
+        // Arrange
+        var bannedUntil = DateTime.UtcNow.AddHours(1);
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _context.Users.Add(user);
+        _context.UserBans.Add(new UserBan
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            BannedAt = DateTime.UtcNow.AddMinutes(-5),
+            BannedUntil = bannedUntil,
+            Reason = "spam",
+        });
+        await _context.SaveChangesAsync();
+        _signInManager.PasswordSignInAsync("a@b.com", "pass", false, true).Returns(SignInResult.LockedOut);
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.CheckPasswordAsync(user, "pass").Returns(true);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "pass" }));
+
+        // Assert
+        Assert.Contains("banned until", ex.Message);
+        Assert.Contains("spam", ex.Message);
+        Assert.Contains(bannedUntil.ToString("u"), ex.Message);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WhenLockedOutWithWrongPassword_ThrowsInvalidEmailOrPassword()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _signInManager.PasswordSignInAsync("a@b.com", "wrong", false, true).Returns(SignInResult.LockedOut);
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.CheckPasswordAsync(user, "wrong").Returns(false);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<AuthenticationException>(
+            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "wrong" }));
+
+        // Assert
+        Assert.Equal(StringConstants.InvalidEmailOrPassword, ex.Message);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WhenTempBanExpired_Succeeds_LeavesUserBanRowWithNullUnbannedAt()
+    {
+        // Arrange
+        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _context.Users.Add(user);
+        _context.UserBans.Add(new UserBan
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            BannedAt = DateTime.UtcNow.AddHours(-2),
+            BannedUntil = DateTime.UtcNow.AddHours(-1),
+            Reason = "expired",
+        });
+        await _context.SaveChangesAsync();
+        _signInManager.PasswordSignInAsync("a@b.com", "pass", false, true).Returns(SignInResult.Success);
+        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.GetRolesAsync(user).Returns(new List<string> { AppRoles.User });
+
+        // Act
+        var response = await _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "pass" });
+
+        // Assert
+        Assert.NotEmpty(response.AccessToken);
+        var ban = await _context.UserBans.SingleAsync();
+        Assert.Null(ban.UnbannedAt);
     }
 
     [Fact]

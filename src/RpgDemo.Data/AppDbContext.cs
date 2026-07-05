@@ -10,6 +10,7 @@ public class AppDbContext : IdentityDbContext<AppUser>
 
     public DbSet<GameSystem> GameSystems => Set<GameSystem>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<UserBan> UserBans => Set<UserBan>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

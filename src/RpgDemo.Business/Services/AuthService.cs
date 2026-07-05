@@ -55,7 +55,26 @@ public class AuthService(
             request.Email, request.Password, isPersistent: false, lockoutOnFailure: true);
 
         if (result.IsLockedOut)
-            throw new AuthenticationException(StringConstants.AccountLockedOut);
+        {
+            var lockedUser = await userManager.FindByEmailAsync(request.Email);
+
+            // Reveal ban details only to the account owner. Identity returns locked out
+            // before checking the password, so verify it explicitly without updating lockout state.
+            if (lockedUser is null || !await userManager.CheckPasswordAsync(lockedUser, request.Password))
+                throw new AuthenticationException(StringConstants.InvalidEmailOrPassword);
+
+            var activeBan = await dbContext.UserBans
+                .ActiveForUser(lockedUser.Id, DateTime.UtcNow)
+                .OrderByDescending(b => b.BannedAt)
+                .FirstOrDefaultAsync();
+
+            if (activeBan is null)
+                throw new AuthenticationException(StringConstants.AccountLockedOut);
+
+            throw new AuthenticationException(activeBan.BannedUntil is null
+                ? string.Format(StringConstants.BannedPermanently, activeBan.Reason)
+                : string.Format(StringConstants.BannedTemporarily, activeBan.BannedUntil, activeBan.Reason));
+        }
 
         if (!result.Succeeded)
             throw new AuthenticationException(StringConstants.InvalidEmailOrPassword);
@@ -76,18 +95,7 @@ public class AuthService(
         // Token reuse detection: only trigger when a rotated token is replayed (not explicitly revoked ones)
         if (storedToken is not null && storedToken.IsRevoked && storedToken.RevokeReason == RevokeReason.Rotated)
         {
-            var activeTokens = await dbContext.RefreshTokens
-                .Where(r => r.UserId == storedToken.UserId && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)
-                .ToListAsync();
-
-            foreach (var token in activeTokens)
-            {
-                token.RevokedAt = DateTime.UtcNow;
-                token.RevokeReason = RevokeReason.SecurityRevocation;
-            }
-
-            await dbContext.SaveChangesAsync();
-
+            await RefreshTokenOps.RevokeAllActiveAsync(dbContext, storedToken.UserId);
             throw new AuthenticationException(StringConstants.TokenReuseDetected);
         }
 
@@ -183,7 +191,7 @@ public class AuthService(
             throw new BusinessValidationException(StringConstants.PasswordResetFailed);
         }
 
-        await RevokeAllActiveRefreshTokensAsync(user.Id);
+        await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id);
     }
 
     public async Task ChangePasswordAsync(ClaimsPrincipal userPrincipal, ChangePasswordRequest request)
@@ -208,37 +216,17 @@ public class AuthService(
         if (!result.Succeeded)
             throw new PasswordValidationException(result.Errors.Select(e => e.Description));
 
-        await RevokeAllActiveRefreshTokensAsync(user.Id);
+        await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id);
 
         await transaction.CommitAsync();
     }
 
     private async Task<AppUser> GetUserAsync(ClaimsPrincipal userPrincipal)
     {
-        var userId = userPrincipal.FindFirstValue(JwtRegisteredClaimNames.Sub)
-            ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
+        var userId = userPrincipal.GetUserId();
 
         return await userManager.FindByIdAsync(userId)
             ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
-    }
-
-    private async Task RevokeAllActiveRefreshTokensAsync(string userId)
-    {
-        var activeTokens = await dbContext.RefreshTokens
-            .Where(r => r.UserId == userId && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)
-            .ToListAsync();
-
-        if (activeTokens.Count == 0)
-            return;
-
-        var now = DateTime.UtcNow;
-        foreach (var token in activeTokens)
-        {
-            token.RevokedAt = now;
-            token.RevokeReason = RevokeReason.SecurityRevocation;
-        }
-
-        await dbContext.SaveChangesAsync();
     }
 
     private async Task<AuthResponse> GenerateAuthResponseAsync(AppUser user)

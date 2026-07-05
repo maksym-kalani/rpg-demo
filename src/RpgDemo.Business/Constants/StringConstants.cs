@@ -10,6 +10,8 @@ public static class StringConstants
     public const string InvalidOrExpiredRefreshToken = "Invalid or expired refresh token.";
     public const string TokenDoesNotBelongToUser = "Token does not belong to the current user.";
     public const string UserIdNotFoundInToken = "User ID not found in token.";
+    public const string BannedPermanently = "You are permanently banned. Reason: {0}";
+    public const string BannedTemporarily = "You are banned until {0:u}. Reason: {1}";
 
     // Password reset
     public const string PasswordResetFailed = "Password reset failed.";
@@ -33,4 +35,11 @@ public static class StringConstants
     public const string UserNotFound = "User '{0}' not found.";
     public const string InvalidRole = "Invalid role '{0}'. Valid roles: {1}";
     public const string UserAlreadyHasRole = "User already has role '{0}'.";
+
+    // Bans
+    public const string CannotBanSelf = "You cannot ban yourself.";
+    public const string InsufficientPrivilegeToBan = "You don't have privileges to ban or unban this user.";
+    public const string BannedUntilMustBeFuture = "BannedUntil must be a future UTC date.";
+    public const string UserNotCurrentlyBanned = "User is not currently banned.";
+    public const string SupersededByNewBan = "Superseded by new ban.";
 }
