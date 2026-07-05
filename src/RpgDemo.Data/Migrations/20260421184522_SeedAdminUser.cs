@@ -27,7 +27,8 @@ namespace RpgDemo.Data.Migrations
                     "admin@rpgdemo.local",
                     "ADMIN@RPGDEMO.LOCAL",
                     true,
-                    "AQAAAAIAAYagAAAAEJEiAm1wKWF8E0J0W991XlmxdQNqC8WQtRht01O7JKiFXzRC19TUBpaBIiJXUigG0A==",
+                    // PasswordHash for plaintext "Admin@RpgDemo2026!" — dev seed credential, not for production.
+                    "AQAAAAIAAYagAAAAEEsUBTLjgCg2QuCCjVmcC9wdFPCMFY+GmxqMiyKoxdVB5ilZiuhtKnXsslyBdhB4Nw==",
                     Guid.NewGuid().ToString(),
                     Guid.NewGuid().ToString(),
                     false,
