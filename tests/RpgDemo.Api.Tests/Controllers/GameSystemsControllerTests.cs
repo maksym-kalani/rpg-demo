@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using RpgDemo.Business.Interfaces;
+using RpgDemo.Business.Models.Common;
 using RpgDemo.Business.Models.GameSystem;
 using RpgDemo.Controllers;
 
@@ -17,21 +18,25 @@ public class GameSystemsControllerTests
     }
 
     [Fact]
-    public async Task GetAll_OnSuccess_ReturnsListFromService()
+    public async Task GetAll_PassesRequestThrough_ReturnsEnvelopeFromService()
     {
         // Arrange
-        var expected = new List<GameSystemResponse>
+        var request = new GameSystemQueryRequest { Page = 2, PageSize = 10, Name = "d" };
+        var expected = new PagedResponse<GameSystemResponse>
         {
-            new() { Id = Guid.NewGuid(), Name = "D&D 5e" },
-            new() { Id = Guid.NewGuid(), Name = "Pathfinder 2e" },
+            Items = [new() { Id = Guid.NewGuid(), Name = "D&D 5e" }],
+            Page = 2,
+            PageSize = 10,
+            TotalCount = 11,
         };
-        _service.GetAllAsync(1, 20, Arg.Any<CancellationToken>()).Returns(expected);
+        _service.GetAllAsync(request, Arg.Any<CancellationToken>()).Returns(expected);
 
         // Act
-        var result = await _controller.GetAll();
+        var result = await _controller.GetAll(request, default);
 
         // Assert
-        Assert.Equal(2, result.Value!.Count);
+        Assert.Same(expected, result.Value);
+        await _service.Received(1).GetAllAsync(request, Arg.Any<CancellationToken>());
     }
 
     [Fact]

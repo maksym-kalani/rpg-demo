@@ -36,6 +36,10 @@ public static class StringConstants
     public const string InvalidRole = "Invalid role '{0}'. Valid roles: {1}";
     public const string UserAlreadyHasRole = "User already has role '{0}'.";
 
+    // Paged queries
+    public const string UnsupportedSortField = "Sort field '{0}' is not supported. Supported fields: {1}.";
+    public const string PageTooLarge = "Requested page is too large.";
+
     // Bans
     public const string CannotBanSelf = "You cannot ban yourself.";
     public const string InsufficientPrivilegeToBan = "You don't have privileges to ban or unban this user.";

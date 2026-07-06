@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Models.Bans;
+using RpgDemo.Business.Models.Common;
 using RpgDemo.Controllers;
 
 namespace RpgDemo.Api.Tests.Controllers;
@@ -50,13 +51,16 @@ public class BansControllerTests
     }
 
     [Fact]
-    public async Task Query_PassesRequestThrough_ReturnsList()
+    public async Task Query_PassesRequestThrough_ReturnsEnvelopeFromService()
     {
         // Arrange
         var request = new BanQueryRequest { TargetUserId = "user-1", ActiveOnly = true };
-        var expected = new List<UserBanResponse>
+        var expected = new PagedResponse<UserBanResponse>
         {
-            new() { Id = Guid.NewGuid(), UserId = "user-1", UserEmail = "user@example.com", Reason = "bad" }
+            Items = [new() { Id = Guid.NewGuid(), UserId = "user-1", UserEmail = "user@example.com", Reason = "bad" }],
+            Page = 1,
+            PageSize = 20,
+            TotalCount = 1,
         };
         _service.QueryAsync(request, CancellationToken.None).Returns(expected);
 

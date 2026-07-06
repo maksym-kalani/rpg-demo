@@ -219,9 +219,10 @@ public class BansServiceTests : IDisposable
         var result = await _service.QueryAsync(new BanQueryRequest { ActiveOnly = true });
 
         // Assert
-        var ban = Assert.Single(result);
+        var ban = Assert.Single(result.Items);
         Assert.Equal("active-permanent", ban.Reason);
         Assert.True(ban.IsActive);
+        Assert.Equal(1, result.TotalCount);
     }
 
     [Fact]
@@ -240,8 +241,10 @@ public class BansServiceTests : IDisposable
         var result = await _service.QueryAsync(new BanQueryRequest { Page = 2, PageSize = 1 });
 
         // Assert
-        var ban = Assert.Single(result);
+        var ban = Assert.Single(result.Items);
         Assert.Equal("middle", ban.Reason);
+        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(3, result.TotalPages);
     }
 
     private void SetupUsers(AppUser actor, AppUser target, IList<string> actorRoles, IList<string> targetRoles)

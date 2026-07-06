@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Models.Auth;
+using RpgDemo.Business.Models.Common;
 using RpgDemo.Business.Models.GameSystem;
 
 namespace RpgDemo.Controllers;
@@ -12,9 +13,9 @@ namespace RpgDemo.Controllers;
 public class GameSystemsController(IGameSystemService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<GameSystemResponse>>> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    public async Task<ActionResult<PagedResponse<GameSystemResponse>>> GetAll([FromQuery] GameSystemQueryRequest request, CancellationToken ct)
     {
-        return await service.GetAllAsync(page, pageSize, ct);
+        return await service.GetAllAsync(request, ct);
     }
 
     [HttpGet("{id:guid}")]

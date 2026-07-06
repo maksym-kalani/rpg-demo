@@ -39,7 +39,7 @@ Never add a reverse reference (e.g. Data referencing Business, or Business refer
 - Primary constructor injection of the single service interface the controller needs: `public class FooController(IFooService service) : ControllerBase`.
 - Controllers are thin: call the service, translate `null`/`bool` results to `NotFound()`/`NoContent()`, nothing else. No try/catch — business exceptions are translated to `ProblemDetails` by `ExceptionHandlingMiddleware`.
 - `[Authorize(Policy = AppPolicies.Require<Role>)]` at the controller level; `[AllowAnonymous]` per-action for public endpoints (register/login/refresh/forgot-password/reset-password).
-- List endpoints take `[FromQuery] int page = 1, [FromQuery] int pageSize = 20` and return a flat `List<T>` (no envelope, no total count) — see `GameSystemsController.GetAll`. Follow this exact shape for new paginated endpoints.
+- List endpoints bind a `<Feature>QueryRequest : PagedRequest` (`Business/Models/Common/`) via `[FromQuery]` and return `PagedResponse<TResponse>`. Filters are typed optional properties on the derived request; sorting goes through a `SortMap<TEntity>` allowlist and `IQueryable.ToPagedResponseAsync(...)` (`Business/Services/PagedQueryExtensions.cs`). Never return a flat `List<T>` from a collection endpoint, never sort by a raw client-supplied string, and never exceed `PagedRequest.MaxPageSize`.
 - `CancellationToken` is a parameter on every controller/service async method that hits the DB.
 - Auth endpoints carry `[EnableRateLimiting(RateLimitingExtensions.AuthPolicy)]` at the controller level.
 

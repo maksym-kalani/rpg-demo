@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Models.Auth;
 using RpgDemo.Business.Models.Bans;
+using RpgDemo.Business.Models.Common;
 
 namespace RpgDemo.Controllers;
 
@@ -26,7 +27,7 @@ public class BansController(IBansService service) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<UserBanResponse>>> Query([FromQuery] BanQueryRequest request, CancellationToken ct)
+    public async Task<ActionResult<PagedResponse<UserBanResponse>>> Query([FromQuery] BanQueryRequest request, CancellationToken ct)
     {
         return await service.QueryAsync(request, ct);
     }

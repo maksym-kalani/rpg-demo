@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using RpgDemo.Business.Models.Common;
 using RpgDemo.Business.Models.GameSystem;
 using RpgDemo.Business.Services;
 using RpgDemo.Data;
@@ -28,15 +29,16 @@ public class GameSystemServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetAllAsync_WhenNoData_ReturnsEmptyList()
+    public async Task GetAllAsync_WhenNoData_ReturnsEmptyEnvelope()
     {
-        var result = await _service.GetAllAsync();
+        var result = await _service.GetAllAsync(new GameSystemQueryRequest());
 
-        Assert.Empty(result);
+        Assert.Empty(result.Items);
+        Assert.Equal(0, result.TotalCount);
     }
 
     [Fact]
-    public async Task GetAllAsync_WhenItemsExist_ReturnsAllItems()
+    public async Task GetAllAsync_WhenItemsExist_ReturnsAllItemsWithEnvelopeMetadata()
     {
         _context.GameSystems.AddRange(
             new GameSystem { Id = Guid.NewGuid(), Name = "D&D 5e", CreatedAt = DateTime.UtcNow },
@@ -44,9 +46,31 @@ public class GameSystemServiceTests : IDisposable
         );
         await _context.SaveChangesAsync();
 
-        var result = await _service.GetAllAsync();
+        var result = await _service.GetAllAsync(new GameSystemQueryRequest());
 
-        Assert.Equal(2, result.Count);
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(2, result.TotalCount);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(PagedRequest.DefaultPageSize, result.PageSize);
+        Assert.Equal(1, result.TotalPages);
+        Assert.False(result.HasNextPage);
+        Assert.False(result.HasPreviousPage);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_OnNameFilter_ReturnsOnlyMatches()
+    {
+        _context.GameSystems.AddRange(
+            new GameSystem { Id = Guid.NewGuid(), Name = "Dungeons & Dragons", CreatedAt = DateTime.UtcNow },
+            new GameSystem { Id = Guid.NewGuid(), Name = "Pathfinder 2e", CreatedAt = DateTime.UtcNow }
+        );
+        await _context.SaveChangesAsync();
+
+        var result = await _service.GetAllAsync(new GameSystemQueryRequest { Name = "dUnGeOn" });
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal("Dungeons & Dragons", item.Name);
+        Assert.Equal(1, result.TotalCount);
     }
 
     [Fact]

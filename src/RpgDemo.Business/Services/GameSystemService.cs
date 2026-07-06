@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Mappers;
+using RpgDemo.Business.Models.Common;
 using RpgDemo.Business.Models.GameSystem;
 using RpgDemo.Data;
 using RpgDemo.Data.Entities;
@@ -10,16 +10,22 @@ namespace RpgDemo.Business.Services;
 
 public class GameSystemService(AppDbContext context, ILogger<GameSystemService> logger) : IGameSystemService
 {
-    public async Task<List<GameSystemResponse>> GetAllAsync(int page = 1, int pageSize = 20, CancellationToken ct = default)
+    private static readonly SortMap<GameSystem> SortMap =
+        new SortMap<GameSystem>(nameof(GameSystem.Name), SortDirection.Asc, g => g.Id)
+            .Add(nameof(GameSystem.Name), g => g.Name)
+            .Add(nameof(GameSystem.CreatedAt), g => g.CreatedAt);
+
+    public async Task<PagedResponse<GameSystemResponse>> GetAllAsync(GameSystemQueryRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Retrieving game systems page {Page} size {PageSize}", page, pageSize);
-        var entities = await context.GameSystems
-            .OrderBy(g => g.Name)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
-        logger.LogDebug("Retrieved {Count} game systems", entities.Count);
-        return entities.Select(e => e.ToResponse()).ToList();
+        logger.LogDebug("Retrieving game systems page {Page} size {PageSize}", request.Page, request.PageSize);
+
+        IQueryable<GameSystem> query = context.GameSystems;
+        if (!string.IsNullOrWhiteSpace(request.Name))
+            query = query.Where(g => g.Name.ToLower().Contains(request.Name.ToLower()));
+
+        var result = await query.ToPagedResponseAsync(request, SortMap, e => e.ToResponse(), ct);
+        logger.LogDebug("Retrieved {Count} of {Total} game systems", result.Items.Count, result.TotalCount);
+        return result;
     }
 
     public async Task<GameSystemResponse?> GetByIdAsync(Guid id, CancellationToken ct = default)

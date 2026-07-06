@@ -8,6 +8,7 @@ using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Mappers;
 using RpgDemo.Business.Models.Auth;
 using RpgDemo.Business.Models.Bans;
+using RpgDemo.Business.Models.Common;
 using RpgDemo.Data;
 using RpgDemo.Data.Entities;
 using AuthorizationException = RpgDemo.Business.Exceptions.AuthorizationException;
@@ -19,6 +20,11 @@ public class BansService(
     AppDbContext dbContext,
     ILogger<BansService> logger) : IBansService
 {
+    private static readonly SortMap<UserBan> SortMap =
+        new SortMap<UserBan>(nameof(UserBan.BannedAt), SortDirection.Desc, b => b.Id)
+            .Add(nameof(UserBan.BannedAt), b => b.BannedAt)
+            .Add(nameof(UserBan.BannedUntil), b => b.BannedUntil!);
+
     public async Task BanUserAsync(ClaimsPrincipal actingUserPrincipal, BanUserRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Banning user {UserId}", request.UserId);
@@ -107,7 +113,7 @@ public class BansService(
         logger.LogDebug("Unbanned user {UserId}", request.UserId);
     }
 
-    public async Task<List<UserBanResponse>> QueryAsync(BanQueryRequest request, CancellationToken ct = default)
+    public async Task<PagedResponse<UserBanResponse>> QueryAsync(BanQueryRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Querying user bans");
         IQueryable<UserBan> query = dbContext.UserBans
@@ -124,16 +130,9 @@ public class BansService(
         if (request.ActiveOnly)
             query = query.Active(DateTime.UtcNow);
 
-        var page = Math.Max(1, request.Page);
-        var pageSize = Math.Max(1, request.PageSize);
-        var bans = await query
-            .OrderByDescending(b => b.BannedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
-
-        logger.LogDebug("Retrieved {Count} user bans", bans.Count);
-        return bans.Select(b => b.ToResponse()).ToList();
+        var result = await query.ToPagedResponseAsync(request, SortMap, b => b.ToResponse(), ct);
+        logger.LogDebug("Retrieved {Count} of {Total} user bans", result.Items.Count, result.TotalCount);
+        return result;
     }
 
     private async Task<AppUser> GetUserAsync(string userId) =>
