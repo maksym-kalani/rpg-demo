@@ -28,7 +28,7 @@ public class AuthControllerTests
     public async Task Register_OnSuccess_Returns201WithResponse()
     {
         // Arrange
-        var request = new RegisterRequest { Email = "test@example.com", Password = "Password1!" };
+        var request = new RegisterRequest { UserName = "testuser", Email = "test@example.com", Password = "Password1!" };
         var expected = MakeAuthResponse();
         _authService.RegisterAsync(request).Returns(expected);
 
@@ -45,7 +45,7 @@ public class AuthControllerTests
     public async Task Login_OnSuccess_Returns200WithResponse()
     {
         // Arrange
-        var request = new LoginRequest { Email = "test@example.com", Password = "Password1!" };
+        var request = new LoginRequest { UserName = "testuser", Password = "Password1!" };
         var expected = MakeAuthResponse();
         _authService.LoginAsync(request).Returns(expected);
 

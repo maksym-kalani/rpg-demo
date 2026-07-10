@@ -20,7 +20,7 @@ public class AdminControllerTests
     public async Task AssignRole_OnSuccess_ReturnsNoContent()
     {
         // Arrange
-        var request = new AssignRoleRequest { Email = "test@example.com", Role = AppRoles.Admin };
+        var request = new AssignRoleRequest { UserName = "testuser", Role = AppRoles.Admin };
 
         // Act
         var result = await _controller.AssignRole(request);

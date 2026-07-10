@@ -31,7 +31,7 @@ public class AuthService(
     {
         var user = new AppUser
         {
-            UserName = request.Email,
+            UserName = request.UserName,
             Email = request.Email,
             CreatedAt = DateTime.UtcNow
         };
@@ -39,11 +39,17 @@ public class AuthService(
         var result = await userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
         {
-            var duplicateErrors = new[] { "DuplicateUserName", "DuplicateEmail" };
-            if (result.Errors.Any(e => duplicateErrors.Contains(e.Code)))
+            if (result.Errors.Any(e => e.Code == "DuplicateUserName"))
+                throw new ConflictException(StringConstants.UsernameAlreadyInUse);
+            if (result.Errors.Any(e => e.Code == "DuplicateEmail"))
                 throw new ConflictException(StringConstants.EmailAlreadyInUse);
 
-            throw new PasswordValidationException(result.Errors.Select(e => e.Description));
+            var hasPasswordErrors = result.Errors.Any(e =>
+                e.Code.StartsWith("Password", StringComparison.Ordinal));
+            if (hasPasswordErrors)
+                throw new PasswordValidationException(result.Errors.Select(e => e.Description));
+
+            throw new BusinessValidationException(string.Join(" ", result.Errors.Select(e => e.Description)));
         }
 
         await userManager.AddToRoleAsync(user, AppRoles.User);
@@ -54,16 +60,16 @@ public class AuthService(
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
         var result = await signInManager.PasswordSignInAsync(
-            request.Email, request.Password, isPersistent: false, lockoutOnFailure: true);
+            request.UserName, request.Password, isPersistent: false, lockoutOnFailure: true);
 
         if (result.IsLockedOut)
         {
-            var lockedUser = await userManager.FindByEmailAsync(request.Email);
+            var lockedUser = await userManager.FindByNameAsync(request.UserName);
 
             // Reveal ban details only to the account owner. Identity returns locked out
             // before checking the password, so verify it explicitly without updating lockout state.
             if (lockedUser is null || !await userManager.CheckPasswordAsync(lockedUser, request.Password))
-                throw new AuthenticationException(StringConstants.InvalidEmailOrPassword);
+                throw new AuthenticationException(StringConstants.InvalidUsernameOrPassword);
 
             var activeBan = await dbContext.UserBans
                 .ActiveForUser(lockedUser.Id, DateTime.UtcNow)
@@ -79,10 +85,10 @@ public class AuthService(
         }
 
         if (!result.Succeeded)
-            throw new AuthenticationException(StringConstants.InvalidEmailOrPassword);
+            throw new AuthenticationException(StringConstants.InvalidUsernameOrPassword);
 
-        var user = await userManager.FindByEmailAsync(request.Email)
-            ?? throw new AuthenticationException(StringConstants.InvalidEmailOrPassword);
+        var user = await userManager.FindByNameAsync(request.UserName)
+            ?? throw new AuthenticationException(StringConstants.InvalidUsernameOrPassword);
 
         return await GenerateAuthResponseAsync(user);
     }
@@ -147,8 +153,8 @@ public class AuthService(
 
     public async Task AssignRoleAsync(AssignRoleRequest request)
     {
-        var user = await userManager.FindByEmailAsync(request.Email)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.Email));
+        var user = await userManager.FindByNameAsync(request.UserName)
+            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.UserName));
 
         var validRoles = new[] { AppRoles.Admin, AppRoles.Moderator, AppRoles.User };
         if (!validRoles.Contains(request.Role))
@@ -248,6 +254,7 @@ public class AuthService(
         {
             new(JwtRegisteredClaimNames.Sub, user.Id),
             new(JwtRegisteredClaimNames.Email, user.Email!),
+            new(StringConstants.UserNameClaim, user.UserName!),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new(StringConstants.SecurityStampClaim, user.SecurityStamp ?? string.Empty)
         };

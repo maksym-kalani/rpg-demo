@@ -79,16 +79,16 @@ public class AuthServiceTests : IDisposable
     public async Task LoginAsync_OnLockedOutAccount_ThrowsWithLockoutMessage()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
         _signInManager.PasswordSignInAsync(
                 Arg.Any<string>(), Arg.Any<string>(), false, true)
             .Returns(SignInResult.LockedOut);
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.CheckPasswordAsync(user, "pass").Returns(true);
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "pass" }));
+            () => _service.LoginAsync(new LoginRequest { UserName = "auser", Password = "pass" }));
 
         // Assert
         Assert.Contains("locked out", ex.Message, StringComparison.OrdinalIgnoreCase);
@@ -98,7 +98,7 @@ public class AuthServiceTests : IDisposable
     public async Task LoginAsync_WhenPermanentlyBanned_ThrowsWithReason()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
         _context.Users.Add(user);
         _context.UserBans.Add(new UserBan
         {
@@ -108,13 +108,13 @@ public class AuthServiceTests : IDisposable
             Reason = "cheating",
         });
         await _context.SaveChangesAsync();
-        _signInManager.PasswordSignInAsync("a@b.com", "pass", false, true).Returns(SignInResult.LockedOut);
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _signInManager.PasswordSignInAsync("auser", "pass", false, true).Returns(SignInResult.LockedOut);
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.CheckPasswordAsync(user, "pass").Returns(true);
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "pass" }));
+            () => _service.LoginAsync(new LoginRequest { UserName = "auser", Password = "pass" }));
 
         // Assert
         Assert.Contains("permanently banned", ex.Message);
@@ -126,7 +126,7 @@ public class AuthServiceTests : IDisposable
     {
         // Arrange
         var bannedUntil = DateTime.UtcNow.AddHours(1);
-        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
         _context.Users.Add(user);
         _context.UserBans.Add(new UserBan
         {
@@ -137,13 +137,13 @@ public class AuthServiceTests : IDisposable
             Reason = "spam",
         });
         await _context.SaveChangesAsync();
-        _signInManager.PasswordSignInAsync("a@b.com", "pass", false, true).Returns(SignInResult.LockedOut);
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _signInManager.PasswordSignInAsync("auser", "pass", false, true).Returns(SignInResult.LockedOut);
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.CheckPasswordAsync(user, "pass").Returns(true);
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "pass" }));
+            () => _service.LoginAsync(new LoginRequest { UserName = "auser", Password = "pass" }));
 
         // Assert
         Assert.Contains("banned until", ex.Message);
@@ -152,27 +152,27 @@ public class AuthServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task LoginAsync_WhenLockedOutWithWrongPassword_ThrowsInvalidEmailOrPassword()
+    public async Task LoginAsync_WhenLockedOutWithWrongPassword_ThrowsInvalidUsernameOrPassword()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
-        _signInManager.PasswordSignInAsync("a@b.com", "wrong", false, true).Returns(SignInResult.LockedOut);
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        _signInManager.PasswordSignInAsync("auser", "wrong", false, true).Returns(SignInResult.LockedOut);
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.CheckPasswordAsync(user, "wrong").Returns(false);
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "wrong" }));
+            () => _service.LoginAsync(new LoginRequest { UserName = "auser", Password = "wrong" }));
 
         // Assert
-        Assert.Equal(StringConstants.InvalidEmailOrPassword, ex.Message);
+        Assert.Equal(StringConstants.InvalidUsernameOrPassword, ex.Message);
     }
 
     [Fact]
     public async Task LoginAsync_WhenTempBanExpired_Succeeds_LeavesUserBanRowWithNullUnbannedAt()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
         _context.Users.Add(user);
         _context.UserBans.Add(new UserBan
         {
@@ -183,12 +183,12 @@ public class AuthServiceTests : IDisposable
             Reason = "expired",
         });
         await _context.SaveChangesAsync();
-        _signInManager.PasswordSignInAsync("a@b.com", "pass", false, true).Returns(SignInResult.Success);
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _signInManager.PasswordSignInAsync("auser", "pass", false, true).Returns(SignInResult.Success);
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.GetRolesAsync(user).Returns(new List<string> { AppRoles.User });
 
         // Act
-        var response = await _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "pass" });
+        var response = await _service.LoginAsync(new LoginRequest { UserName = "auser", Password = "pass" });
 
         // Assert
         Assert.NotEmpty(response.AccessToken);
@@ -206,10 +206,10 @@ public class AuthServiceTests : IDisposable
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.LoginAsync(new LoginRequest { Email = "a@b.com", Password = "wrong" }));
+            () => _service.LoginAsync(new LoginRequest { UserName = "auser", Password = "wrong" }));
 
         // Assert
-        Assert.Contains("Invalid email or password", ex.Message);
+        Assert.Contains("Invalid username or password", ex.Message);
     }
 
     [Fact]
@@ -423,10 +423,11 @@ public class AuthServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RegisterAsync_OnSuccess_ReturnsTokensAndCreatesUser()
+    public async Task RegisterAsync_OnSuccess_ReturnsTokensAndCreatesUserWithRequestedUserName()
     {
         // Arrange
-        _userManager.CreateAsync(Arg.Any<AppUser>(), Arg.Any<string>())
+        AppUser? createdUser = null;
+        _userManager.CreateAsync(Arg.Do<AppUser>(u => createdUser = u), Arg.Any<string>())
             .Returns(IdentityResult.Success);
         _userManager.AddToRoleAsync(Arg.Any<AppUser>(), AppRoles.User)
             .Returns(IdentityResult.Success);
@@ -435,45 +436,96 @@ public class AuthServiceTests : IDisposable
 
         // Act
         var response = await _service.RegisterAsync(
-            new RegisterRequest { Email = "new@test.com", Password = "Str0ng!Pass" });
+            new RegisterRequest { UserName = "newuser", Email = "new@test.com", Password = "Str0ng!Pass" });
 
         // Assert
         Assert.NotEmpty(response.AccessToken);
         Assert.NotEmpty(response.RefreshToken);
         Assert.True(response.ExpiresAt > DateTime.UtcNow);
         Assert.Single(_context.RefreshTokens);
+        Assert.NotNull(createdUser);
+        Assert.Equal("newuser", createdUser!.UserName);
+        Assert.Equal("new@test.com", createdUser.Email);
     }
 
     [Fact]
     public async Task RegisterAsync_OnFailure_ThrowsPasswordValidationException()
     {
         // Arrange
-        var errors = new[] { new IdentityError { Description = "Password too weak" } };
+        var errors = new[] { new IdentityError { Code = "PasswordTooShort", Description = "Password too weak" } };
         _userManager.CreateAsync(Arg.Any<AppUser>(), Arg.Any<string>())
             .Returns(IdentityResult.Failed(errors));
 
         // Act
         var ex = await Assert.ThrowsAsync<PasswordValidationException>(
-            () => _service.RegisterAsync(new RegisterRequest { Email = "a@b.com", Password = "weak" }));
+            () => _service.RegisterAsync(new RegisterRequest { UserName = "newuser", Email = "a@b.com", Password = "weak" }));
 
         // Assert
         Assert.Contains("Password too weak", ex.Errors);
     }
 
     [Fact]
+    public async Task RegisterAsync_OnDuplicateUserName_ThrowsUsernameAlreadyInUse()
+    {
+        // Arrange
+        var errors = new[] { new IdentityError { Code = "DuplicateUserName", Description = "Username 'taken' is already taken." } };
+        _userManager.CreateAsync(Arg.Any<AppUser>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(errors));
+
+        // Act
+        var ex = await Assert.ThrowsAsync<ConflictException>(
+            () => _service.RegisterAsync(new RegisterRequest { UserName = "taken", Email = "new@test.com", Password = "Str0ng!Pass" }));
+
+        // Assert
+        Assert.Equal(StringConstants.UsernameAlreadyInUse, ex.Message);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_OnDuplicateEmail_ThrowsEmailAlreadyInUse()
+    {
+        // Arrange
+        var errors = new[] { new IdentityError { Code = "DuplicateEmail", Description = "Email 'taken@x.com' is already taken." } };
+        _userManager.CreateAsync(Arg.Any<AppUser>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(errors));
+
+        // Act
+        var ex = await Assert.ThrowsAsync<ConflictException>(
+            () => _service.RegisterAsync(new RegisterRequest { UserName = "newuser", Email = "taken@x.com", Password = "Str0ng!Pass" }));
+
+        // Assert
+        Assert.Equal(StringConstants.EmailAlreadyInUse, ex.Message);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_OnInvalidUserNameCharacters_ThrowsBusinessValidationException()
+    {
+        // Arrange
+        var errors = new[] { new IdentityError { Code = "InvalidUserName", Description = "Username 'bad username!' is invalid, can only contain letters or digits." } };
+        _userManager.CreateAsync(Arg.Any<AppUser>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(errors));
+
+        // Act
+        var ex = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => _service.RegisterAsync(new RegisterRequest { UserName = "bad username!", Email = "new@test.com", Password = "Str0ng!Pass" }));
+
+        // Assert
+        Assert.Contains("invalid", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task LoginAsync_OnSuccess_ReturnsTokensWithCorrectClaims()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
         _signInManager.PasswordSignInAsync(
                 Arg.Any<string>(), Arg.Any<string>(), false, true)
             .Returns(SignInResult.Success);
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.GetRolesAsync(user).Returns(new List<string> { "User", "Admin" });
 
         // Act
         var response = await _service.LoginAsync(
-            new LoginRequest { Email = "a@b.com", Password = "correct" });
+            new LoginRequest { UserName = "auser", Password = "correct" });
 
         // Assert
         Assert.NotEmpty(response.AccessToken);
@@ -483,6 +535,7 @@ public class AuthServiceTests : IDisposable
         var jwt = handler.ReadJwtToken(response.AccessToken);
         Assert.Equal("user-1", jwt.Subject);
         Assert.Equal("a@b.com", jwt.Claims.First(c => c.Type == JwtRegisteredClaimNames.Email).Value);
+        Assert.Equal("auser", jwt.Claims.First(c => c.Type == StringConstants.UserNameClaim).Value);
         Assert.Equal("TestIssuer", jwt.Issuer);
         Assert.Contains(jwt.Claims, c => c.Value == "Admin");
     }
@@ -494,11 +547,11 @@ public class AuthServiceTests : IDisposable
         _signInManager.PasswordSignInAsync(
                 Arg.Any<string>(), Arg.Any<string>(), false, true)
             .Returns(SignInResult.Success);
-        _userManager.FindByEmailAsync(Arg.Any<string>()).Returns((AppUser?)null);
+        _userManager.FindByNameAsync(Arg.Any<string>()).Returns((AppUser?)null);
 
         // Act & Assert
         await Assert.ThrowsAsync<AuthenticationException>(
-            () => _service.LoginAsync(new LoginRequest { Email = "gone@test.com", Password = "pass" }));
+            () => _service.LoginAsync(new LoginRequest { UserName = "gone", Password = "pass" }));
     }
 
     [Fact]
@@ -540,13 +593,13 @@ public class AuthServiceTests : IDisposable
     public async Task AssignRoleAsync_OnSuccess_AddsRole()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com" };
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.IsInRoleAsync(user, AppRoles.Moderator).Returns(false);
         _userManager.AddToRoleAsync(user, AppRoles.Moderator).Returns(IdentityResult.Success);
 
         // Act
-        await _service.AssignRoleAsync(new AssignRoleRequest { Email = "a@b.com", Role = AppRoles.Moderator });
+        await _service.AssignRoleAsync(new AssignRoleRequest { UserName = "auser", Role = AppRoles.Moderator });
 
         // Assert
         await _userManager.Received(1).AddToRoleAsync(user, AppRoles.Moderator);
@@ -556,11 +609,11 @@ public class AuthServiceTests : IDisposable
     public async Task AssignRoleAsync_OnUserNotFound_ThrowsNotFoundException()
     {
         // Arrange
-        _userManager.FindByEmailAsync(Arg.Any<string>()).Returns((AppUser?)null);
+        _userManager.FindByNameAsync(Arg.Any<string>()).Returns((AppUser?)null);
 
         // Act
         var ex = await Assert.ThrowsAsync<NotFoundException>(
-            () => _service.AssignRoleAsync(new AssignRoleRequest { Email = "nobody@test.com", Role = AppRoles.User }));
+            () => _service.AssignRoleAsync(new AssignRoleRequest { UserName = "nobody", Role = AppRoles.User }));
 
         // Assert
         Assert.Contains("not found", ex.Message);
@@ -570,12 +623,12 @@ public class AuthServiceTests : IDisposable
     public async Task AssignRoleAsync_OnInvalidRole_ThrowsValidationException()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com" };
+        _userManager.FindByNameAsync("auser").Returns(user);
 
         // Act
         var ex = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => _service.AssignRoleAsync(new AssignRoleRequest { Email = "a@b.com", Role = "SuperAdmin" }));
+            () => _service.AssignRoleAsync(new AssignRoleRequest { UserName = "auser", Role = "SuperAdmin" }));
 
         // Assert
         Assert.Contains("Invalid role", ex.Message);
@@ -585,13 +638,13 @@ public class AuthServiceTests : IDisposable
     public async Task AssignRoleAsync_OnDuplicateRole_ThrowsConflictException()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com" };
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.IsInRoleAsync(user, AppRoles.User).Returns(true);
 
         // Act
         var ex = await Assert.ThrowsAsync<ConflictException>(
-            () => _service.AssignRoleAsync(new AssignRoleRequest { Email = "a@b.com", Role = AppRoles.User }));
+            () => _service.AssignRoleAsync(new AssignRoleRequest { UserName = "auser", Role = AppRoles.User }));
 
         // Assert
         Assert.Contains("already has role", ex.Message);
@@ -601,15 +654,15 @@ public class AuthServiceTests : IDisposable
     public async Task AssignRoleAsync_OnAddToRoleFailure_ThrowsValidationException()
     {
         // Arrange
-        var user = new AppUser { Id = "user-1", Email = "a@b.com" };
-        _userManager.FindByEmailAsync("a@b.com").Returns(user);
+        var user = new AppUser { Id = "user-1", UserName = "auser", Email = "a@b.com" };
+        _userManager.FindByNameAsync("auser").Returns(user);
         _userManager.IsInRoleAsync(user, AppRoles.Admin).Returns(false);
         var errors = new[] { new IdentityError { Description = "Role store error" } };
         _userManager.AddToRoleAsync(user, AppRoles.Admin).Returns(IdentityResult.Failed(errors));
 
         // Act
         var ex = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => _service.AssignRoleAsync(new AssignRoleRequest { Email = "a@b.com", Role = AppRoles.Admin }));
+            () => _service.AssignRoleAsync(new AssignRoleRequest { UserName = "auser", Role = AppRoles.Admin }));
 
         // Assert
         Assert.Contains("Role store error", ex.Message);
