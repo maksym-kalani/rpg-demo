@@ -2,7 +2,7 @@ using RpgDemo.Business.Constants;
 using RpgDemo.Business.Exceptions;
 using RpgDemo.Business.Interfaces;
 
-namespace RpgDemo.Business.Services;
+namespace RpgDemo.Business.Helpers;
 
 internal static class AuthContextExtensions
 {
