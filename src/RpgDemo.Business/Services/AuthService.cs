@@ -21,7 +21,8 @@ public class AuthService(
     SignInManager<AppUser> signInManager,
     AppDbContext dbContext,
     IOptions<JwtSettings> jwtSettings,
-    INotificationService notificationService) : IAuthService
+    INotificationService notificationService,
+    IAuthContext authContext) : IAuthService
 {
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
@@ -125,7 +126,7 @@ public class AuthService(
         return response;
     }
 
-    public async Task RevokeRefreshTokenAsync(ClaimsPrincipal userPrincipal, RefreshTokenRequest request)
+    public async Task RevokeRefreshTokenAsync(RefreshTokenRequest request)
     {
         var tokenHash = HashToken(request.RefreshToken);
         var storedToken = await dbContext.RefreshTokens
@@ -134,7 +135,7 @@ public class AuthService(
         if (storedToken is null || !storedToken.IsActive)
             throw new AuthenticationException(StringConstants.InvalidOrExpiredRefreshToken);
 
-        var user = await GetUserAsync(userPrincipal);
+        var user = await GetCurrentUserAsync();
         if (storedToken.UserId != user.Id)
             throw new AuthorizationException(StringConstants.TokenDoesNotBelongToUser);
 
@@ -194,9 +195,9 @@ public class AuthService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id);
     }
 
-    public async Task ChangePasswordAsync(ClaimsPrincipal userPrincipal, ChangePasswordRequest request)
+    public async Task ChangePasswordAsync(ChangePasswordRequest request)
     {
-        var user = await GetUserAsync(userPrincipal);
+        var user = await GetCurrentUserAsync();
 
         // Verify current password via SignInManager so failures count toward lockout.
         var signInResult = await signInManager.CheckPasswordSignInAsync(
@@ -221,13 +222,9 @@ public class AuthService(
         await transaction.CommitAsync();
     }
 
-    private async Task<AppUser> GetUserAsync(ClaimsPrincipal userPrincipal)
-    {
-        var userId = userPrincipal.GetUserId();
-
-        return await userManager.FindByIdAsync(userId)
-            ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
-    }
+    private async Task<AppUser> GetCurrentUserAsync() =>
+        await userManager.FindByIdAsync(authContext.GetUserIdOrThrow())
+        ?? throw new AuthenticationException(StringConstants.UserIdNotFoundInToken);
 
     private async Task<AuthResponse> GenerateAuthResponseAsync(AppUser user)
     {

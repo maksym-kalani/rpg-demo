@@ -1,6 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using RpgDemo.Business.Interfaces;
@@ -21,33 +18,31 @@ public class BansControllerTests
     }
 
     [Fact]
-    public async Task Ban_OnSuccess_ReturnsNoContent_PassesUserToService()
+    public async Task Ban_OnSuccess_ReturnsNoContent_PassesRequestToService()
     {
         // Arrange
         var request = new BanUserRequest { UserId = "user-1", Reason = "bad" };
-        SetUser("mod-1");
 
         // Act
         var result = await _controller.Ban(request, CancellationToken.None);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
-        await _service.Received(1).BanUserAsync(_controller.User, request, CancellationToken.None);
+        await _service.Received(1).BanUserAsync(request, CancellationToken.None);
     }
 
     [Fact]
-    public async Task Unban_OnSuccess_ReturnsNoContent_PassesUserToService()
+    public async Task Unban_OnSuccess_ReturnsNoContent_PassesRequestToService()
     {
         // Arrange
         var request = new UnbanUserRequest { UserId = "user-1", UnbanReason = "appeal" };
-        SetUser("mod-1");
 
         // Act
         var result = await _controller.Unban(request, CancellationToken.None);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
-        await _service.Received(1).UnbanUserAsync(_controller.User, request, CancellationToken.None);
+        await _service.Received(1).UnbanUserAsync(request, CancellationToken.None);
     }
 
     [Fact]
@@ -70,17 +65,5 @@ public class BansControllerTests
         // Assert
         Assert.Same(expected, result.Value);
         await _service.Received(1).QueryAsync(request, CancellationToken.None);
-    }
-
-    private void SetUser(string? userId)
-    {
-        var identity = userId is null
-            ? new ClaimsIdentity()
-            : new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, userId)]);
-
-        _controller.ControllerContext = new ControllerContext
-        {
-            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
-        };
     }
 }

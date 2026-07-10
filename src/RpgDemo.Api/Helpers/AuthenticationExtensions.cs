@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using RpgDemo.Business.Configuration;
 using RpgDemo.Business.Constants;
+using RpgDemo.Business.Interfaces;
 
 namespace RpgDemo.Api.Helpers;
 
@@ -50,6 +51,8 @@ public static class AuthenticationExtensions
             });
 
         services.AddScoped<ProblemDetailsJwtBearerEvents>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<IAuthContext, AuthContext>();
 
         return services;
     }

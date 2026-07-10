@@ -1,5 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
@@ -76,76 +74,30 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task Revoke_OnValidUser_ReturnsNoContent()
+    public async Task Revoke_OnSuccess_ReturnsNoContentAndPassesRequestToService()
     {
         // Arrange
-        var userId = Guid.NewGuid().ToString();
         var request = new RefreshTokenRequest { RefreshToken = "some-token" };
-        SetUser(userId);
 
         // Act
         var result = await _controller.Revoke(request);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
-        await _authService.Received(1).RevokeRefreshTokenAsync(_controller.User, request);
+        await _authService.Received(1).RevokeRefreshTokenAsync(request);
     }
 
     [Fact]
-    public async Task Revoke_OnMissingUserId_PassesUserToService()
+    public async Task ChangePassword_OnSuccess_ReturnsNoContentAndPassesRequestToService()
     {
         // Arrange
-        var request = new RefreshTokenRequest { RefreshToken = "some-token" };
-        SetUser(null);
-
-        // Act
-        var result = await _controller.Revoke(request);
-
-        // Assert
-        Assert.IsType<NoContentResult>(result);
-        await _authService.Received(1).RevokeRefreshTokenAsync(_controller.User, request);
-    }
-
-    [Fact]
-    public async Task ChangePassword_OnAuthenticatedUser_ReturnsNoContentAndPassesUserToService()
-    {
-        // Arrange
-        var userId = Guid.NewGuid().ToString();
         var request = new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" };
-        SetUser(userId);
 
         // Act
         var result = await _controller.ChangePassword(request);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
-        await _authService.Received(1).ChangePasswordAsync(_controller.User, request);
-    }
-
-    [Fact]
-    public async Task ChangePassword_OnMissingUserId_PassesUserToService()
-    {
-        // Arrange
-        var request = new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" };
-        SetUser(null);
-
-        // Act
-        var result = await _controller.ChangePassword(request);
-
-        // Assert
-        Assert.IsType<NoContentResult>(result);
-        await _authService.Received(1).ChangePasswordAsync(_controller.User, request);
-    }
-
-    private void SetUser(string? userId)
-    {
-        var identity = userId is null
-            ? new ClaimsIdentity()
-            : new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, userId)]);
-
-        _controller.ControllerContext = new ControllerContext
-        {
-            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
-        };
+        await _authService.Received(1).ChangePasswordAsync(request);
     }
 }

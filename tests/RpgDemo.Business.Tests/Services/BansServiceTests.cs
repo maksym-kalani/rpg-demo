@@ -1,5 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -7,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using RpgDemo.Business.Constants;
 using RpgDemo.Business.Exceptions;
+using RpgDemo.Business.Interfaces;
 using RpgDemo.Business.Models.Auth;
 using RpgDemo.Business.Models.Bans;
 using RpgDemo.Business.Services;
@@ -21,6 +20,7 @@ public class BansServiceTests : IDisposable
 {
     private readonly AppDbContext _context;
     private readonly UserManager<AppUser> _userManager;
+    private readonly IAuthContext _authContext;
     private readonly BansService _service;
 
     public BansServiceTests()
@@ -34,7 +34,8 @@ public class BansServiceTests : IDisposable
         var userStore = Substitute.For<IUserStore<AppUser>>();
         _userManager = Substitute.For<UserManager<AppUser>>(
             userStore, null, null, null, null, null, null, null, null);
-        _service = new BansService(_userManager, _context, Substitute.For<ILogger<BansService>>());
+        _authContext = Substitute.For<IAuthContext>();
+        _service = new BansService(_userManager, _context, Substitute.For<ILogger<BansService>>(), _authContext);
     }
 
     public void Dispose()
@@ -49,10 +50,11 @@ public class BansServiceTests : IDisposable
         var actor = User("admin-1", "admin@example.com");
         _userManager.FindByIdAsync(actor.Id).Returns(actor);
         _userManager.FindByIdAsync("missing").Returns((AppUser?)null);
+        SetActingUser(actor.Id);
 
         // Act
         var ex = await Assert.ThrowsAsync<NotFoundException>(() => _service.BanUserAsync(
-            Principal(actor.Id), new BanUserRequest { UserId = "missing", Reason = "bad" }));
+            new BanUserRequest { UserId = "missing", Reason = "bad" }));
 
         // Assert
         Assert.Contains("missing", ex.Message);
@@ -63,10 +65,11 @@ public class BansServiceTests : IDisposable
     {
         // Arrange
         var request = new BanUserRequest { UserId = "user-1", Reason = "bad" };
+        SetActingUser("user-1");
 
         // Act
         var ex = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => _service.BanUserAsync(Principal("user-1"), request));
+            () => _service.BanUserAsync(request));
 
         // Assert
         Assert.Equal(StringConstants.CannotBanSelf, ex.Message);
@@ -82,10 +85,11 @@ public class BansServiceTests : IDisposable
             Reason = "bad",
             BannedUntil = DateTime.UtcNow.AddMinutes(-1),
         };
+        SetActingUser("user-1");
 
         // Act
         var ex = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => _service.BanUserAsync(Principal("user-1"), request));
+            () => _service.BanUserAsync(request));
 
         // Assert
         Assert.Equal(StringConstants.BannedUntilMustBeFuture, ex.Message);
@@ -101,7 +105,7 @@ public class BansServiceTests : IDisposable
         SetupIdentitySuccess(target);
 
         // Act
-        await _service.BanUserAsync(Principal(actor.Id), new BanUserRequest { UserId = target.Id, Reason = "bad" });
+        await _service.BanUserAsync(new BanUserRequest { UserId = target.Id, Reason = "bad" });
 
         // Assert
         var ban = await _context.UserBans.SingleAsync();
@@ -122,7 +126,7 @@ public class BansServiceTests : IDisposable
 
         // Act
         var ex = await Assert.ThrowsAsync<AuthorizationException>(() => _service.BanUserAsync(
-            Principal(actor.Id), new BanUserRequest { UserId = target.Id, Reason = "bad" }));
+            new BanUserRequest { UserId = target.Id, Reason = "bad" }));
 
         // Assert
         Assert.Equal(StringConstants.InsufficientPrivilegeToBan, ex.Message);
@@ -146,7 +150,7 @@ public class BansServiceTests : IDisposable
         await _context.SaveChangesAsync();
 
         // Act
-        await _service.BanUserAsync(Principal(actor.Id), new BanUserRequest { UserId = target.Id, Reason = "new" });
+        await _service.BanUserAsync(new BanUserRequest { UserId = target.Id, Reason = "new" });
 
         // Assert
         var bans = await _context.UserBans.OrderBy(b => b.BannedAt).ToListAsync();
@@ -167,7 +171,7 @@ public class BansServiceTests : IDisposable
 
         // Act
         var ex = await Assert.ThrowsAsync<BusinessValidationException>(() => _service.UnbanUserAsync(
-            Principal(actor.Id), new UnbanUserRequest { UserId = target.Id }));
+            new UnbanUserRequest { UserId = target.Id }));
 
         // Assert
         Assert.Equal(StringConstants.UserNotCurrentlyBanned, ex.Message);
@@ -192,7 +196,7 @@ public class BansServiceTests : IDisposable
         await _context.SaveChangesAsync();
 
         // Act
-        await _service.UnbanUserAsync(Principal(actor.Id), new UnbanUserRequest { UserId = target.Id, UnbanReason = "appeal" });
+        await _service.UnbanUserAsync(new UnbanUserRequest { UserId = target.Id, UnbanReason = "appeal" });
 
         // Assert
         var ban = await _context.UserBans.SingleAsync();
@@ -249,6 +253,7 @@ public class BansServiceTests : IDisposable
 
     private void SetupUsers(AppUser actor, AppUser target, IList<string> actorRoles, IList<string> targetRoles)
     {
+        SetActingUser(actor.Id);
         _userManager.FindByIdAsync(actor.Id).Returns(actor);
         _userManager.FindByIdAsync(target.Id).Returns(target);
         _userManager.GetRolesAsync(actor).Returns(actorRoles);
@@ -285,12 +290,8 @@ public class BansServiceTests : IDisposable
         UnbannedAt = unbannedAt,
     };
 
-    private static ClaimsPrincipal Principal(string? userId)
+    private void SetActingUser(string? userId)
     {
-        var identity = userId is null
-            ? new ClaimsIdentity()
-            : new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, userId)]);
-
-        return new ClaimsPrincipal(identity);
+        _authContext.UserId.Returns(userId);
     }
 }

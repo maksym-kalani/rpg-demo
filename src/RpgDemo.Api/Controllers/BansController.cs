@@ -15,14 +15,14 @@ public class BansController(IBansService service) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Ban([FromBody] BanUserRequest request, CancellationToken ct)
     {
-        await service.BanUserAsync(User, request, ct);
+        await service.BanUserAsync(request, ct);
         return NoContent();
     }
 
     [HttpPost("unban")]
     public async Task<IActionResult> Unban([FromBody] UnbanUserRequest request, CancellationToken ct)
     {
-        await service.UnbanUserAsync(User, request, ct);
+        await service.UnbanUserAsync(request, ct);
         return NoContent();
     }
 

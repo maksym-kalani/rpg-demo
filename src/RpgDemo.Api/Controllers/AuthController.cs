@@ -56,7 +56,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     [HttpPost("revoke")]
     public async Task<IActionResult> Revoke([FromBody] RefreshTokenRequest request)
     {
-        await authService.RevokeRefreshTokenAsync(User, request);
+        await authService.RevokeRefreshTokenAsync(request);
         return NoContent();
     }
 
@@ -64,7 +64,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
     {
-        await authService.ChangePasswordAsync(User, request);
+        await authService.ChangePasswordAsync(request);
         return NoContent();
     }
 }

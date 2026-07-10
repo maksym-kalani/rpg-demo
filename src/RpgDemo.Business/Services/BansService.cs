@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -18,17 +17,18 @@ namespace RpgDemo.Business.Services;
 public class BansService(
     UserManager<AppUser> userManager,
     AppDbContext dbContext,
-    ILogger<BansService> logger) : IBansService
+    ILogger<BansService> logger,
+    IAuthContext authContext) : IBansService
 {
     private static readonly SortMap<UserBan> SortMap =
         new SortMap<UserBan>(nameof(UserBan.BannedAt), SortDirection.Desc, b => b.Id)
             .Add(nameof(UserBan.BannedAt), b => b.BannedAt)
             .Add(nameof(UserBan.BannedUntil), b => b.BannedUntil!);
 
-    public async Task BanUserAsync(ClaimsPrincipal actingUserPrincipal, BanUserRequest request, CancellationToken ct = default)
+    public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Banning user {UserId}", request.UserId);
-        var actingUserId = actingUserPrincipal.GetUserId();
+        var actingUserId = authContext.GetUserIdOrThrow();
 
         if (request.UserId == actingUserId)
             throw new BusinessValidationException(StringConstants.CannotBanSelf);
@@ -83,10 +83,10 @@ public class BansService(
         logger.LogDebug("Banned user {UserId}", request.UserId);
     }
 
-    public async Task UnbanUserAsync(ClaimsPrincipal actingUserPrincipal, UnbanUserRequest request, CancellationToken ct = default)
+    public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Unbanning user {UserId}", request.UserId);
-        var actingUserId = actingUserPrincipal.GetUserId();
+        var actingUserId = authContext.GetUserIdOrThrow();
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
             ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.UserId));
