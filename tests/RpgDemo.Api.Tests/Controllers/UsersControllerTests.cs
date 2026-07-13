@@ -66,4 +66,15 @@ public class UsersControllerTests
         Assert.NotNull(authorize);
         Assert.Equal(AppPolicies.RequireAdmin, authorize.Policy);
     }
+
+    [Fact]
+    public void Controller_IsAvailableToEveryRole()
+    {
+        // Arrange & Act
+        var authorize = typeof(UsersController).GetCustomAttribute<AuthorizeAttribute>();
+
+        // Assert
+        Assert.NotNull(authorize);
+        Assert.Equal(AppPolicies.RequireUser, authorize.Policy);
+    }
 }

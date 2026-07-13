@@ -9,7 +9,7 @@ namespace RpgDemo.Controllers;
 
 [ApiController]
 [Route("api/users")]
-[Authorize(Policy = AppPolicies.RequireModerator)]
+[Authorize(Policy = AppPolicies.RequireUser)]
 public class UsersController(IUsersService service) : ControllerBase
 {
     [HttpGet]
