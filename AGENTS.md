@@ -111,3 +111,4 @@ Never add a reverse reference (e.g. Data referencing Business, or Business refer
 ## Planning docs
 
 - Non-trivial feature plans are written as self-contained markdown under `docs/<feature>-plan.md` before implementation, documenting goal, key decisions (with rationale), data model, and endpoints in enough detail that another agent could implement directly from the doc. See `docs/ban-feature-plan.md` as the template for structure and level of detail.
+- Keep `docs/user-stories.md` up to date as the product Kanban board. When adding a new feature plan, move the matching story to "Implementation plan exists" and link the plan. When completing a feature, move the matching story to "Done" with evidence (endpoint/controller/doc). When discovering or adding product scope, add or update the relevant backlog story instead of leaving status only in ad-hoc notes.
