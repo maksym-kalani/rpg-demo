@@ -17,7 +17,7 @@ Current auth (`src/RpgDemo.Business/Services/AuthService.cs`):
   `20260417164642_AddIdentityAndRefreshTokens` migration) and is unused — it is
   exactly the external-login link table we need. **No new migration required.**
 - Bans ride on Identity lockout; login surfaces ban details only after account
-  ownership is proven (see `docs/ban-feature-plan.md`).
+  ownership is proven (see `docs/plans/ban-feature-plan.md`).
 
 ## Decisions
 
@@ -273,7 +273,7 @@ internal static class BanMessageOps
 {
     // Callers must have proven account ownership (correct password or a
     // verified external login) before surfacing this message — see
-    // docs/ban-feature-plan.md "Login ban feedback".
+    // docs/plans/ban-feature-plan.md "Login ban feedback".
     public static async Task<string> GetLockoutMessageAsync(
         AppDbContext dbContext, string userId, CancellationToken cancellationToken = default)
     {

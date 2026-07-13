@@ -13,15 +13,15 @@ Legend:
 | As a user, I want to register and log in via email and password so that I can access the platform. | Implemented by `POST /api/auth/register` and `POST /api/auth/login` in `src/RpgDemo.Api/Controllers/AuthController.cs`. |
 | As an admin, I want to add game systems to the catalog so that users can log sessions against them. | Implemented by `POST /api/game-systems` in `src/RpgDemo.Api/Controllers/GameSystemsController.cs`. |
 | As a user, I want to search for games so that I can explore what systems are available. | Implemented by `GET /api/game-systems` using the paged query envelope. |
-| As a user, I want to search for other users so that I can find people to play with. | Implemented as `GET /api/users`, currently restricted to Moderator/Admin access. See `docs/users-query-endpoint-plan.md`. |
+| As a user, I want to search for other users so that I can find people to play with. | Implemented as `GET /api/users`, currently restricted to Moderator/Admin access. See `docs/plans/users-query-endpoint-plan.md`. |
 
 ## Implementation plan exists
 
 | Story | Plan / notes |
 |---|---|
-| As a user, I want to log in via Google, Discord, or Telegram so that I don't need a separate password. | Planned in `docs/oauth-login-plan.md`. |
-| As a user, I want to set up a public profile with a nickname, avatar, and links so that others can learn about me. | Partially covered by `docs/file-uploads-plan.md` for profile picture upload. Nickname/profile links still need a dedicated profile plan. |
-| As a user, I want to attach photos to a session so that I can share memories from the game. | Related upload infrastructure is planned in `docs/file-uploads-plan.md`, but session photo attachment still needs a session-specific design. |
+| As a user, I want to log in via Google, Discord, or Telegram so that I don't need a separate password. | Planned in `docs/plans/oauth-login-plan.md`. |
+| As a user, I want to set up a public profile with a nickname, avatar, and links so that others can learn about me. | Partially covered by `docs/plans/file-uploads-plan.md` for profile picture upload. Nickname/profile links still need a dedicated profile plan. |
+| As a user, I want to attach photos to a session so that I can share memories from the game. | Related upload infrastructure is planned in `docs/plans/file-uploads-plan.md`, but session photo attachment still needs a session-specific design. |
 
 ## Backlog
 
@@ -53,7 +53,7 @@ These plans are not direct user stories from the board above, but support produc
 
 | Area | Status / doc |
 |---|---|
-| User bans and ban history | Planned/implemented via `docs/ban-feature-plan.md` and `src/RpgDemo.Api/Controllers/BansController.cs`. |
-| Universal paged query envelope | Planned/implemented via `docs/query-envelope-plan.md`. Used by list/query endpoints. |
-| Game system soft delete / restore | Planned in `docs/soft-delete-plan.md`. |
-| Username as primary identifier | Planned/verified via `docs/username-primary-identifier-plan.md` and related verification reports. |
+| User bans and ban history | Planned/implemented via `docs/plans/ban-feature-plan.md` and `src/RpgDemo.Api/Controllers/BansController.cs`. |
+| Universal paged query envelope | Planned/implemented via `docs/plans/query-envelope-plan.md`. Used by list/query endpoints. |
+| Game system soft delete / restore | Planned in `docs/plans/soft-delete-plan.md`. |
+| Username as primary identifier | Planned/verified via `docs/plans/username-primary-identifier-plan.md` and related verification reports. |

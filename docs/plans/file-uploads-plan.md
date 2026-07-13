@@ -53,7 +53,7 @@ Support four categories of uploaded files:
   of scope.
 - **`GameSystem.CoverImageUrl` stays untouched** — it's a URL string, a
   different mechanism. Consolidating it into the background asset is out of
-  scope (note: `docs/soft-delete-plan.md` also touches `GameSystem`; whichever
+  scope (note: `docs/plans/soft-delete-plan.md` also touches `GameSystem`; whichever
   lands second rebases its migration).
 - **One new table (`StoredFiles`) for all categories** rather than
   per-category tables or FK columns on `AppUser`/`GameSystem` — one metadata
