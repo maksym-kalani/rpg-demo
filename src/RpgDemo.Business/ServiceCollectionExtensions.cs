@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGameSystemService, GameSystemService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IBansService, BansService>();
+        services.AddScoped<IUsersService, UsersService>();
         services.AddScoped<INotificationService, ConsoleNotificationService>();
         return services;
     }

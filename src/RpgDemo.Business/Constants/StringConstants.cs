@@ -48,4 +48,8 @@ public static class StringConstants
     public const string BannedUntilMustBeFuture = "BannedUntil must be a future UTC date.";
     public const string UserNotCurrentlyBanned = "User is not currently banned.";
     public const string SupersededByNewBan = "Superseded by new ban.";
+
+    // User deletion
+    public const string CannotDeleteSelf = "You cannot delete your own account.";
+    public const string UserAlreadyDeleted = "User is already deleted.";
 }
