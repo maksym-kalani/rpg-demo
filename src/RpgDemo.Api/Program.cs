@@ -19,6 +19,7 @@ var app = builder.Build();
 
 app.ApplyMigrations();
 app.UseAppMiddleware();
+app.UseDeveloperStubUi();
 app.UseSwaggerInDevelopment();
 app.UseRateLimiter();
 app.UseAuthentication();
