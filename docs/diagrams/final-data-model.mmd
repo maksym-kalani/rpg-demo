@@ -1,0 +1,304 @@
+%% Full entity-relationship diagram for docs/plans/final-data-model-plan.md.
+%% Every column from every table is included (no trimming) — mirrors
+%% final-data-model.puml. Solid relationship = required (non-null) FK.
+%% Dashed relationship = optional (nullable) FK.
+erDiagram
+    AppUser {
+        string Id PK
+        string UserName
+        string NormalizedUserName UK
+        string Email
+        string NormalizedEmail
+        bool EmailConfirmed
+        string PasswordHash "nullable"
+        string SecurityStamp "nullable"
+        string ConcurrencyStamp "nullable"
+        string PhoneNumber "nullable"
+        bool PhoneNumberConfirmed
+        bool TwoFactorEnabled
+        datetimeoffset LockoutEnd "nullable"
+        bool LockoutEnabled
+        int AccessFailedCount
+        datetime CreatedAt
+        datetime DeletedAt "nullable, GDPR soft-delete"
+        string Bio "nullable"
+    }
+
+    AppUserRole {
+        string UserId PK,FK
+        string RoleId PK,FK
+    }
+
+    UserSocialLink {
+        guid Id PK
+        string UserId FK
+        string Label
+        string Url
+        int SortOrder
+        datetime CreatedAt
+    }
+
+    GameSystem {
+        guid Id PK
+        string Name
+        string Description "nullable"
+        string CoverImageUrl "nullable"
+        datetime CreatedAt
+        string CreatedByUserId FK "nullable, planned"
+        datetime DeletedAt "nullable, planned"
+        string DeletedByUserId FK "nullable, planned"
+    }
+
+    RefreshToken {
+        guid Id PK
+        string UserId FK
+        string Token UK
+        datetime ExpiresAt
+        datetime CreatedAt
+        datetime RevokedAt "nullable"
+        string RevokeReason "nullable"
+    }
+
+    UserBan {
+        guid Id PK
+        string UserId FK
+        datetime BannedAt
+        datetime BannedUntil "nullable"
+        string Reason
+        string BannedByUserId FK "nullable"
+        datetime UnbannedAt "nullable"
+        string UnbannedByUserId FK "nullable"
+        string UnbanReason "nullable"
+    }
+
+    StoredFile {
+        guid Id PK
+        string Category
+        string FileName
+        string ContentType
+        long SizeBytes
+        string StoragePath
+        string OwnerUserId FK "nullable"
+        guid GameSystemId FK "nullable"
+        guid GameSessionId FK "nullable, planned"
+        guid CampaignId FK "nullable, planned"
+        guid EventId FK "nullable, planned"
+        string UploadedByUserId FK "nullable"
+        datetime CreatedAt
+    }
+
+    Campaign {
+        guid Id PK
+        string Title
+        string Description "nullable"
+        guid GameSystemId FK
+        string GmUserId FK
+        int RecurrenceDayOfWeek "nullable"
+        time RecurrenceTime "nullable"
+        bool IsActive
+        datetime CreatedAt
+    }
+
+    GameSession {
+        guid Id PK
+        guid CampaignId FK "nullable, null = oneshot"
+        guid GameSystemId FK
+        string GmUserId FK
+        string Title
+        string Description "nullable"
+        string Location "nullable"
+        datetime ScheduledAt
+        int DurationMinutes "nullable"
+        int MaxPlayers "nullable"
+        string Status
+        datetime CancelledAt "nullable"
+        string CancelledByUserId FK "nullable"
+        datetime CreatedAt
+    }
+
+    CampaignMember {
+        guid Id PK
+        guid CampaignId FK
+        string UserId FK
+        datetime JoinedAt
+    }
+
+    SessionParticipant {
+        guid Id PK
+        guid GameSessionId FK
+        string UserId FK
+        string Status
+        datetime JoinedAt
+    }
+
+    CampaignApplication {
+        guid Id PK
+        guid CampaignId FK
+        string ApplicantUserId FK
+        string Message "nullable"
+        string Status
+        string ReviewedByUserId FK "nullable"
+        datetime ReviewedAt "nullable"
+        datetime CreatedAt
+    }
+
+    SessionApplication {
+        guid Id PK
+        guid GameSessionId FK
+        string ApplicantUserId FK
+        string Message "nullable"
+        string Status
+        string ReviewedByUserId FK "nullable"
+        datetime ReviewedAt "nullable"
+        datetime CreatedAt
+    }
+
+    CampaignInvite {
+        guid Id PK
+        guid CampaignId FK
+        string InvitedUserId FK
+        string InvitedByUserId FK "nullable"
+        string Status
+        datetime CreatedAt
+        datetime RespondedAt "nullable"
+    }
+
+    SessionInvite {
+        guid Id PK
+        guid GameSessionId FK
+        string InvitedUserId FK
+        string InvitedByUserId FK "nullable"
+        string Status
+        datetime CreatedAt
+        datetime RespondedAt "nullable"
+    }
+
+    SessionComment {
+        guid Id PK
+        guid GameSessionId FK
+        string AuthorUserId FK
+        string Body
+        datetime CreatedAt
+        datetime EditedAt "nullable"
+    }
+
+    GameSystemReview {
+        guid Id PK
+        guid GameSystemId FK
+        string UserId FK
+        int Score "1-5"
+        string Body "nullable"
+        datetime CreatedAt
+        datetime UpdatedAt
+    }
+
+    UserFavoriteGameSystem {
+        string UserId PK,FK
+        guid GameSystemId PK,FK
+        datetime CreatedAt
+    }
+
+    FriendRequest {
+        guid Id PK
+        string RequesterUserId FK
+        string AddresseeUserId FK
+        string Status
+        datetime CreatedAt
+        datetime RespondedAt "nullable"
+    }
+
+    Event {
+        guid Id PK
+        string Title
+        string Description "nullable"
+        string Type
+        datetime StartAt
+        datetime EndAt "nullable"
+        string Location "nullable"
+        string CreatedByUserId FK "nullable"
+        datetime CreatedAt
+    }
+
+    EventAttendee {
+        guid EventId PK,FK
+        string UserId PK,FK
+        string Status
+        datetime CreatedAt
+    }
+
+    Notification {
+        guid Id PK
+        string RecipientUserId FK
+        string Type
+        string PayloadJson "jsonb"
+        bool IsRead
+        datetime CreatedAt
+        string PushStatus
+        datetime PushSentAt "nullable"
+        string PushError "nullable"
+    }
+
+    DeviceToken {
+        guid Id PK
+        string UserId FK
+        string Token UK
+        string Platform
+        datetime RegisteredAt
+        datetime LastSeenAt
+    }
+
+    AppUser ||--o{ AppUserRole : has
+    AppUser ||--o{ RefreshToken : has
+    AppUser ||--o{ UserSocialLink : has
+    AppUser ||--o{ UserBan : "banned"
+    AppUser |o..o{ UserBan : "issued by"
+    AppUser |o..o{ UserBan : "lifted by"
+    AppUser |o..o{ StoredFile : "owns"
+    AppUser |o..o{ StoredFile : "uploaded by"
+    GameSystem |o..o{ StoredFile : "assets"
+    GameSession |o..o{ StoredFile : "photos (planned)"
+    Campaign |o..o{ StoredFile : "cover (planned)"
+    Event |o..o{ StoredFile : "cover (planned)"
+    AppUser |o..o{ GameSystem : "created by (planned)"
+    AppUser |o..o{ GameSystem : "deleted by (planned)"
+
+    GameSystem ||--o{ Campaign : has
+    AppUser ||--o{ Campaign : "GM"
+    Campaign ||--o{ GameSession : has
+    GameSystem ||--o{ GameSession : has
+    AppUser ||--o{ GameSession : "GM"
+    AppUser |o..o{ GameSession : "cancelled by"
+    Campaign ||--o{ CampaignMember : has
+    AppUser ||--o{ CampaignMember : joins
+    GameSession ||--o{ SessionParticipant : has
+    AppUser ||--o{ SessionParticipant : joins
+
+    Campaign ||--o{ CampaignApplication : has
+    AppUser ||--o{ CampaignApplication : applicant
+    AppUser |o..o{ CampaignApplication : reviewer
+    GameSession ||--o{ SessionApplication : has
+    AppUser ||--o{ SessionApplication : applicant
+    AppUser |o..o{ SessionApplication : reviewer
+    Campaign ||--o{ CampaignInvite : has
+    AppUser ||--o{ CampaignInvite : invitee
+    AppUser |o..o{ CampaignInvite : inviter
+    GameSession ||--o{ SessionInvite : has
+    AppUser ||--o{ SessionInvite : invitee
+    AppUser |o..o{ SessionInvite : inviter
+
+    GameSession ||--o{ SessionComment : has
+    AppUser ||--o{ SessionComment : writes
+    GameSystem ||--o{ GameSystemReview : has
+    AppUser ||--o{ GameSystemReview : writes
+    GameSystem ||--o{ UserFavoriteGameSystem : has
+    AppUser ||--o{ UserFavoriteGameSystem : favorites
+
+    AppUser ||--o{ FriendRequest : requester
+    AppUser ||--o{ FriendRequest : addressee
+
+    AppUser |o..o{ Event : "created by"
+    Event ||--o{ EventAttendee : has
+    AppUser ||--o{ EventAttendee : attends
+
+    AppUser ||--o{ Notification : receives
+    AppUser ||--o{ DeviceToken : registers
