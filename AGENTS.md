@@ -152,7 +152,12 @@ Never add a reverse reference (e.g. Data referencing Business, or Business refer
 - Options bound via `IOptions<T>` from a dedicated class in `Business/Configuration/` with a `SectionName` const (see `JwtSettings`).
 - Don't install global dotnet tools — use the local tool manifest (`dotnet-tools.json`) or `devenv.nix`.
 
-## Planning docs
+## Spec-driven development
 
-- Non-trivial feature plans are written as self-contained markdown under `docs/plans/<feature>-plan.md` before implementation, documenting goal, key decisions (with rationale), data model, and endpoints in enough detail that another agent could implement directly from the doc. See `docs/plans/ban-feature-plan.md` as the template for structure and level of detail.
-- Keep `docs/user-stories.md` up to date as the product Kanban board. When adding a new feature plan, move the matching story to "Implementation plan exists" and link the plan. When completing a feature, move the matching story to "Done" with evidence (endpoint/controller/doc). When discovering or adding product scope, add or update the relevant backlog story instead of leaving status only in ad-hoc notes.
+- Follow [the specification lifecycle](docs/features/README.md) for non-trivial features and changes to product behavior or architecture. Store each feature's product requirements in `docs/features/<feature-slug>/prd.md` and technical design in `sdd.md` beside it.
+- PRDs contain business/product behavior only: users, scope, scenarios, rules and stable, observable acceptance criteria. SDDs own architectural decisions, data/API contracts, trade-offs, verification strategy and implementation sequence. Do not introduce new product requirements in an SDD.
+- Run one explicitly requested workflow at a time: [prepare PRD](docs/workflows/feature-prd.md), [prepare SDD](docs/workflows/feature-sdd.md), or [implement](docs/workflows/feature-implement.md). Finish at the workflow's boundary; generating a document does not authorize the next phase.
+- Require separate, explicit human approval of the PRD and SDD at recorded Git revisions. Before design or implementation, verify the relevant approval evidence and unchanged file contents. A status label, merged documentation or passing checks alone is not approval. Never self-approve or silently rewrite the specifications to match implementation.
+- Keep `docs/user-stories.md` as the sole product Kanban board, with specification links, document review statuses, approval evidence and delivery/verification evidence. Do not require a separate `tasks.md`; implementation tasks belong in the SDD.
+- Treat `docs/plans/` as legacy reference, not approved specifications. Preserve historical links and migrate a plan through both review gates when its feature is resumed; do not bulk-convert or retroactively claim approval.
+- Shared engineering rules in this file remain authoritative. If a feature needs to change them, propose that change explicitly rather than overriding them in its SDD.
