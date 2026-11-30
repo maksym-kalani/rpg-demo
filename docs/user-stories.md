@@ -1,24 +1,10 @@
 # User Stories Kanban
 
-Follow the [specification lifecycle](features/README.md). This board is the single
-source of delivery state; PRD and SDD review statuses are recorded separately in
-the story's notes, with file paths, reviewed commit SHAs and human approval evidence.
-
 Legend:
 
-- **Done** — existing rows record historical implementation evidence. Newly completed work also requires executed verification of every acceptance criterion at a recorded commit.
-- **Discovery** — PRD or SDD is being drafted/revised, or a material specification blocker remains.
-- **PRD ready** — current PRD explicitly approved; SDD not yet approved.
-- **SDD ready** — both current specifications explicitly approved, mutually consistent and unblocked.
-- **Implementing** — approved design is being implemented.
-- **Implementation plan exists** — legacy planning material only; not PRD/SDD approval or proof of completion.
-- **Backlog** — idea captured; specification work has not started.
-
-For each new or resumed feature, link its `prd.md` and `sdd.md` as available.
-Record each document as `draft`, `approved` or `superseded`; an approval must identify
-the exact source commit, human approver, date and decision evidence. A document edit
-invalidates its prior approval; a PRD edit also requires downstream SDD review.
-Do not infer approvals or fresh verification for the existing rows below.
+- **Done** — implemented in the API/codebase.
+- **Implementation plan exists** — not treated as done here; there is a planning doc describing the approach.
+- **Backlog** — story captured, no implementation plan found yet.
 
 ## Done
 
@@ -29,22 +15,6 @@ Do not infer approvals or fresh verification for the existing rows below.
 | As a user, I want to search for games so that I can explore what systems are available. | Implemented by `GET /api/game-systems` using the paged query envelope. |
 | As a user, I want to search for other users so that I can find people to play with. | Implemented as `GET /api/users`, available to every authenticated role (`RequireUser` policy). See `docs/plans/users-query-endpoint-plan.md`. |
 | As an admin, I want to delete a user account so that I can remove accounts while staying GDPR compliant. | Implemented as `DELETE /api/users/{id}` (Admin only) in `UsersController.cs`. Soft delete that scrubs PII (username, email, password, roles) via `UsersService.DeleteAsync` while preserving the user's other resources. |
-
-## Discovery
-
-_No stories yet._
-
-## PRD ready
-
-_No stories yet._
-
-## SDD ready
-
-_No stories yet._
-
-## Implementing
-
-_No stories yet._
 
 ## Implementation plan exists
 

@@ -46,13 +46,6 @@ The API starts at `http://localhost:8080`. Database migrations run automatically
 dotnet test Unrolld.sln
 ```
 
-## Feature development
-
-Use the [spec-driven development workflow](docs/features/README.md) for non-trivial
-features: a business-only PRD, a separate technical SDD, and implementation after
-explicit human approval of each document. The guide links templates and the three
-agent workflows. Track delivery in the [user stories board](docs/user-stories.md).
-
 ## EF Core migrations
 
 Create a new migration:
