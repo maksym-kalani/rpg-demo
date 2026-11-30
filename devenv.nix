@@ -14,8 +14,8 @@ let
     fi
 
     dotnet ef migrations add "$1" \
-      --project src/RpgDemo.Data \
-      --startup-project src/RpgDemo.Api
+      --project src/Unrolld.Data \
+      --startup-project src/Unrolld.Api
   '';
 in
 {

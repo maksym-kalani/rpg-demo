@@ -1,0 +1,22 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Unrolld.Data.Entities;
+
+namespace Unrolld.Data;
+
+public class AppDbContext : IdentityDbContext<AppUser, IdentityRole, string, IdentityUserClaim<string>, AppUserRole,
+    IdentityUserLogin<string>, IdentityRoleClaim<string>, IdentityUserToken<string>>
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public DbSet<GameSystem> GameSystems => Set<GameSystem>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<UserBan> UserBans => Set<UserBan>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+}

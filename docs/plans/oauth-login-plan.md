@@ -9,7 +9,7 @@ existing refresh/revoke/ban machinery unchanged.
 
 ## Context
 
-Current auth (`src/RpgDemo.Business/Services/AuthService.cs`):
+Current auth (`src/Unrolld.Business/Services/AuthService.cs`):
 
 - ASP.NET Identity (`AppUser : IdentityUser`) + JWT (HMAC-SHA256, security-stamp
   claim) + hashed rotating refresh tokens with reuse detection.
@@ -136,17 +136,17 @@ No schema changes. Links live in the existing `AspNetUserLogins` table via
 ### Step 0 — Package
 
 ```bash
-dotnet add src/RpgDemo.Business/RpgDemo.Business.csproj package Google.Apis.Auth
+dotnet add src/Unrolld.Business/Unrolld.Business.csproj package Google.Apis.Auth
 ```
 
 (Latest stable; used only for Google ID-token validation with cached JWKS.)
 `AddHttpClient` and `System.Net.Http.Json` come from the
 `Microsoft.AspNetCore.App` framework reference that already flows transitively
-from `RpgDemo.Data` — no other packages.
+from `Unrolld.Data` — no other packages.
 
 ### Step 1 — `StringConstants` additions
 
-`src/RpgDemo.Business/Constants/StringConstants.cs` — append a new group at the
+`src/Unrolld.Business/Constants/StringConstants.cs` — append a new group at the
 end of the class:
 
 ```csharp
@@ -157,10 +157,10 @@ end of the class:
 
 ### Step 2 — Settings + appsettings
 
-**New** `src/RpgDemo.Business/Configuration/ExternalAuthSettings.cs`:
+**New** `src/Unrolld.Business/Configuration/ExternalAuthSettings.cs`:
 
 ```csharp
-namespace RpgDemo.Business.Configuration;
+namespace Unrolld.Business.Configuration;
 
 public class ExternalAuthSettings
 {
@@ -193,7 +193,7 @@ public class TelegramAuthSettings
 (One file is acceptable here — the nested classes are one cohesive options
 graph bound as a unit, mirroring how `JwtSettings` groups its knobs.)
 
-**Edit** `src/RpgDemo.Api/appsettings.json` — add after the `"Jwt"` section:
+**Edit** `src/Unrolld.Api/appsettings.json` — add after the `"Jwt"` section:
 
 ```json
   "ExternalAuth": {
@@ -203,12 +203,12 @@ graph bound as a unit, mirroring how `JwtSettings` groups its knobs.)
   },
 ```
 
-**Edit** `src/RpgDemo.Api/appsettings.Development.json` — same section with
+**Edit** `src/Unrolld.Api/appsettings.Development.json` — same section with
 real dev credentials (secrets belong here, never in `appsettings.json`).
 
 ### Step 3 — Extract shared ops from `AuthService` (refactor, no behavior change)
 
-**New** `src/RpgDemo.Business/Services/TokenOps.cs` — move the four private
+**New** `src/Unrolld.Business/Services/TokenOps.cs` — move the four private
 members from `AuthService.cs:232-315` verbatim into an internal static class,
 parameterizing the instance state (match `RefreshTokenOps` visibility/style):
 
@@ -220,13 +220,13 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using RpgDemo.Business.Constants;
-using RpgDemo.Business.Configuration;
-using RpgDemo.Business.Models.Auth;
-using RpgDemo.Data;
-using RpgDemo.Data.Entities;
+using Unrolld.Business.Constants;
+using Unrolld.Business.Configuration;
+using Unrolld.Business.Models.Auth;
+using Unrolld.Data;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 internal static class TokenOps
 {
@@ -259,15 +259,15 @@ internal static class TokenOps
 }
 ```
 
-**New** `src/RpgDemo.Business/Services/BanMessageOps.cs` — extract the ban
+**New** `src/Unrolld.Business/Services/BanMessageOps.cs` — extract the ban
 message lookup from the lockout branch (`AuthService.cs:66-76`):
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using RpgDemo.Business.Constants;
-using RpgDemo.Data;
+using Unrolld.Business.Constants;
+using Unrolld.Data;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 internal static class BanMessageOps
 {
@@ -292,7 +292,7 @@ internal static class BanMessageOps
 }
 ```
 
-**Edit** `src/RpgDemo.Business/Services/AuthService.cs`:
+**Edit** `src/Unrolld.Business/Services/AuthService.cs`:
 
 - `LoginAsync` lockout branch (`AuthService.cs:66-76`) → after the
   `CheckPasswordAsync` guard, replace the ban lookup + both `throw`s with:
@@ -307,14 +307,14 @@ internal static class BanMessageOps
 
 ### Step 4 — Request models + provider constants
 
-All under `src/RpgDemo.Business/Models/Auth/`, one file per type.
+All under `src/Unrolld.Business/Models/Auth/`, one file per type.
 
 `GoogleLoginRequest.cs`:
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public class GoogleLoginRequest
 {
@@ -328,7 +328,7 @@ public class GoogleLoginRequest
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public class DiscordLoginRequest
 {
@@ -347,7 +347,7 @@ value-typed fields, which are never null):
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public class TelegramLoginRequest
 {
@@ -381,7 +381,7 @@ public class TelegramLoginRequest
 — treat as frozen once shipped):
 
 ```csharp
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public static class ExternalProviders
 {
@@ -394,7 +394,7 @@ public static class ExternalProviders
 `ExternalUserInfo.cs` — normalized shape all three verifiers produce:
 
 ```csharp
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public sealed record ExternalUserInfo(
     string Provider,
@@ -408,7 +408,7 @@ public sealed record ExternalUserInfo(
 ```csharp
 using System.Text.Json.Serialization;
 
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public sealed record DiscordUser(
     [property: JsonPropertyName("id")] string Id,
@@ -420,7 +420,7 @@ public sealed record DiscordUser(
 ```csharp
 using System.Text.Json.Serialization;
 
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public sealed record DiscordTokenResponse(
     [property: JsonPropertyName("access_token")] string AccessToken);
@@ -428,15 +428,15 @@ public sealed record DiscordTokenResponse(
 
 ### Step 5 — `TelegramLoginValidator` (static, pure)
 
-**New** `src/RpgDemo.Business/Services/TelegramLoginValidator.cs`:
+**New** `src/Unrolld.Business/Services/TelegramLoginValidator.cs`:
 
 ```csharp
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using RpgDemo.Business.Models.Auth;
+using Unrolld.Business.Models.Auth;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 internal static class TelegramLoginValidator
 {
@@ -486,12 +486,12 @@ allowance covers clock skew.)
 
 ### Step 6 — `IGoogleIdTokenValidator`
 
-**New** `src/RpgDemo.Business/Interfaces/IGoogleIdTokenValidator.cs`:
+**New** `src/Unrolld.Business/Interfaces/IGoogleIdTokenValidator.cs`:
 
 ```csharp
-using RpgDemo.Business.Models.Auth;
+using Unrolld.Business.Models.Auth;
 
-namespace RpgDemo.Business.Interfaces;
+namespace Unrolld.Business.Interfaces;
 
 public interface IGoogleIdTokenValidator
 {
@@ -500,17 +500,17 @@ public interface IGoogleIdTokenValidator
 }
 ```
 
-**New** `src/RpgDemo.Business/Services/GoogleIdTokenValidator.cs`:
+**New** `src/Unrolld.Business/Services/GoogleIdTokenValidator.cs`:
 
 ```csharp
 using Google.Apis.Auth;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using RpgDemo.Business.Configuration;
-using RpgDemo.Business.Interfaces;
-using RpgDemo.Business.Models.Auth;
+using Unrolld.Business.Configuration;
+using Unrolld.Business.Interfaces;
+using Unrolld.Business.Models.Auth;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 public class GoogleIdTokenValidator(
     IOptions<ExternalAuthSettings> settings,
@@ -543,12 +543,12 @@ public class GoogleIdTokenValidator(
 
 ### Step 7 — `IDiscordOAuthClient` (typed HttpClient)
 
-**New** `src/RpgDemo.Business/Interfaces/IDiscordOAuthClient.cs`:
+**New** `src/Unrolld.Business/Interfaces/IDiscordOAuthClient.cs`:
 
 ```csharp
-using RpgDemo.Business.Models.Auth;
+using Unrolld.Business.Models.Auth;
 
-namespace RpgDemo.Business.Interfaces;
+namespace Unrolld.Business.Interfaces;
 
 public interface IDiscordOAuthClient
 {
@@ -557,7 +557,7 @@ public interface IDiscordOAuthClient
 }
 ```
 
-**New** `src/RpgDemo.Business/Services/DiscordOAuthClient.cs`:
+**New** `src/Unrolld.Business/Services/DiscordOAuthClient.cs`:
 
 ```csharp
 using System.Net.Http;
@@ -565,11 +565,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using RpgDemo.Business.Configuration;
-using RpgDemo.Business.Interfaces;
-using RpgDemo.Business.Models.Auth;
+using Unrolld.Business.Configuration;
+using Unrolld.Business.Interfaces;
+using Unrolld.Business.Models.Auth;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 public class DiscordOAuthClient(
     HttpClient httpClient,
@@ -626,12 +626,12 @@ public class DiscordOAuthClient(
 
 ### Step 8 — `IExternalAuthService` / `ExternalAuthService`
 
-**New** `src/RpgDemo.Business/Interfaces/IExternalAuthService.cs`:
+**New** `src/Unrolld.Business/Interfaces/IExternalAuthService.cs`:
 
 ```csharp
-using RpgDemo.Business.Models.Auth;
+using Unrolld.Business.Models.Auth;
 
-namespace RpgDemo.Business.Interfaces;
+namespace Unrolld.Business.Interfaces;
 
 public interface IExternalAuthService
 {
@@ -641,22 +641,22 @@ public interface IExternalAuthService
 }
 ```
 
-**New** `src/RpgDemo.Business/Services/ExternalAuthService.cs`:
+**New** `src/Unrolld.Business/Services/ExternalAuthService.cs`:
 
 ```csharp
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using RpgDemo.Business.Constants;
-using RpgDemo.Business.Configuration;
-using RpgDemo.Business.Exceptions;
-using RpgDemo.Business.Interfaces;
-using RpgDemo.Business.Models.Auth;
-using RpgDemo.Data;
-using RpgDemo.Data.Entities;
+using Unrolld.Business.Constants;
+using Unrolld.Business.Configuration;
+using Unrolld.Business.Exceptions;
+using Unrolld.Business.Interfaces;
+using Unrolld.Business.Models.Auth;
+using Unrolld.Data;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 public class ExternalAuthService(
     UserManager<AppUser> userManager,
@@ -804,7 +804,7 @@ public class ExternalAuthService(
 
 ### Step 9 — DI registration
 
-**Edit** `src/RpgDemo.Business/ServiceCollectionExtensions.cs` — inside
+**Edit** `src/Unrolld.Business/ServiceCollectionExtensions.cs` — inside
 `AddBusiness`, after the `JwtSettings` line:
 
 ```csharp
@@ -825,17 +825,17 @@ against it.)
 
 ### Step 10 — `ExternalAuthController`
 
-**New** `src/RpgDemo.Api/Controllers/ExternalAuthController.cs`:
+**New** `src/Unrolld.Api/Controllers/ExternalAuthController.cs`:
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using RpgDemo.Api.Helpers;
-using RpgDemo.Business.Interfaces;
-using RpgDemo.Business.Models.Auth;
+using Unrolld.Api.Helpers;
+using Unrolld.Business.Interfaces;
+using Unrolld.Business.Models.Auth;
 
-namespace RpgDemo.Controllers;
+namespace Unrolld.Controllers;
 
 [ApiController]
 [Route("api/auth/external")]
@@ -876,7 +876,7 @@ public class ExternalAuthController(IExternalAuthService externalAuthService) : 
 Mirror the existing harnesses (xUnit, `Assert.*`, NSubstitute, InMemory
 `AppDbContext` per class, AAA comments, `Method_OnCondition_DoesThat` names).
 
-**New** `tests/RpgDemo.Business.Tests/Services/TelegramLoginValidatorTests.cs`
+**New** `tests/Unrolld.Business.Tests/Services/TelegramLoginValidatorTests.cs`
 — pure unit tests; build valid payloads by computing the HMAC in the test with
 a fixed fake bot token (same algorithm, inverted):
 
@@ -888,7 +888,7 @@ a fixed fake bot token (same algorithm, inverted):
 - `IsValid_OnExpiredAuthDate_ReturnsFalse` (`utcNow` far past `auth_date`)
 - `IsValid_OnFutureAuthDateBeyondSkew_ReturnsFalse`
 
-**New** `tests/RpgDemo.Business.Tests/Services/ExternalAuthServiceTests.cs` —
+**New** `tests/Unrolld.Business.Tests/Services/ExternalAuthServiceTests.cs` —
 construct like `AuthServiceTests` (`AuthServiceTests.cs:30-59`): substituted
 `UserManager<AppUser>`, real InMemory `AppDbContext`, `Options.Create` for both
 settings, substituted `IGoogleIdTokenValidator` / `IDiscordOAuthClient`,
@@ -908,7 +908,7 @@ settings, substituted `IGoogleIdTokenValidator` / `IDiscordOAuthClient`,
 - `LoginWithTelegramAsync_OnValidPayload_CreatesUserWithoutEmail` (sign payload in-test with the fake bot token; username `telegram_<id>`)
 - `LoginWithTelegramAsync_OnUnconfiguredBotToken_ThrowsBusinessValidationException`
 
-**New** `tests/RpgDemo.Api.Tests/Controllers/ExternalAuthControllerTests.cs` —
+**New** `tests/Unrolld.Api.Tests/Controllers/ExternalAuthControllerTests.cs` —
 mock `IExternalAuthService`, mirror `AuthControllerTests`: each action returns
 `200 OK` with the service's `AuthResponse` and passes the request through.
 

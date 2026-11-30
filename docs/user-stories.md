@@ -10,8 +10,8 @@ Legend:
 
 | Story | Evidence / notes |
 |---|---|
-| As a user, I want to register and log in via email and password so that I can access the platform. | Implemented by `POST /api/auth/register` and `POST /api/auth/login` in `src/RpgDemo.Api/Controllers/AuthController.cs`. |
-| As an admin, I want to add game systems to the catalog so that users can log sessions against them. | Implemented by `POST /api/game-systems` in `src/RpgDemo.Api/Controllers/GameSystemsController.cs`. |
+| As a user, I want to register and log in via email and password so that I can access the platform. | Implemented by `POST /api/auth/register` and `POST /api/auth/login` in `src/Unrolld.Api/Controllers/AuthController.cs`. |
+| As an admin, I want to add game systems to the catalog so that users can log sessions against them. | Implemented by `POST /api/game-systems` in `src/Unrolld.Api/Controllers/GameSystemsController.cs`. |
 | As a user, I want to search for games so that I can explore what systems are available. | Implemented by `GET /api/game-systems` using the paged query envelope. |
 | As a user, I want to search for other users so that I can find people to play with. | Implemented as `GET /api/users`, available to every authenticated role (`RequireUser` policy). See `docs/plans/users-query-endpoint-plan.md`. |
 | As an admin, I want to delete a user account so that I can remove accounts while staying GDPR compliant. | Implemented as `DELETE /api/users/{id}` (Admin only) in `UsersController.cs`. Soft delete that scrubs PII (username, email, password, roles) via `UsersService.DeleteAsync` while preserving the user's other resources. |
@@ -54,7 +54,7 @@ These plans are not direct user stories from the board above, but support produc
 
 | Area | Status / doc |
 |---|---|
-| User bans and ban history | Planned/implemented via `docs/plans/ban-feature-plan.md` and `src/RpgDemo.Api/Controllers/BansController.cs`. |
+| User bans and ban history | Planned/implemented via `docs/plans/ban-feature-plan.md` and `src/Unrolld.Api/Controllers/BansController.cs`. |
 | Universal paged query envelope | Planned/implemented via `docs/plans/query-envelope-plan.md`. Used by list/query endpoints. |
 | Game system soft delete / restore | Planned in `docs/plans/soft-delete-plan.md`. |
 | Username as primary identifier | Planned/verified via `docs/plans/username-primary-identifier-plan.md`. |

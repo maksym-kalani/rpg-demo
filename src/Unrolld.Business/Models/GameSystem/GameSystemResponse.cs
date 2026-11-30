@@ -1,0 +1,10 @@
+namespace Unrolld.Business.Models.GameSystem;
+
+public class GameSystemResponse
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string? Description { get; set; }
+    public string? CoverImageUrl { get; set; }
+    public DateTime CreatedAt { get; set; }
+}

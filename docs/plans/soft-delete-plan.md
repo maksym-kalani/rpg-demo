@@ -14,10 +14,10 @@ entities adopt.
 
 - `GameSystemService.DeleteAsync` hard-deletes via
   `context.GameSystems.Remove(existing)` and returns `bool`
-  (`src/RpgDemo.Business/Services/GameSystemService.cs:75`). Deleted data is
+  (`src/Unrolld.Business/Services/GameSystemService.cs:75`). Deleted data is
   unrecoverable.
 - `DELETE /api/game-systems/{id}` → `NoContent()`/`NotFound()`
-  (`src/RpgDemo.Api/Controllers/GameSystemsController.cs:42`), reachable by any
+  (`src/Unrolld.Api/Controllers/GameSystemsController.cs:42`), reachable by any
   authenticated user (controller-level `AppPolicies.RequireUser`).
 - `GameSystem` has **no** `IEntityTypeConfiguration<T>` class today (data
   annotations only, no indexes beyond the PK) — this plan adds its first one.
@@ -153,10 +153,10 @@ soft-deleted rows are invisible to them (404 / excluded from lists and
 
 ## New files
 
-### `src/RpgDemo.Data/Entities/ISoftDeletable.cs`
+### `src/Unrolld.Data/Entities/ISoftDeletable.cs`
 
 ```csharp
-namespace RpgDemo.Data.Entities;
+namespace Unrolld.Data.Entities;
 
 /// <summary>
 /// Soft-deleted via a global query filter: DeletedAt == null means live.
@@ -170,14 +170,14 @@ public interface ISoftDeletable
 }
 ```
 
-### `src/RpgDemo.Data/Configurations/GameSystemConfiguration.cs`
+### `src/Unrolld.Data/Configurations/GameSystemConfiguration.cs`
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using RpgDemo.Data.Entities;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Data.Configurations;
+namespace Unrolld.Data.Configurations;
 
 public class GameSystemConfiguration : IEntityTypeConfiguration<GameSystem>
 {
@@ -198,10 +198,10 @@ public class GameSystemConfiguration : IEntityTypeConfiguration<GameSystem>
 (Picked up automatically by `ApplyConfigurationsFromAssembly` in
 `AppDbContext.OnModelCreating` — no `AppDbContext` change.)
 
-### `src/RpgDemo.Business/Models/GameSystem/DeletedGameSystemResponse.cs`
+### `src/Unrolld.Business/Models/GameSystem/DeletedGameSystemResponse.cs`
 
 ```csharp
-namespace RpgDemo.Business.Models.GameSystem;
+namespace Unrolld.Business.Models.GameSystem;
 
 public class DeletedGameSystemResponse
 {
@@ -215,13 +215,13 @@ public class DeletedGameSystemResponse
 }
 ```
 
-### `src/RpgDemo.Business/Services/GameSystemQueryExtensions.cs`
+### `src/Unrolld.Business/Services/GameSystemQueryExtensions.cs`
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using RpgDemo.Data.Entities;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 internal static class GameSystemQueryExtensions
 {
@@ -240,12 +240,12 @@ internal static class GameSystemQueryExtensions
 
 ## Modified files
 
-### `src/RpgDemo.Data/Entities/GameSystem.cs` (full new contents)
+### `src/Unrolld.Data/Entities/GameSystem.cs` (full new contents)
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-namespace RpgDemo.Data.Entities;
+namespace Unrolld.Data.Entities;
 
 public class GameSystem : ISoftDeletable
 {
@@ -266,7 +266,7 @@ public class GameSystem : ISoftDeletable
 }
 ```
 
-### `src/RpgDemo.Business/Constants/StringConstants.cs`
+### `src/Unrolld.Business/Constants/StringConstants.cs`
 
 Add a new group after `// Bans`:
 
@@ -275,7 +275,7 @@ Add a new group after `// Bans`:
 public const string GameSystemNotDeleted = "Game system '{0}' is not deleted.";
 ```
 
-### `src/RpgDemo.Business/Interfaces/IGameSystemService.cs`
+### `src/Unrolld.Business/Interfaces/IGameSystemService.cs`
 
 Add `using System.Security.Claims;`. Replace the `DeleteAsync` signature and
 append the two new methods:
@@ -286,7 +286,7 @@ Task<GameSystemResponse?> RestoreAsync(Guid id, CancellationToken ct = default);
 Task<PagedResponse<DeletedGameSystemResponse>> GetDeletedAsync(GameSystemQueryRequest request, CancellationToken ct = default);
 ```
 
-### `src/RpgDemo.Business/Mappers/GameSystemMapper.cs`
+### `src/Unrolld.Business/Mappers/GameSystemMapper.cs`
 
 Add:
 
@@ -303,10 +303,10 @@ public static DeletedGameSystemResponse ToDeletedResponse(this GameSystem entity
 };
 ```
 
-### `src/RpgDemo.Business/Services/GameSystemService.cs`
+### `src/Unrolld.Business/Services/GameSystemService.cs`
 
 New usings: `System.Security.Claims`, `Microsoft.EntityFrameworkCore`,
-`RpgDemo.Business.Constants`, `RpgDemo.Business.Exceptions`.
+`Unrolld.Business.Constants`, `Unrolld.Business.Exceptions`.
 
 Add the trash sort map next to the existing `SortMap` field:
 
@@ -394,10 +394,10 @@ public async Task<PagedResponse<DeletedGameSystemResponse>> GetDeletedAsync(Game
 }
 ```
 
-### `src/RpgDemo.Api/Controllers/GameSystemsController.cs`
+### `src/Unrolld.Api/Controllers/GameSystemsController.cs`
 
 `Delete` passes the acting principal; two new actions. No new usings needed
-(`Microsoft.AspNetCore.Authorization` and `RpgDemo.Business.Models.Auth` are
+(`Microsoft.AspNetCore.Authorization` and `Unrolld.Business.Models.Auth` are
 already imported).
 
 ```csharp
@@ -447,7 +447,7 @@ After the entity/configuration changes compile:
 
 ```bash
 dotnet tool restore
-dotnet ef migrations add AddGameSystemSoftDelete --project src/RpgDemo.Data --startup-project src/RpgDemo.Api
+dotnet ef migrations add AddGameSystemSoftDelete --project src/Unrolld.Data --startup-project src/Unrolld.Api
 ```
 
 Expected generated `Up` (eyeball, don't hand-edit):
@@ -484,9 +484,9 @@ it produces no migration operations. Migrations apply automatically on startup
 Conventions as everywhere: xUnit `Assert.*`, AAA comments, InMemory
 `AppDbContext` with a fresh GUID-named database per class, `IDisposable`;
 NSubstitute only in controller tests. `InternalsVisibleTo` already exposes
-internal types (`GameSystemQueryExtensions`) to `RpgDemo.Business.Tests`.
+internal types (`GameSystemQueryExtensions`) to `Unrolld.Business.Tests`.
 
-### `tests/RpgDemo.Business.Tests/Services/GameSystemServiceTests.cs` (update + extend)
+### `tests/Unrolld.Business.Tests/Services/GameSystemServiceTests.cs` (update + extend)
 
 Mechanical update: existing `DeleteAsync(id)` calls become
 `DeleteAsync(Principal("actor-1"), id)`. Copy the `Principal(string? userId)`
@@ -515,12 +515,12 @@ on the seeded entity):
   point `DeletedByUserId` at it, assert `DeletedByEmail`; also cover the
   null-deleter → null-email case.
 
-### `tests/RpgDemo.Business.Tests/Mappers/GameSystemMapperTests.cs` (extend)
+### `tests/Unrolld.Business.Tests/Mappers/GameSystemMapperTests.cs` (extend)
 
 - `ToDeletedResponse_OnDeletedEntityWithDeleter_MapsAllFields`.
 - `ToDeletedResponse_OnNullDeletedByUser_MapsNullEmail`.
 
-### `tests/RpgDemo.Api.Tests/Controllers/GameSystemsControllerTests.cs` (update + extend)
+### `tests/Unrolld.Api.Tests/Controllers/GameSystemsControllerTests.cs` (update + extend)
 
 Delete tests now need a principal on the controller:
 
