@@ -96,6 +96,8 @@ Never add a reverse reference (e.g. Data referencing Business, or Business refer
 
 ## Git conventions
 
+- Before every commit, run `dotnet format Unrolld.sln` from the repository root. Review and stage the formatting changes before committing; do not commit if formatting fails.
+
 ### Commit and PR titles
 
 - Use Conventional Commits: `type(scope): short English description`. The scope is optional; omit it when no single area fits.
