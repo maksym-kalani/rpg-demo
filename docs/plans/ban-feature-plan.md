@@ -76,7 +76,7 @@ records.
 
 ## Data Model
 
-### `src/RpgDemo.Data/Entities/UserBan.cs` (new)
+### `src/Unrolld.Data/Entities/UserBan.cs` (new)
 
 ```csharp
 public class UserBan
@@ -107,7 +107,7 @@ Key invariant: a row with `UnbannedAt = null` and `BannedUntil < UtcNow` =
 **expired naturally**. A row with `UnbannedAt != null` = **explicitly
 unbanned**. Both are inactive, but distinguishable in history.
 
-### `src/RpgDemo.Data/Configurations/UserBanConfiguration.cs` (new)
+### `src/Unrolld.Data/Configurations/UserBanConfiguration.cs` (new)
 
 - `Reason` → `HasMaxLength(500)`, required.
 - `UnbanReason` → `HasMaxLength(500)`, nullable.
@@ -119,7 +119,7 @@ unbanned**. Both are inactive, but distinguishable in history.
 - Partial index `(UserId) WHERE "UnbannedAt" IS NULL` (Postgres) for fast
   active-ban lookup via `HasFilter("\"UnbannedAt\" IS NULL")`.
 
-### `src/RpgDemo.Data/AppDbContext.cs`
+### `src/Unrolld.Data/AppDbContext.cs`
 
 - Add `public DbSet<UserBan> UserBans => Set<UserBan>();`.
 - Ensure `UserBanConfiguration` is applied.
@@ -129,13 +129,13 @@ unbanned**. Both are inactive, but distinguishable in history.
 Creates `UserBans` table + FKs + indexes. Runs on startup via existing
 `db.Database.Migrate()`.
 
-### `src/RpgDemo.Data/Entities/AppUser.cs`
+### `src/Unrolld.Data/Entities/AppUser.cs`
 
 No changes — all state lives in `UserBans`.
 
 ## Business Layer
 
-### `src/RpgDemo.Business/Models/Bans/` (new folder)
+### `src/Unrolld.Business/Models/Bans/` (new folder)
 
 #### `BanUserRequest.cs`
 
@@ -207,14 +207,14 @@ no operation is keyed on them — so they surface as email alone. The three acto
 GUID fields (`UserId`-paired) are intentionally omitted to keep the response
 lean; add them back only if a client ever needs to act on the banner.
 
-### `src/RpgDemo.Business/Mappers/UserBanMapper.cs` (new)
+### `src/Unrolld.Business/Mappers/UserBanMapper.cs` (new)
 
 `UserBan → UserBanResponse` extension. Maps `UserId` directly and projects
 display emails via navigation properties (`User.Email`, `BannedByUser?.Email`,
 `UnbannedByUser?.Email`). Computes `IsActive` at projection time using the
 entity's expression.
 
-### `src/RpgDemo.Business/Models/Auth/AppRoles.cs`
+### `src/Unrolld.Business/Models/Auth/AppRoles.cs`
 
 Add a static `RankOf` helper alongside the existing role constants, so the fixed
 `Admin > Moderator > User` hierarchy lives with the role model it describes
@@ -230,7 +230,7 @@ public static int RankOf(IList<string> roles) =>
 Takes the **highest** rank when a user holds multiple roles (Identity allows
 this — `AddToRoleAsync` never strips lower roles). Role-less users fall to `1`.
 
-### `src/RpgDemo.Business/Interfaces/IBansService.cs` (new)
+### `src/Unrolld.Business/Interfaces/IBansService.cs` (new)
 
 ```csharp
 public interface IBansService
@@ -241,7 +241,7 @@ public interface IBansService
 }
 ```
 
-### `src/RpgDemo.Business/Services/BansService.cs` (new)
+### `src/Unrolld.Business/Services/BansService.cs` (new)
 
 Constructor injects `UserManager<AppUser>`, `AppDbContext`,
 `ILogger<BansService>`. Uses the existing `AuthorizationException`,
@@ -305,7 +305,7 @@ loaded via `userManager.GetRolesAsync(user)`.
 6. `Skip((page - 1) * pageSize).Take(pageSize)`.
 7. `.ToListAsync(ct)` → project via `UserBanMapper`.
 
-### `src/RpgDemo.Business/Services/AuthService.cs` (`LoginAsync` change)
+### `src/Unrolld.Business/Services/AuthService.cs` (`LoginAsync` change)
 
 Replace the current blanket lockout throw with a branch that explains a ban —
 but only after confirming the caller owns the account by verifying the password.
@@ -350,7 +350,7 @@ if (result.IsLockedOut)
   most one under the re-ban-supersedes rule, but ordering is defensive).
 - Still throws `AuthenticationException` → 401 `ProblemDetails`, unchanged status.
 
-### `src/RpgDemo.Business/Constants/StringConstants.cs`
+### `src/Unrolld.Business/Constants/StringConstants.cs`
 
 Add:
 
@@ -362,16 +362,16 @@ Add:
 - `UserNotCurrentlyBanned = "User is not currently banned."`
 - `SupersededByNewBan = "Superseded by new ban."`
 
-### `src/RpgDemo.Business/ServiceCollectionExtensions.cs`
+### `src/Unrolld.Business/ServiceCollectionExtensions.cs`
 
 Register `IBansService → BansService`.
 
 ## API Layer
 
-### `src/RpgDemo.Api/Controllers/BansController.cs` (new)
+### `src/Unrolld.Api/Controllers/BansController.cs` (new)
 
 ```csharp
-namespace RpgDemo.Controllers;
+namespace Unrolld.Controllers;
 
 [ApiController]
 [Route("api/bans")]
@@ -408,13 +408,13 @@ extraction in the controller — matching `AuthController.Revoke`/
 `AppPolicies.RequireModerator` (`AuthorizationExtensions.cs:11`) already
 allows both Admin and Moderator — no new policy needed.
 
-### `src/RpgDemo.Api/Controllers/AdminController.cs`
+### `src/Unrolld.Api/Controllers/AdminController.cs`
 
 No change — keeps only `POST /api/admin/assign-role`.
 
 ## Tests
 
-### `tests/RpgDemo.Business.Tests/Services/BansServiceTests.cs` (new)
+### `tests/Unrolld.Business.Tests/Services/BansServiceTests.cs` (new)
 
 **Ban flow:**
 
@@ -460,7 +460,7 @@ No change — keeps only `POST /api/admin/assign-role`.
   `UserBan` → falls back to the generic message, not a ban message)
 - `LoginAsync_WhenTempBanExpired_Succeeds_LeavesUserBanRowWithNullUnbannedAt`
 
-### `tests/RpgDemo.Api.Tests/Controllers/BansControllerTests.cs` (new)
+### `tests/Unrolld.Api.Tests/Controllers/BansControllerTests.cs` (new)
 
 - `Ban_OnSuccess_ReturnsNoContent_PassesActingUserIdFromSub`
 - `Unban_OnSuccess_ReturnsNoContent_PassesActingUserIdFromSub`

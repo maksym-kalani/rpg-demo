@@ -14,10 +14,10 @@ reset-password keep working by email, unchanged.
 ## Current state (what this replaces)
 
 - `AppUser : IdentityUser` has no custom fields beyond `CreatedAt` and
-  `RefreshTokens` (`src/RpgDemo.Data/Entities/AppUser.cs`). `UserName` and
+  `RefreshTokens` (`src/Unrolld.Data/Entities/AppUser.cs`). `UserName` and
   `Email` are both inherited, both `nvarchar(256)`.
 - `RegisterAsync` sets `UserName = request.Email` — there is no independent
-  username today (`src/RpgDemo.Business/Services/AuthService.cs:33`).
+  username today (`src/Unrolld.Business/Services/AuthService.cs:33`).
 - `LoginAsync` signs in via
   `signInManager.PasswordSignInAsync(request.Email, request.Password, ...)`
   and looks the user up twice via `userManager.FindByEmailAsync(request.Email)`
@@ -31,11 +31,11 @@ reset-password keep working by email, unchanged.
 - `GenerateAccessTokenAsync` puts `JwtRegisteredClaimNames.Email` on every
   access token (`AuthService.cs:249`); `sub` is already `user.Id`
   (`AuthService.cs:248`) and `NameClaimType` is mapped to `sub`
-  (`src/RpgDemo.Api/Helpers/AuthenticationExtensions.cs:38`) — internal
+  (`src/Unrolld.Api/Helpers/AuthenticationExtensions.cs:38`) — internal
   identity (the GUID) is untouched by this change.
 - DTOs with an `Email` field and `[EmailAddress]` validation:
   `LoginRequest`, `RegisterRequest`, `AssignRoleRequest` (all in
-  `src/RpgDemo.Business/Models/Auth/`). `ForgotPasswordRequest` and
+  `src/Unrolld.Business/Models/Auth/`). `ForgotPasswordRequest` and
   `ResetPasswordRequest` also have `Email` — these two are unchanged by this
   plan (see Decisions).
 - Schema is already ready for this: the `20260417164642_AddIdentityAndRefreshTokens`
@@ -50,7 +50,7 @@ reset-password keep working by email, unchanged.
   Core `UserStore` implements via `SingleOrDefaultAsync`) would then throw on
   the password-reset lookup instead of resolving to one account. Fixed by
   explicitly setting `options.User.RequireUniqueEmail = true;` in
-  `src/RpgDemo.Data/ServiceCollectionExtensions.cs`'s `IdentityOptions`
+  `src/Unrolld.Data/ServiceCollectionExtensions.cs`'s `IdentityOptions`
   configuration.
 - `docs/plans/oauth-login-plan.md` (not yet implemented — planning doc only) has its
   own external-login `UserName = verified email` logic and a `FindByEmailAsync`
@@ -119,12 +119,12 @@ reset-password keep working by email, unchanged.
 
 ## Modified files
 
-### `src/RpgDemo.Business/Models/Auth/RegisterRequest.cs` (full new contents)
+### `src/Unrolld.Business/Models/Auth/RegisterRequest.cs` (full new contents)
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public class RegisterRequest
 {
@@ -142,12 +142,12 @@ public class RegisterRequest
 }
 ```
 
-### `src/RpgDemo.Business/Models/Auth/LoginRequest.cs` (full new contents)
+### `src/Unrolld.Business/Models/Auth/LoginRequest.cs` (full new contents)
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public class LoginRequest
 {
@@ -160,12 +160,12 @@ public class LoginRequest
 }
 ```
 
-### `src/RpgDemo.Business/Models/Auth/AssignRoleRequest.cs` (full new contents)
+### `src/Unrolld.Business/Models/Auth/AssignRoleRequest.cs` (full new contents)
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-namespace RpgDemo.Business.Models.Auth;
+namespace Unrolld.Business.Models.Auth;
 
 public class AssignRoleRequest
 {
@@ -180,7 +180,7 @@ public class AssignRoleRequest
 
 `ForgotPasswordRequest.cs` and `ResetPasswordRequest.cs` are **not modified**.
 
-### `src/RpgDemo.Business/Constants/StringConstants.cs`
+### `src/Unrolld.Business/Constants/StringConstants.cs`
 
 In the `// Authentication` group, replace/add:
 
@@ -202,7 +202,7 @@ public const string UserNameClaim = "username";
 (`InvalidEmailOrPassword` is removed — replaced by `InvalidUsernameOrPassword`.
 `EmailAlreadyInUse` stays, for the `DuplicateEmail` branch.)
 
-### `src/RpgDemo.Business/Services/AuthService.cs`
+### `src/Unrolld.Business/Services/AuthService.cs`
 
 `RegisterAsync` — full replacement:
 
@@ -318,7 +318,7 @@ Conventions as everywhere: xUnit `Assert.*`, AAA comments, NSubstitute for
 `UserManager`/`SignInManager` mocks (the existing pattern in these test
 files).
 
-### `tests/RpgDemo.Business.Tests/Services/AuthServiceTests.cs`
+### `tests/Unrolld.Business.Tests/Services/AuthServiceTests.cs`
 
 Mechanical, repo-wide-in-this-file rename across every login/assign-role test:
 - Every `new LoginRequest { Email = "a@b.com", ... }` → `new LoginRequest {
@@ -363,7 +363,7 @@ Register test updates and new tests:
   `Assert.Equal("auser", jwt.Claims.First(c => c.Type ==
   StringConstants.UserNameClaim).Value)`.
 
-### `tests/RpgDemo.Api.Tests/Controllers/AuthControllerTests.cs`
+### `tests/Unrolld.Api.Tests/Controllers/AuthControllerTests.cs`
 
 - `RegisterRequest { Email = "test@example.com", Password = "..." }` → add
   `UserName = "testuser"`.
@@ -372,7 +372,7 @@ Register test updates and new tests:
   `IAuthService` directly, so no `FindBy*Async` changes needed here — just the
   DTO shape.
 
-### `tests/RpgDemo.Api.Tests/Controllers/AdminControllerTests.cs`
+### `tests/Unrolld.Api.Tests/Controllers/AdminControllerTests.cs`
 
 - `AssignRoleRequest { Email = "test@example.com", Role = ... }` →
   `AssignRoleRequest { UserName = "testuser", Role = ... }`.

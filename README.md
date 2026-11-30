@@ -1,4 +1,4 @@
-# RpgDemo
+# Unrolld
 
 RPG campaign management API built with ASP.NET Core and PostgreSQL.
 
@@ -29,13 +29,13 @@ devenv shell
 ### 3. Build
 
 ```bash
-dotnet build
+dotnet build Unrolld.sln
 ```
 
 ### 4. Run the API
 
 ```bash
-dotnet run --project src/RpgDemo.Api
+dotnet run --project src/Unrolld.Api
 ```
 
 The API starts at `http://localhost:8080`. Database migrations run automatically on startup.
@@ -43,7 +43,7 @@ The API starts at `http://localhost:8080`. Database migrations run automatically
 ### 5. Run tests
 
 ```bash
-dotnet test
+dotnet test Unrolld.sln
 ```
 
 ## EF Core migrations
@@ -51,7 +51,7 @@ dotnet test
 Create a new migration:
 
 ```bash
-dotnet ef migrations add MigrationName --project src/RpgDemo.Data --startup-project src/RpgDemo.Api
+dotnet ef migrations add MigrationName --project src/Unrolld.Data --startup-project src/Unrolld.Api
 ```
 
 Migrations are applied automatically when the API starts.

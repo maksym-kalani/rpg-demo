@@ -13,12 +13,12 @@ pattern for all future list endpoints.
 
 - `GameSystemsController.GetAll` takes `[FromQuery] int page = 1, int pageSize = 20`
   as loose parameters and returns a flat `List<GameSystemResponse>`. No total
-  count, no sorting, no filtering. (`src/RpgDemo.Api/Controllers/GameSystemsController.cs:15`)
+  count, no sorting, no filtering. (`src/Unrolld.Api/Controllers/GameSystemsController.cs:15`)
 - `BansController.Query` binds `BanQueryRequest` (its own `Page`/`PageSize`
   props plus `TargetUserId`/`IssuerUserId`/`ActiveOnly` filters) and returns a
   flat `List<UserBanResponse>`. `BansService.QueryAsync` silently clamps
   `page`/`pageSize` with `Math.Max` and hardcodes `OrderByDescending(b => b.BannedAt)`.
-  (`src/RpgDemo.Business/Services/BansService.cs:110`)
+  (`src/Unrolld.Business/Services/BansService.cs:110`)
 - AGENTS.md ("Controllers" section) currently mandates the flat-list shape:
   *"List endpoints take `[FromQuery] int page = 1, [FromQuery] int pageSize = 20`
   and return a flat `List<T>`"*. This plan **changes that convention**; the
@@ -133,10 +133,10 @@ Tie-breaker on both: entity `Id`.
 
 ## New files
 
-### `src/RpgDemo.Business/Models/Common/SortDirection.cs`
+### `src/Unrolld.Business/Models/Common/SortDirection.cs`
 
 ```csharp
-namespace RpgDemo.Business.Models.Common;
+namespace Unrolld.Business.Models.Common;
 
 public enum SortDirection
 {
@@ -145,12 +145,12 @@ public enum SortDirection
 }
 ```
 
-### `src/RpgDemo.Business/Models/Common/PagedRequest.cs`
+### `src/Unrolld.Business/Models/Common/PagedRequest.cs`
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-namespace RpgDemo.Business.Models.Common;
+namespace Unrolld.Business.Models.Common;
 
 public class PagedRequest
 {
@@ -169,10 +169,10 @@ public class PagedRequest
 }
 ```
 
-### `src/RpgDemo.Business/Models/Common/PagedResponse.cs`
+### `src/Unrolld.Business/Models/Common/PagedResponse.cs`
 
 ```csharp
-namespace RpgDemo.Business.Models.Common;
+namespace Unrolld.Business.Models.Common;
 
 public class PagedResponse<T>
 {
@@ -187,7 +187,7 @@ public class PagedResponse<T>
 }
 ```
 
-### `src/RpgDemo.Business/Services/SortMap.cs`
+### `src/Unrolld.Business/Services/SortMap.cs`
 
 Allowlist of sortable fields for one entity, plus the default sort and the
 deterministic tie-breaker. Built fluently, held as a `static readonly` field
@@ -195,9 +195,9 @@ on the owning service.
 
 ```csharp
 using System.Linq.Expressions;
-using RpgDemo.Business.Models.Common;
+using Unrolld.Business.Models.Common;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 internal sealed class SortMap<TEntity>(
     string defaultField,
@@ -229,18 +229,18 @@ which registered field is the default. (Alternative — auto-register in the
 constructor — rejected so the field/selector pairing is stated once, in one
 place, per field.)
 
-### `src/RpgDemo.Business/Services/PagedQueryExtensions.cs`
+### `src/Unrolld.Business/Services/PagedQueryExtensions.cs`
 
 The single execution path every list query goes through: resolve sort →
 count → skip/take → map → wrap.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using RpgDemo.Business.Constants;
-using RpgDemo.Business.Exceptions;
-using RpgDemo.Business.Models.Common;
+using Unrolld.Business.Constants;
+using Unrolld.Business.Exceptions;
+using Unrolld.Business.Models.Common;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 internal static class PagedQueryExtensions
 {
@@ -294,7 +294,7 @@ internal static class PagedQueryExtensions
 
 ## Modified files
 
-### `src/RpgDemo.Business/Constants/StringConstants.cs`
+### `src/Unrolld.Business/Constants/StringConstants.cs`
 
 Add under a new `// Paged queries` group:
 
@@ -302,12 +302,12 @@ Add under a new `// Paged queries` group:
 public const string UnsupportedSortField = "Sort field '{0}' is not supported. Supported fields: {1}.";
 ```
 
-### `src/RpgDemo.Business/Models/GameSystem/GameSystemQueryRequest.cs` (new file, listed here for flow)
+### `src/Unrolld.Business/Models/GameSystem/GameSystemQueryRequest.cs` (new file, listed here for flow)
 
 ```csharp
-using RpgDemo.Business.Models.Common;
+using Unrolld.Business.Models.Common;
 
-namespace RpgDemo.Business.Models.GameSystem;
+namespace Unrolld.Business.Models.GameSystem;
 
 public class GameSystemQueryRequest : PagedRequest
 {
@@ -316,24 +316,24 @@ public class GameSystemQueryRequest : PagedRequest
 }
 ```
 
-### `src/RpgDemo.Business/Models/Bans/BanQueryRequest.cs`
+### `src/Unrolld.Business/Models/Bans/BanQueryRequest.cs`
 
 Derive from `PagedRequest`; delete its own `Page`/`PageSize`; keep
 `TargetUserId`, `IssuerUserId`, `ActiveOnly` untouched.
 
-### `src/RpgDemo.Business/Interfaces/IGameSystemService.cs`
+### `src/Unrolld.Business/Interfaces/IGameSystemService.cs`
 
 ```csharp
 Task<PagedResponse<GameSystemResponse>> GetAllAsync(GameSystemQueryRequest request, CancellationToken ct = default);
 ```
 
-### `src/RpgDemo.Business/Interfaces/IBansService.cs`
+### `src/Unrolld.Business/Interfaces/IBansService.cs`
 
 ```csharp
 Task<PagedResponse<UserBanResponse>> QueryAsync(BanQueryRequest request, CancellationToken ct = default);
 ```
 
-### `src/RpgDemo.Business/Services/GameSystemService.cs`
+### `src/Unrolld.Business/Services/GameSystemService.cs`
 
 ```csharp
 private static readonly SortMap<GameSystem> SortMap =
@@ -362,7 +362,7 @@ used by the test suite. Do not use `EF.Functions.ILike` — it's
 Npgsql-specific and throws on the InMemory provider, which would make the
 service untestable under the existing test conventions.
 
-### `src/RpgDemo.Business/Services/BansService.cs`
+### `src/Unrolld.Business/Services/BansService.cs`
 
 `QueryAsync` keeps its `Include`s and filter `Where`s exactly as they are,
 then replaces the manual clamp/`OrderByDescending`/`Skip`/`Take`/`Select`
@@ -380,7 +380,7 @@ return await query.ToPagedResponseAsync(request, SortMap, b => b.ToResponse(), c
 (`Math.Max` clamping is deleted — `[Range]` validation now rejects bad values
 at the controller boundary before the service runs.)
 
-### `src/RpgDemo.Api/Controllers/GameSystemsController.cs`
+### `src/Unrolld.Api/Controllers/GameSystemsController.cs`
 
 ```csharp
 [HttpGet]
@@ -391,7 +391,7 @@ public async Task<ActionResult<PagedResponse<GameSystemResponse>>> GetAll(
 }
 ```
 
-### `src/RpgDemo.Api/Controllers/BansController.cs`
+### `src/Unrolld.Api/Controllers/BansController.cs`
 
 Only the return type changes: `ActionResult<PagedResponse<UserBanResponse>>`.
 
@@ -420,7 +420,7 @@ Replace the list-endpoint bullet in the **Controllers** section with:
 
 ## Tests (TDD order — write these first)
 
-New: `tests/RpgDemo.Business.Tests/Services/PagedQueryExtensionsTests.cs`
+New: `tests/Unrolld.Business.Tests/Services/PagedQueryExtensionsTests.cs`
 (in-memory `AppDbContext` seeded with `GameSystem` rows, per existing test
 conventions — fresh GUID-named database per class, `IDisposable`, AAA
 comments, xUnit `Assert.*`):
@@ -438,7 +438,7 @@ comments, xUnit `Assert.*`):
   identical `CreatedAt` values, assert page 1 + page 2 cover all rows with no
   duplicates.
 
-New: `tests/RpgDemo.Business.Tests/Models/PagedResponseTests.cs` (pure unit,
+New: `tests/Unrolld.Business.Tests/Models/PagedResponseTests.cs` (pure unit,
 no DB) — `TotalPages` rounding (0 items → 0 pages; 1 item → 1; 21 items @ 20
 → 2), `HasNextPage`/`HasPreviousPage` edges.
 

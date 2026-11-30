@@ -13,31 +13,31 @@ the Identity role tables every time role data is needed.
 
 ## Current state (what this builds on)
 
-- Generic envelope lives in `src/RpgDemo.Business/Models/Common/`:
+- Generic envelope lives in `src/Unrolld.Business/Models/Common/`:
   `PagedRequest` (`Page`, `PageSize`, `SortBy`, `SortDirection`, max page size
   100) and `PagedResponse<T>` (`Items`, `Page`, `PageSize`, `TotalCount`,
   computed `TotalPages`/`HasNextPage`/`HasPreviousPage`).
-- `src/RpgDemo.Business/Services/PagedQueryExtensions.cs` (`internal static`)
+- `src/Unrolld.Business/Services/PagedQueryExtensions.cs` (`internal static`)
   exposes `IQueryable<TEntity>.ToPagedResponseAsync(request, sortMap, map, ct)`
   — does count, sort (via `SortMap<TEntity>`, throwing
   `BusinessValidationException(StringConstants.UnsupportedSortField)` on an
   unknown field), skip/take, and maps to `TResponse`. Being `internal`, it can
-  only be called from services inside `RpgDemo.Business` — same constraint
+  only be called from services inside `Unrolld.Business` — same constraint
   `BansService` already lives under.
-- `src/RpgDemo.Business/Services/SortMap.cs` (`internal sealed`) is a
+- `src/Unrolld.Business/Services/SortMap.cs` (`internal sealed`) is a
   case-insensitive field allow-list with a mandatory tie-breaker `ThenBy`, e.g.
   `BansService.cs:24-27`.
 - Existing reference implementation to clone from: `BansController.cs` (routes
   `POST /`, `POST /unban`, `GET /`) + `BansService.QueryAsync`
   (`BansService.cs:117-137`).
-- Roles/policies: `src/RpgDemo.Business/Models/Auth/AppRoles.cs` defines
+- Roles/policies: `src/Unrolld.Business/Models/Auth/AppRoles.cs` defines
   `AppRoles.Admin`/`Moderator`/`User`. `AppPolicies.RequireModerator` is
-  already wired in `src/RpgDemo.Api/Helpers/AuthorizationExtensions.cs:12-13`
+  already wired in `src/Unrolld.Api/Helpers/AuthorizationExtensions.cs:12-13`
   as `policy.RequireRole(AppRoles.Admin, AppRoles.Moderator)` — it **already
   grants both roles**, so no new policy is needed; just reuse
   `[Authorize(Policy = AppPolicies.RequireModerator)]` exactly like
   `BansController`.
-- `AppUser : IdentityUser` (`src/RpgDemo.Data/Entities/AppUser.cs`) only adds
+- `AppUser : IdentityUser` (`src/Unrolld.Data/Entities/AppUser.cs`) only adds
   `CreatedAt` and `RefreshTokens` — `Id`, `UserName`, `Email` come from
   `IdentityUser`. Since commit `68e229c` (`docs/plans/username-primary-identifier-plan.md`),
   **`UserName` is the primary user-facing identifier**; `Email` is secondary
@@ -45,12 +45,12 @@ the Identity role tables every time role data is needed.
   `UserName` as primary, unlike `UserBanResponse` which still surfaces
   `UserEmail` — a pre-existing inconsistency, not fixed here (see Out of
   Scope).
-- `AppDbContext : IdentityDbContext<AppUser>` (`src/RpgDemo.Data/AppDbContext.cs`)
+- `AppDbContext : IdentityDbContext<AppUser>` (`src/Unrolld.Data/AppDbContext.cs`)
   currently exposes the standard Identity `DbSet<AppUser> Users`,
   `DbSet<IdentityRole> Roles`, `DbSet<IdentityUserRole<string>> UserRoles`
   from the base class, plus `DbSet<UserBan> UserBans`
-  (`src/RpgDemo.Data/Entities/UserBan.cs`). `UserBanQueryExtensions.Active(utcNow)`
-  (`src/RpgDemo.Business/Services/UserBanQueryExtensions.cs:7-8`) filters to
+  (`src/Unrolld.Data/Entities/UserBan.cs`). `UserBanQueryExtensions.Active(utcNow)`
+  (`src/Unrolld.Business/Services/UserBanQueryExtensions.cs:7-8`) filters to
   currently-active bans and is reused as-is.
 - No Users controller exists yet.
 - **`AppUser` has no navigation property for its roles today.** The base
@@ -119,12 +119,12 @@ the Identity role tables every time role data is needed.
 
 ## Data Model
 
-### `src/RpgDemo.Data/Entities/AppUserRole.cs` (new)
+### `src/Unrolld.Data/Entities/AppUserRole.cs` (new)
 
 ```csharp
 using Microsoft.AspNetCore.Identity;
 
-namespace RpgDemo.Data.Entities;
+namespace Unrolld.Data.Entities;
 
 public class AppUserRole : IdentityUserRole<string>
 {
@@ -133,7 +133,7 @@ public class AppUserRole : IdentityUserRole<string>
 }
 ```
 
-### `src/RpgDemo.Data/Entities/AppUser.cs`
+### `src/Unrolld.Data/Entities/AppUser.cs`
 
 Add one navigation property:
 
@@ -146,14 +146,14 @@ public class AppUser : IdentityUser
 }
 ```
 
-### `src/RpgDemo.Data/Configurations/AppUserRoleConfiguration.cs` (new)
+### `src/Unrolld.Data/Configurations/AppUserRoleConfiguration.cs` (new)
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using RpgDemo.Data.Entities;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Data.Configurations;
+namespace Unrolld.Data.Configurations;
 
 public class AppUserRoleConfiguration : IEntityTypeConfiguration<AppUserRole>
 {
@@ -176,7 +176,7 @@ Picked up automatically via
 `builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly)` in
 `AppDbContext.OnModelCreating` — same mechanism as `UserBanConfiguration`.
 
-### `src/RpgDemo.Data/AppDbContext.cs`
+### `src/Unrolld.Data/AppDbContext.cs`
 
 Change the base type to plug in `AppUserRole` as `TUserRole`:
 
@@ -184,9 +184,9 @@ Change the base type to plug in `AppUserRole` as `TUserRole`:
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using RpgDemo.Data.Entities;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Data;
+namespace Unrolld.Data;
 
 public class AppDbContext : IdentityDbContext<AppUser, IdentityRole, string, IdentityUserClaim<string>, AppUserRole,
     IdentityUserLogin<string>, IdentityRoleClaim<string>, IdentityUserToken<string>>
@@ -215,9 +215,9 @@ Run:
 
 ```bash
 dotnet tool restore
-cd src/RpgDemo.Data
+cd src/Unrolld.Data
 dotnet tool run dotnet-ef migrations add AddAppUserRoleNavigation \
-  --project . --startup-project ../RpgDemo.Api -o Migrations
+  --project . --startup-project ../Unrolld.Api -o Migrations
 ```
 
 This was already dry-run in this repo to de-risk the plan — the generated
@@ -228,14 +228,14 @@ what's actually mapped.
 
 ## Business Layer
 
-### `src/RpgDemo.Business/Models/Users/` (new folder)
+### `src/Unrolld.Business/Models/Users/` (new folder)
 
 #### `UserQueryRequest.cs`
 
 ```csharp
-using RpgDemo.Business.Models.Common;
+using Unrolld.Business.Models.Common;
 
-namespace RpgDemo.Business.Models.Users;
+namespace Unrolld.Business.Models.Users;
 
 public class UserQueryRequest : PagedRequest
 {
@@ -250,7 +250,7 @@ public class UserQueryRequest : PagedRequest
 #### `UserResponse.cs`
 
 ```csharp
-namespace RpgDemo.Business.Models.Users;
+namespace Unrolld.Business.Models.Users;
 
 public class UserResponse
 {
@@ -263,13 +263,13 @@ public class UserResponse
 }
 ```
 
-### `src/RpgDemo.Business/Mappers/UserMapper.cs` (new)
+### `src/Unrolld.Business/Mappers/UserMapper.cs` (new)
 
 ```csharp
-using RpgDemo.Business.Models.Users;
-using RpgDemo.Data.Entities;
+using Unrolld.Business.Models.Users;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Business.Mappers;
+namespace Unrolld.Business.Mappers;
 
 public static class UserMapper
 {
@@ -289,13 +289,13 @@ public static class UserMapper
 callers just need to `.Include(u => u.UserRoles).ThenInclude(ur => ur.Role)`
 before mapping.
 
-### `src/RpgDemo.Business/Interfaces/IUsersService.cs` (new)
+### `src/Unrolld.Business/Interfaces/IUsersService.cs` (new)
 
 ```csharp
-using RpgDemo.Business.Models.Common;
-using RpgDemo.Business.Models.Users;
+using Unrolld.Business.Models.Common;
+using Unrolld.Business.Models.Users;
 
-namespace RpgDemo.Business.Interfaces;
+namespace Unrolld.Business.Interfaces;
 
 public interface IUsersService
 {
@@ -303,19 +303,19 @@ public interface IUsersService
 }
 ```
 
-### `src/RpgDemo.Business/Services/UsersService.cs` (new)
+### `src/Unrolld.Business/Services/UsersService.cs` (new)
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using RpgDemo.Business.Interfaces;
-using RpgDemo.Business.Mappers;
-using RpgDemo.Business.Models.Common;
-using RpgDemo.Business.Models.Users;
-using RpgDemo.Data;
-using RpgDemo.Data.Entities;
+using Unrolld.Business.Interfaces;
+using Unrolld.Business.Mappers;
+using Unrolld.Business.Models.Common;
+using Unrolld.Business.Models.Users;
+using Unrolld.Data;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 public class UsersService(AppDbContext dbContext, ILogger<UsersService> logger) : IUsersService
 {
@@ -373,7 +373,7 @@ Roles are now loaded via `Include`/`ThenInclude` — no manual `UserRoles`/`Role
 joins in the service. Only the ban-status lookup remains a small follow-up
 query, scoped to the page's user IDs (see Decisions).
 
-### `src/RpgDemo.Business/ServiceCollectionExtensions.cs`
+### `src/Unrolld.Business/ServiceCollectionExtensions.cs`
 
 Add one line alongside the existing service registrations:
 
@@ -383,17 +383,17 @@ services.AddScoped<IUsersService, UsersService>();
 
 ## API Layer
 
-### `src/RpgDemo.Api/Controllers/UsersController.cs` (new)
+### `src/Unrolld.Api/Controllers/UsersController.cs` (new)
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using RpgDemo.Business.Interfaces;
-using RpgDemo.Business.Models.Auth;
-using RpgDemo.Business.Models.Common;
-using RpgDemo.Business.Models.Users;
+using Unrolld.Business.Interfaces;
+using Unrolld.Business.Models.Auth;
+using Unrolld.Business.Models.Common;
+using Unrolld.Business.Models.Users;
 
-namespace RpgDemo.Controllers;
+namespace Unrolld.Controllers;
 
 [ApiController]
 [Route("api/users")]
@@ -410,7 +410,7 @@ public class UsersController(IUsersService service) : ControllerBase
 
 ## Tests
 
-### `tests/RpgDemo.Business.Tests/Services/UsersServiceTests.cs` (new)
+### `tests/Unrolld.Business.Tests/Services/UsersServiceTests.cs` (new)
 
 Follow the `BansServiceTests` template (`AppDbContext` on
 `UseInMemoryDatabase`, no `UserManager` needed here since `UsersService` only
@@ -433,7 +433,7 @@ DbSet is now `DbSet<AppUserRole>`), and `UserBan` rows directly via
 - `QueryAsync_PageBeyondResults_ReturnsEmptyItemsWithCorrectTotalCount`
 - `QueryAsync_UserWithMultipleRoles_ReturnsAllRoleNamesInResponse`
 
-### `tests/RpgDemo.Api.Tests/Controllers/UsersControllerTests.cs` (new)
+### `tests/Unrolld.Api.Tests/Controllers/UsersControllerTests.cs` (new)
 
 Follow `BansControllerTests` (`Substitute.For<IUsersService>()`,
 constructor-injects into `UsersController`):
@@ -486,7 +486,7 @@ real implementation.
   with the username-primary-identifier migration — pre-existing, unrelated to
   this endpoint.
 - Case-insensitive `Search`: this project uses PostgreSQL (`UseNpgsql` in
-  `src/RpgDemo.Data/ServiceCollectionExtensions.cs`), whose default collation
+  `src/Unrolld.Data/ServiceCollectionExtensions.cs`), whose default collation
   makes `LIKE`/`Contains` case-sensitive — same as EF Core's InMemory test
   provider, so no test/production divergence here. If case-insensitive search
   is wanted later, use `EF.Functions.ILike` (Npgsql-specific) rather than

@@ -102,7 +102,7 @@ dashed lines = optional (nullable) FK.
 
 ## New enums
 
-`src/RpgDemo.Data/Entities/` — one file per enum, string-converted in config:
+`src/Unrolld.Data/Entities/` — one file per enum, string-converted in config:
 
 ```csharp
 public enum GameSessionStatus { Scheduled, Cancelled, Completed }

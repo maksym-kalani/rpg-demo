@@ -16,12 +16,12 @@ before inventing a new pattern.
 Three projects, strict one-way dependency chain:
 
 ```
-RpgDemo.Data  <-  RpgDemo.Business  <-  RpgDemo.Api
+Unrolld.Data  <-  Unrolld.Business  <-  Unrolld.Api
 ```
 
-- **RpgDemo.Data** — `AppDbContext`, entities, `IEntityTypeConfiguration<T>` configs, EF migrations. No business logic.
-- **RpgDemo.Business** — services, interfaces, DTOs (`Models/`), mappers, exceptions, constants, config option classes. Depends on Data (uses `AppDbContext` and entities directly from services — no repository layer).
-- **RpgDemo.Api** — controllers, ASP.NET pipeline wiring (`Program.cs`, `Helpers/`, `Middleware/`), constants that are purely HTTP-shaped (e.g. `RfcTypes`).
+- **Unrolld.Data** — `AppDbContext`, entities, `IEntityTypeConfiguration<T>` configs, EF migrations. No business logic.
+- **Unrolld.Business** — services, interfaces, DTOs (`Models/`), mappers, exceptions, constants, config option classes. Depends on Data (uses `AppDbContext` and entities directly from services — no repository layer).
+- **Unrolld.Api** — controllers, ASP.NET pipeline wiring (`Program.cs`, `Helpers/`, `Middleware/`), constants that are purely HTTP-shaped (e.g. `RfcTypes`).
 
 Never add a reverse reference (e.g. Data referencing Business, or Business referencing Api types).
 
@@ -83,14 +83,14 @@ Never add a reverse reference (e.g. Data referencing Business, or Business refer
 - Every access token carries a security-stamp claim (`StringConstants.SecurityStampClaim`); `ProblemDetailsJwtBearerEvents.TokenValidated` rejects tokens whose stamp doesn't match the current `AppUser.SecurityStamp`. Any action that should invalidate all outstanding JWTs (password change/reset) must go through `UserManager` calls that bump the security stamp.
 - Refresh tokens: random 64-byte token, only the SHA-256 hash is persisted (`HashToken`), rotated on every refresh, reuse of a rotated token revokes all active sessions for that user (`RevokeReason.SecurityRevocation`). Max active sessions per user is capped (`JwtSettings.MaxActiveSessionsPerUser`), oldest sessions evicted first.
 - Role model is fixed: `Admin > Moderator > User` (`AppRoles`), enforced via named authorization policies (`AppPolicies.RequireAdmin/RequireModerator/RequireUser`) applied at the controller level. Don't check roles ad hoc inside a service/controller — add a policy.
-- Password policy and lockout are centralized in `RpgDemo.Data.ServiceCollectionExtensions` (`IdentityOptions`) — don't duplicate password rules elsewhere.
+- Password policy and lockout are centralized in `Unrolld.Data.ServiceCollectionExtensions` (`IdentityOptions`) — don't duplicate password rules elsewhere.
 - Auth endpoints are rate-limited (`RateLimitingExtensions.AuthPolicy`, fixed window, per-IP). Apply the same policy to any new unauthenticated, abuse-prone endpoint.
 - `RequestLoggingMiddleware` redacts sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, `X-Auth-Token`) and sensitive JSON body fields (`password`, `token`, `secret`, `apiKey`, `accessToken`, `refreshToken`) before logging at Debug level. Extend the `SensitiveHeaders`/`SensitiveBodyFieldsPattern` set rather than adding new logging that could leak secrets.
 - Connection strings and secrets live in `appsettings.Development.json`; `appsettings.json` ships empty placeholders (`"Key": ""`, `"DefaultConnection": ""`).
 
 ## Naming
 
-- Namespaces: `RpgDemo.Data`, `RpgDemo.Data.Entities`, `RpgDemo.Data.Configurations`, `RpgDemo.Business`, `RpgDemo.Business.Interfaces`, `RpgDemo.Business.Services`, `RpgDemo.Business.Models.<Feature>`, `RpgDemo.Business.Mappers`, `RpgDemo.Business.Exceptions`, `RpgDemo.Business.Constants`, `RpgDemo.Business.Configuration`, `RpgDemo.Api.Helpers`, `RpgDemo.Middleware`, `RpgDemo.Controllers` (note: controllers/middleware use the shorter `RpgDemo.Controllers`/`RpgDemo.Middleware`, not `RpgDemo.Api.Controllers`).
+- Namespaces: `Unrolld.Data`, `Unrolld.Data.Entities`, `Unrolld.Data.Configurations`, `Unrolld.Business`, `Unrolld.Business.Interfaces`, `Unrolld.Business.Services`, `Unrolld.Business.Models.<Feature>`, `Unrolld.Business.Mappers`, `Unrolld.Business.Exceptions`, `Unrolld.Business.Constants`, `Unrolld.Business.Configuration`, `Unrolld.Api.Helpers`, `Unrolld.Middleware`, `Unrolld.Controllers` (note: controllers/middleware use the shorter `Unrolld.Controllers`/`Unrolld.Middleware`, not `Unrolld.Api.Controllers`).
 - File-scoped namespaces everywhere, `using` directives before the namespace.
 - Interfaces `I<Name>`, async methods suffixed `Async`, boolean-/nullable-returning delete/update methods return `bool`/`T?` rather than throwing when "not found" is a normal, expected outcome for that operation (contrast with auth flows, where "not found" throws).
 
@@ -143,7 +143,7 @@ Never add a reverse reference (e.g. Data referencing Business, or Business refer
 - xUnit, `Assert.*` directly — **no FluentAssertions** (it's a paid library).
 - NSubstitute for mocks (`Substitute.For<IThing>()`), only when a real in-memory implementation isn't practical (controllers mock the service interface; services under test use a real in-memory `AppDbContext` instead of mocking it).
 - EF Core InMemory provider per test class, one fresh `Guid.NewGuid().ToString()` database per test class instance, disposed via `IDisposable`.
-- Test project/folder structure mirrors source: `tests/RpgDemo.Business.Tests/Services/...`, `tests/RpgDemo.Business.Tests/Mappers/...`, `tests/RpgDemo.Api.Tests/Controllers/...`, `tests/RpgDemo.Api.Tests/Middleware/...`.
+- Test project/folder structure mirrors source: `tests/Unrolld.Business.Tests/Services/...`, `tests/Unrolld.Business.Tests/Mappers/...`, `tests/Unrolld.Api.Tests/Controllers/...`, `tests/Unrolld.Api.Tests/Middleware/...`.
 - Test naming: `Method_OnCondition_DoesThat` (e.g. `LoginAsync_OnLockedOutAccount_ThrowsWithLockoutMessage`).
 - Arrange/Act/Assert comments inside each test body.
 

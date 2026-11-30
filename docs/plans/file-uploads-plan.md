@@ -67,10 +67,10 @@ Support four categories of uploaded files:
 
 ## Data model
 
-### `src/RpgDemo.Data/Entities/FileCategory.cs` (new)
+### `src/Unrolld.Data/Entities/FileCategory.cs` (new)
 
 ```csharp
-namespace RpgDemo.Data.Entities;
+namespace Unrolld.Data.Entities;
 
 public enum FileCategory
 {
@@ -81,10 +81,10 @@ public enum FileCategory
 }
 ```
 
-### `src/RpgDemo.Data/Entities/StoredFile.cs` (new)
+### `src/Unrolld.Data/Entities/StoredFile.cs` (new)
 
 ```csharp
-namespace RpgDemo.Data.Entities;
+namespace Unrolld.Data.Entities;
 
 public class StoredFile
 {
@@ -110,7 +110,7 @@ public class StoredFile
 }
 ```
 
-### `src/RpgDemo.Data/Configurations/StoredFileConfiguration.cs` (new)
+### `src/Unrolld.Data/Configurations/StoredFileConfiguration.cs` (new)
 
 `IEntityTypeConfiguration<StoredFile>` (separate file per repo rule):
 
@@ -133,7 +133,7 @@ are the concurrency backstop.
 
 `AppDbContext`: add `public DbSet<StoredFile> StoredFiles => Set<StoredFile>();`.
 
-**Migration**: `dotnet ef migrations add AddStoredFilesTable --project src/RpgDemo.Data --startup-project src/RpgDemo.Api` (local tool; `dotnet tool restore` first if needed). No seed data.
+**Migration**: `dotnet ef migrations add AddStoredFilesTable --project src/Unrolld.Data --startup-project src/Unrolld.Api` (local tool; `dotnet tool restore` first if needed). No seed data.
 
 ## Endpoints
 
@@ -167,7 +167,7 @@ the `AddStoredFilesTable` migration as specified under **Data model**.
 
 ### Step 2 — `StringConstants` additions
 
-`src/RpgDemo.Business/Constants/StringConstants.cs` — new group:
+`src/Unrolld.Business/Constants/StringConstants.cs` — new group:
 
 ```csharp
     // File uploads
@@ -182,10 +182,10 @@ unknown `{id}`; add one to the Game systems group if none exists.)
 
 ### Step 3 — Settings
 
-**New** `src/RpgDemo.Business/Configuration/FileStorageSettings.cs`:
+**New** `src/Unrolld.Business/Configuration/FileStorageSettings.cs`:
 
 ```csharp
-namespace RpgDemo.Business.Configuration;
+namespace Unrolld.Business.Configuration;
 
 public class FileStorageSettings
 {
@@ -199,7 +199,7 @@ public class FileStorageSettings
 }
 ```
 
-**Edit** `src/RpgDemo.Api/appsettings.json` — add
+**Edit** `src/Unrolld.Api/appsettings.json` — add
 `"FileStorage": { "RootPath": "" }` (placeholder, like the connection string).
 **Edit** `appsettings.Development.json` — `"RootPath": "uploads"` (relative
 paths resolve against the content root in `LocalFileStorage`). Add `uploads/`
@@ -207,10 +207,10 @@ to `.gitignore`.
 
 ### Step 4 — Storage abstraction
 
-**New** `src/RpgDemo.Business/Interfaces/IFileStorage.cs`:
+**New** `src/Unrolld.Business/Interfaces/IFileStorage.cs`:
 
 ```csharp
-namespace RpgDemo.Business.Interfaces;
+namespace Unrolld.Business.Interfaces;
 
 public interface IFileStorage
 {
@@ -220,15 +220,15 @@ public interface IFileStorage
 }
 ```
 
-**New** `src/RpgDemo.Business/Services/LocalFileStorage.cs`:
+**New** `src/Unrolld.Business/Services/LocalFileStorage.cs`:
 
 ```csharp
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using RpgDemo.Business.Configuration;
-using RpgDemo.Business.Interfaces;
+using Unrolld.Business.Configuration;
+using Unrolld.Business.Interfaces;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 public class LocalFileStorage(
     IOptions<FileStorageSettings> settings,
@@ -282,16 +282,16 @@ public class LocalFileStorage(
 
 ### Step 5 — Validation ops (static)
 
-**New** `src/RpgDemo.Business/Services/FileValidationOps.cs` — pure static
+**New** `src/Unrolld.Business/Services/FileValidationOps.cs` — pure static
 class (repo preference; no dependencies). One allowlist table per category:
 
 ```csharp
 using Microsoft.AspNetCore.Http;
-using RpgDemo.Business.Constants;
-using RpgDemo.Business.Exceptions;
-using RpgDemo.Data.Entities;
+using Unrolld.Business.Constants;
+using Unrolld.Business.Exceptions;
+using Unrolld.Data.Entities;
 
-namespace RpgDemo.Business.Services;
+namespace Unrolld.Business.Services;
 
 internal static class FileValidationOps
 {
@@ -363,12 +363,12 @@ internal static class FileValidationOps
 
 ### Step 6 — DTOs, query request, mapper
 
-`src/RpgDemo.Business/Models/Files/` (new folder, one file per type):
+`src/Unrolld.Business/Models/Files/` (new folder, one file per type):
 
 `FileResponse.cs`:
 
 ```csharp
-namespace RpgDemo.Business.Models.Files;
+namespace Unrolld.Business.Models.Files;
 
 public class FileResponse
 {
@@ -389,12 +389,12 @@ public class FileResponse
 `FileDownload.cs` — service→controller transfer shape (not serialized):
 
 ```csharp
-namespace RpgDemo.Business.Models.Files;
+namespace Unrolld.Business.Models.Files;
 
 public sealed record FileDownload(Stream Content, string ContentType, string FileName, Guid FileId, DateTime CreatedAt);
 ```
 
-**New** `src/RpgDemo.Business/Mappers/StoredFileMapper.cs` — classic
+**New** `src/Unrolld.Business/Mappers/StoredFileMapper.cs` — classic
 `.ToResponse()` extension (`Category` via `.ToString()`), matching
 `GameSystemMapper`.
 
@@ -404,7 +404,7 @@ Two services, one per controller (repo rule), sharing `IFileStorage` +
 `FileValidationOps` + a small shared internal helper for the write/replace
 sequence.
 
-**New** `src/RpgDemo.Business/Services/StoredFileOps.cs` (internal static) —
+**New** `src/Unrolld.Business/Services/StoredFileOps.cs` (internal static) —
 the shared upload/replace/delete core so the two services stay thin:
 
 ```csharp
@@ -459,7 +459,7 @@ The list method uses the standard `ToPagedResponseAsync` + `SortMap` pipeline.
 
 ### Step 8 — DI + config binding
 
-**Edit** `src/RpgDemo.Business/ServiceCollectionExtensions.cs`:
+**Edit** `src/Unrolld.Business/ServiceCollectionExtensions.cs`:
 
 ```csharp
         services.Configure<FileStorageSettings>(configuration.GetSection(FileStorageSettings.SectionName));
@@ -470,7 +470,7 @@ The list method uses the standard `ToPagedResponseAsync` + `SortMap` pipeline.
 
 ### Step 9 — Controllers
 
-**New** `src/RpgDemo.Api/Controllers/ProfilePicturesController.cs` — route
+**New** `src/Unrolld.Api/Controllers/ProfilePicturesController.cs` — route
 `api/profile-pictures`, `[Authorize(Policy = AppPolicies.RequireUser)]`:
 
 ```csharp
@@ -501,7 +501,7 @@ The list method uses the standard `ToPagedResponseAsync` + `SortMap` pipeline.
 (`EntityTagHeaderValue` from `Microsoft.Net.Http.Headers`. The ETag is the
 file's Guid — replacement mints a new Guid, so stale caches miss correctly.)
 
-**New** `src/RpgDemo.Api/Controllers/GameSystemAssetsController.cs` — route
+**New** `src/Unrolld.Api/Controllers/GameSystemAssetsController.cs` — route
 `api/game-systems/{gameSystemId:guid}`, `[Authorize(Policy =
 AppPolicies.RequireUser)]`, injecting `IGameSystemAssetService`:
 
@@ -529,7 +529,7 @@ global limit change.
 Mirror existing harnesses (xUnit `Assert.*`, NSubstitute, InMemory context per
 class, AAA comments, `Method_OnCondition_DoesThat`).
 
-**`tests/RpgDemo.Business.Tests/Services/FileValidationOpsTests.cs`** — build
+**`tests/Unrolld.Business.Tests/Services/FileValidationOpsTests.cs`** — build
 `IFormFile` fakes from in-memory byte arrays (`FormFile` over a
 `MemoryStream`):
 
@@ -542,12 +542,12 @@ class, AAA comments, `Method_OnCondition_DoesThat`).
 - `ValidateAsync_OnRiffWithoutWebpMarker_Throws`
 - `ValidateAsync_OnPdfUploadedAsImageCategory_Throws`
 
-**`tests/RpgDemo.Business.Tests/Services/LocalFileStorageTests.cs`** — real
+**`tests/Unrolld.Business.Tests/Services/LocalFileStorageTests.cs`** — real
 temp directory (`Directory.CreateTempSubdirectory()`), cleaned in `Dispose`:
 save→read roundtrip, delete removes, delete of missing path doesn't throw,
 `../escape` path throws.
 
-**`tests/RpgDemo.Business.Tests/Services/ProfilePictureServiceTests.cs`** and
+**`tests/Unrolld.Business.Tests/Services/ProfilePictureServiceTests.cs`** and
 **`GameSystemAssetServiceTests.cs`** — substituted `IFileStorage`, real
 InMemory `AppDbContext`:
 
@@ -559,7 +559,7 @@ InMemory `AppDbContext`:
 - game-file list returns `PagedResponse` respecting page/pageSize/sort
 - `DeleteAsync` returns false when nothing stored, true + storage `Delete` when stored
 
-**`tests/RpgDemo.Api.Tests/Controllers/ProfilePicturesControllerTests.cs`** and
+**`tests/Unrolld.Api.Tests/Controllers/ProfilePicturesControllerTests.cs`** and
 **`GameSystemAssetsControllerTests.cs`** — mock the service interface: upload
 returns response; GET with null download → `NotFoundResult`; GET with download
 → `FileStreamResult` with expected content type; delete true/false →
