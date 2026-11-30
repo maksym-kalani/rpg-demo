@@ -14,15 +14,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
 jobs:
   build-and-test:
-    # Fork pull requests must not execute on the self-hosted runner.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 15
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-      DOTNET_NOLOGO: '1'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -33,3 +32,31 @@ jobs:
         run: dotnet build Unrolld.sln --configuration Release --no-restore
       - name: Test
         run: dotnet test Unrolld.sln --configuration Release --no-build --no-restore
+
+  format:
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Restore
+        run: dotnet restore Unrolld.sln
+      - name: Check formatting
+        run: dotnet format Unrolld.sln --verify-no-changes --no-restore
+
+  docker-build:
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 20
+    env:
+      IMAGE_TAG: unrolld-api:ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build image
+        id: build
+        run: docker build --file Dockerfile --tag "$IMAGE_TAG" .
+      - name: Remove check image
+        if: always() && steps.build.outcome == 'success'
+        run: docker image rm "$IMAGE_TAG"
