@@ -23,12 +23,12 @@ Legend:
 | As a user, I want to log in via Google, Discord, or Telegram so that I don't need a separate password. | Planned in `docs/plans/oauth-login-plan.md`. |
 | As a user, I want to set up a public profile with a nickname, avatar, and links so that others can learn about me. | Partially covered by `docs/plans/file-uploads-plan.md` for profile picture upload. Nickname/profile links still need a dedicated profile plan. |
 | As a user, I want to attach photos to a session so that I can share memories from the game. | Related upload infrastructure is planned in `docs/plans/file-uploads-plan.md`, but session photo attachment still needs a session-specific design. |
+| As a user, I want to leave a rating and review for a game system so that others can see my opinion. | Planned in `docs/plans/game-system-reviews-plan.md`. |
 
 ## Backlog
 
 | Story | Notes |
 |---|---|
-| As a user, I want to leave a rating and review for a game system so that others can see my opinion. |  |
 | As a GM, I want to create a campaign so that I can organize a series of sessions. |  |
 | As a user, I want to create a oneshot session so that I can find players for a one-time game. |  |
 | As a GM, I want to schedule recurring sessions for a campaign so that players know when we meet. |  |
