@@ -1,6 +1,9 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using Unrolld.Business.Interfaces;
+using Unrolld.Business.Models.Auth;
 using Unrolld.Business.Models.Common;
 using Unrolld.Business.Models.GameSystem;
 using Unrolld.Controllers;
@@ -114,6 +117,20 @@ public class GameSystemsControllerTests
 
         // Assert
         Assert.IsType<NotFoundResult>(result.Result);
+    }
+
+    [Fact]
+    public void Delete_RequiresAdminPolicy()
+    {
+        // Arrange
+        var method = typeof(GameSystemsController).GetMethod(nameof(GameSystemsController.Delete))!;
+
+        // Act
+        var authorize = method.GetCustomAttribute<AuthorizeAttribute>();
+
+        // Assert
+        Assert.NotNull(authorize);
+        Assert.Equal(AppPolicies.RequireAdmin, authorize.Policy);
     }
 
     [Fact]
