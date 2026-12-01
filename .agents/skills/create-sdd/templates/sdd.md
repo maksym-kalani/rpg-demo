@@ -1,8 +1,9 @@
-# <Feature name> — SDD
+# <Story or technical topic> — SDD <NNNN>
 
-- Feature: `<feature-slug>`
-- PRD: [Product requirements](prd.md)
-- PRD source revision: <actual approved Git revision or explicitly confirmed draft reference>
+- Feature: `<topic-slug>`
+- Status: Draft
+- PRD: <relative link to the story PRD, or Not applicable for technical-only scope>
+- PRD source revision: <actual Git commit/blob of the linked PRD, or Not applicable>
 - Codebase inspected at: <actual Git revision>
 - Related PRDs/SDDs: <document paths and relevant sections, or None found>
 

@@ -1,103 +1,194 @@
-# SDD 0001 — Project standards
+# Project standards — SDD 0001
 
-Rules extracted from the current state of this repository. This is a curated
-codebase — deviations from these patterns should be treated as bugs, not as
-stylistic freedom. When in doubt, grep for a precedent in the existing code
-before inventing a new pattern.
+- Feature: `project-standards`
+- Status: Draft
+- PRD: Not applicable. This document defines shared technical standards, not a business story.
+- PRD source revision: Not applicable.
+- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- Related PRDs/SDDs: [Shared list queries](0009-shared-list-queries.md), [API infrastructure](0010-api-infrastructure.md).
 
-## Solution structure
+## Context and constraints
 
-Three projects, strict one-way dependency chain:
+This document holds the project's shared engineering conventions.
+The conventions came from the existing project rules.
+This document does not approve new business behavior.
+Some current methods do not meet every convention. The risks section records known differences.
 
+### Project terms
+
+| Technical name | Meaning |
+|---|---|
+| PRD | Requirements for one business user story. |
+| SDD | Technical design for a user story or shared technical topic. |
+| API | The HTTP interface of the application. |
+| DTO | A request or response data type, separate from a stored entity. |
+| EF Core | The database access library that the services use. |
+| Identity | The account, password, and role components from ASP.NET Core. |
+| JWT | A signed access token with account and role claims. |
+| refresh token | A secret that permits session renewal. |
+| security stamp | An account value that permits the server to reject older access tokens. |
+| middleware | A component in the HTTP request pipeline. |
+| pagination | Selection of one result page and its count data. |
+
+## Decisions and alternatives
+
+| Decision | Rationale and trade-offs | User-confirmed answer or explicitly adopted source |
+|---|---|---|
+| Keep three project layers. | The dependency chain separates data, business logic, and HTTP behavior. | Existing solution structure. |
+| Use EF Core directly in services. | This avoids a repository wrapper. It also binds services to EF Core. | Existing service convention. |
+| Use explicit mappers. | Field mapping stays visible. Each change can require mapper changes. | Existing mapper convention. |
+| Use typed business exceptions. | HTTP middleware owns status conversion. | Existing error convention. |
+| Use named role policies. | Endpoint access stays separate from role storage. | Existing authorization convention. |
+| Keep provider limits visible. | In-memory tests do not prove PostgreSQL behavior. | Existing tests and the code audit. |
+
+## Components and data
+
+### Solution structure
+
+```text
+Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 ```
-Unrolld.Data  <-  Unrolld.Business  <-  Unrolld.Api
-```
 
-- **Unrolld.Data** — `AppDbContext`, entities, `IEntityTypeConfiguration<T>` configs, EF migrations. No business logic.
-- **Unrolld.Business** — services, interfaces, DTOs (`Models/`), mappers, exceptions, constants, config option classes. Depends on Data (uses `AppDbContext` and entities directly from services — no repository layer).
-- **Unrolld.Api** — controllers, ASP.NET pipeline wiring (`Program.cs`, `Helpers/`, `Middleware/`), constants that are purely HTTP-shaped (e.g. `RfcTypes`).
+- `Unrolld.Data` owns entities, EF configuration, migrations, and `AppDbContext`. It contains no business logic.
+- `Unrolld.Business` owns services, interfaces, DTOs, mappers, exceptions, constants, and configuration types.
+- `Unrolld.Api` owns controllers, pipeline helpers, middleware, and HTTP constants.
+- Dependencies follow the chain above. Reverse references are not permitted.
+- Services use `AppDbContext` directly. The project has no repository or unit-of-work wrapper.
 
-Never add a reverse reference (e.g. Data referencing Business, or Business referencing Api types).
+### Dependency injection
 
-## Dependency injection
+- Each layer has a `ServiceCollectionExtensions` class. The data and business methods are `AddData()` and `AddBusiness()`.
+- `Program.cs` composes the application with extension methods. It does not contain business logic or inline middleware.
+- Business services use scoped lifetimes. API setup uses static helper classes with `Add*` and `Use*` methods.
+- C# 14 `extension(Type x)` blocks group extensions for external types.
+- Single-purpose helpers and entity mappers can use classic `this` extension methods.
 
-- Each project owns a `ServiceCollectionExtensions.cs` with one extension method: `AddData()`, `AddBusiness()`. `Program.cs` only calls these plus API-specific `Add*`/`Use*` extensions (`AddJwtAuthentication`, `AddAuthorizationPolicies`, `AddAuthRateLimiting`, `UseAppMiddleware`, `ApplyMigrations`, `UseSwaggerInDevelopment`).
-- `Program.cs` stays a thin composition list — no inline configuration, no inline middleware lambdas beyond the extension calls.
-- All services registered `AddScoped`.
-- New cross-cutting API setup (auth, rate limiting, swagger, etc.) gets its own static extension class in `Api/Helpers/`, named `<Thing>Extensions`, exposing `Add<Thing>()` / `Use<Thing>()`.
-- New C# 14 `extension(Type x) { ... }` blocks are used for extension methods over framework types you don't own (see `WebApplicationExtensions`). Use this form when adding multiple related extension methods on the same external type; use classic `this T x` extension methods for mappers and single-purpose helpers (see `GameSystemMapper`).
+### Entities and persistence
 
-## Controllers
+- Entities belong in `Data/Entities/`. They hold data and simple computed properties.
+- Entity configuration belongs in separate `IEntityTypeConfiguration<T>` classes under `Data/Configurations/`.
+- `ApplyConfigurationsFromAssembly(...)` loads those classes. `OnModelCreating` does not hold inline entity configuration or seed data.
+- Seed rows belong in EF migrations. `Up` inserts them; `Down` removes them.
+- Enums use strings with a maximum length. `RevokeReason` is an existing example.
+- Domain records use service-generated `Guid` keys. Identity account and role records use string keys.
+- Atomic multi-step writes use database transactions. The risks section identifies current exceptions.
 
-- `[ApiController]`, `[Route("api/<plural-kebab-resource>")]` (e.g. `api/game-systems`, `api/auth`, `api/admin`).
-- Primary constructor injection of the single service interface the controller needs: `public class FooController(IFooService service) : ControllerBase`.
-- Controllers are thin: call the service, translate `null`/`bool` results to `NotFound()`/`NoContent()`, nothing else. No try/catch — business exceptions are translated to `ProblemDetails` by `ExceptionHandlingMiddleware`.
-- `[Authorize(Policy = AppPolicies.Require<Role>)]` at the controller level; `[AllowAnonymous]` per-action for public endpoints (register/login/refresh/forgot-password/reset-password).
-- List endpoints bind a `<Feature>QueryRequest : PagedRequest` (`Business/Models/Common/`) via `[FromQuery]` and return `PagedResponse<TResponse>`. Filters are typed optional properties on the derived request; sorting goes through a `SortMap<TEntity>` allowlist and `IQueryable.ToPagedResponseAsync(...)` (`Business/Services/PagedQueryExtensions.cs`). Never return a flat `List<T>` from a collection endpoint, never sort by a raw client-supplied string, and never exceed `PagedRequest.MaxPageSize`.
-- `CancellationToken` is a parameter on every controller/service async method that hits the DB.
-- Auth endpoints carry `[EnableRateLimiting(RateLimitingExtensions.AuthPolicy)]` at the controller level.
+### Configuration
 
-## Services
+- Options classes belong in `Business/Configuration/`. Each class has a `SectionName` constant and uses `IOptions<T>`.
+- `JwtSettings` is the current example.
+- Tools belong in the local .NET tool manifest or `devenv.nix`. Global .NET tool installation is not permitted.
 
-- Concrete class implements one interface from `Business/Interfaces/`, named `I<Name>Service` / `<Name>Service`.
-- Primary constructor injection, e.g. `public class GameSystemService(AppDbContext context, ILogger<GameSystemService> logger) : IGameSystemService`.
-- Services talk to `AppDbContext` directly — **no repository/unit-of-work abstraction**. Do not introduce one.
-- Business-rule failures throw typed exceptions (see below), never return error codes or tuples.
-- `LogDebug` around the start/outcome of each operation, with structured placeholders (`logger.LogDebug("Retrieving game system {Id}", id)`), not string interpolation.
-- Multi-step writes that must be atomic (password change, token rotation) wrap in `await using var transaction = await dbContext.Database.BeginTransactionAsync();` and `CommitAsync()` explicitly.
-- Security-sensitive comments explain *why*, not what (see token-rotation/reuse-detection comments in `AuthService`) — follow that bar, don't over-comment routine CRUD.
+## Contracts and access control
 
-## Models / DTOs
+### Controllers
 
-- API request/response types live in `Business/Models/<Feature>/`, one file per type, named `<Verb><Feature>Request` / `<Feature>Response`.
-- DTOs are separate from entities; mapping happens only in `Business/Mappers/` via `.ToResponse()` / `.ToEntity()` extension methods, one static mapper class per entity (`GameSystemMapper`). Never map inline in a service or controller.
-- No auto-mapping libraries (AutoMapper, Mapster, etc.) — manual mapping only. Mapping is invoked from the service layer (the service calls `.ToResponse()`); controllers never touch entities.
-- Validation is `System.ComponentModel.DataAnnotations` on request models (`[Required]`, `[MaxLength]`, `[EmailAddress]`, `[MinLength]`) — mirror the `[MaxLength]` used on the entity property.
+- Controllers use `[ApiController]` and plural kebab-case routes, such as `api/game-systems`.
+- Primary constructors inject service interfaces. Controller actions call services and select HTTP results.
+- Controllers do not catch business exceptions. The exception middleware converts them to HTTP errors.
+- Named policies control role access. Anonymous auth actions use `[AllowAnonymous]`.
+- List actions use typed requests based on `PagedRequest` and return `PagedResponse<T>`.
+- Sorting uses an allowed-field map. Client strings must not become unchecked sort expressions.
+- Database actions accept `CancellationToken` under the convention. Auth actions currently differ.
+- Auth actions use the named auth rate limit.
 
-## Entities & EF Core
+### Services
 
-- Entities in `Data/Entities/`, plain classes, no behavior beyond simple computed properties (`RefreshToken.IsActive`).
-- Table/column configuration goes in a dedicated `IEntityTypeConfiguration<T>` class under `Data/Configurations/`, applied via `builder.ApplyConfigurationsFromAssembly(...)` in `AppDbContext.OnModelCreating`. Do not configure entities inline in `OnModelCreating` and do not use `HasData(...)` in `OnModelCreating`.
-- **Seed data goes in its own EF migration** (`migrationBuilder.InsertData(...)` in `Up`, matching `DeleteData(...)` in `Down`), not in `OnModelCreating`. See `SeedRoles`, `SeedAdminUser`.
-- Enums stored as strings via `.HasConversion<string>().HasMaxLength(n)` (see `RevokeReason` on `RefreshToken`), not as ints.
-- `Guid` primary keys, generated in the service (`Guid.NewGuid()`), not by the database.
-- Migrations run automatically on startup (`app.ApplyMigrations()` → `db.Database.Migrate()`), never applied manually against a running deployment.
+- Each service implements its own `I<Name>Service` interface. Service names use `<Name>Service`.
+- Primary constructors inject dependencies.
+- Business failures use typed exceptions. Normal absent-result cases can return null or false where the contract defines that behavior.
+- Structured `LogDebug` messages describe operations. They use placeholders, not string interpolation.
+- Comments explain security reasons and non-obvious constraints. They do not repeat routine CRUD operations.
+- Transactions cover writes that must succeed together. Password change, refresh rotation, bans, and account deletion have transaction code.
 
-## Errors
+### Models and mapping
 
-- Business/domain failures are custom exceptions in `Business/Exceptions/`, one per failure kind: `NotFoundException`, `ConflictException`, `AuthenticationException`, `AuthorizationException`, `BusinessValidationException`, `PasswordValidationException` (carries `Errors` list). Prefer a primary-constructor one-liner (`public class NotFoundException(string message) : Exception(message);`) unless the exception needs extra state.
-- `ExceptionHandlingMiddleware` is the single place that maps exception type → HTTP status + `ProblemDetails` (via `ProblemDetailsHelper.WriteAsync`). Never write ad-hoc `StatusCode(...)` error responses from a controller for a condition that already has an exception type — throw instead.
-- All error messages are constants in `Business/Constants/StringConstants.cs`, grouped by feature with a `// Comment` header per group; parameterized via `string.Format` placeholders (`"User '{0}' not found."`). No inline string literals for user-facing error text.
-- Unhandled exceptions fall through to a generic 500 with `StringConstants.InternalError` — never leak exception details to the client.
-- Every error response includes a `traceId` extension (`Activity.Current?.Id ?? context.TraceIdentifier`) for correlation with logs.
+- DTOs belong in `Business/Models/<Feature>/`, one type per file.
+- Request names use `<Verb><Feature>Request`; response names use `<Feature>Response`.
+- Entities and DTOs remain separate. Mapper classes belong in `Business/Mappers/`.
+- Services call `.ToResponse()` or `.ToEntity()`. Controllers do not map entities.
+- AutoMapper and Mapster are not project conventions.
+- Requests use DataAnnotations. Field length rules should match storage limits.
 
-## Security
+### Errors
 
-- JWT auth: HMAC-SHA256, `MapInboundClaims = false`, explicit `ValidAlgorithms`, `ClockSkew = TimeSpan.Zero`. Production startup throws if the JWT key is short (<32 bytes) or looks like the dev key (`"dev-key"` substring) — keep that guard when touching `AuthenticationExtensions`.
-- Every access token carries a security-stamp claim (`StringConstants.SecurityStampClaim`); `ProblemDetailsJwtBearerEvents.TokenValidated` rejects tokens whose stamp doesn't match the current `AppUser.SecurityStamp`. Any action that should invalidate all outstanding JWTs (password change/reset) must go through `UserManager` calls that bump the security stamp.
-- Refresh tokens: random 64-byte token, only the SHA-256 hash is persisted (`HashToken`), rotated on every refresh, reuse of a rotated token revokes all active sessions for that user (`RevokeReason.SecurityRevocation`). Max active sessions per user is capped (`JwtSettings.MaxActiveSessionsPerUser`), oldest sessions evicted first.
-- Role model is fixed: `Admin > Moderator > User` (`AppRoles`), enforced via named authorization policies (`AppPolicies.RequireAdmin/RequireModerator/RequireUser`) applied at the controller level. Don't check roles ad hoc inside a service/controller — add a policy.
-- Password policy and lockout are centralized in `Unrolld.Data.ServiceCollectionExtensions` (`IdentityOptions`) — don't duplicate password rules elsewhere.
-- Auth endpoints are rate-limited (`RateLimitingExtensions.AuthPolicy`, fixed window, per-IP). Apply the same policy to any new unauthenticated, abuse-prone endpoint.
-- `RequestLoggingMiddleware` redacts sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, `X-Auth-Token`) and sensitive JSON body fields (`password`, `token`, `secret`, `apiKey`, `accessToken`, `refreshToken`) before logging at Debug level. Extend the `SensitiveHeaders`/`SensitiveBodyFieldsPattern` set rather than adding new logging that could leak secrets.
-- Connection strings and secrets live in `appsettings.Development.json`; `appsettings.json` ships empty placeholders (`"Key": ""`, `"DefaultConnection": ""`).
+- Business exception types belong in `Business/Exceptions/`.
+- HTTP middleware maps authentication, authorization, missing-resource, conflict, validation, and unexpected failures.
+- User-facing messages use `StringConstants`, grouped by feature. Parameterized messages use `string.Format` placeholders.
+- Unexpected errors do not expose exception details to the client.
+- The shared error helper adds `traceId`. Other response paths do not all use that helper.
 
-## Naming
+### Security
 
-- Namespaces: `Unrolld.Data`, `Unrolld.Data.Entities`, `Unrolld.Data.Configurations`, `Unrolld.Business`, `Unrolld.Business.Interfaces`, `Unrolld.Business.Services`, `Unrolld.Business.Models.<Feature>`, `Unrolld.Business.Mappers`, `Unrolld.Business.Exceptions`, `Unrolld.Business.Constants`, `Unrolld.Business.Configuration`, `Unrolld.Api.Helpers`, `Unrolld.Middleware`, `Unrolld.Controllers` (note: controllers/middleware use the shorter `Unrolld.Controllers`/`Unrolld.Middleware`, not `Unrolld.Api.Controllers`).
-- File-scoped namespaces everywhere, `using` directives before the namespace.
-- Interfaces `I<Name>`, async methods suffixed `Async`, boolean-/nullable-returning delete/update methods return `bool`/`T?` rather than throwing when "not found" is a normal, expected outcome for that operation (contrast with auth flows, where "not found" throws).
+- JWT access tokens use HMAC-SHA256, explicit algorithm validation, disabled inbound mapping, and zero clock skew.
+- Production startup checks the key's character count and rejects the development-key marker.
+- Token validation compares the account's current security stamp with its token claim.
+- Refresh secrets use 64 random bytes. Storage holds a SHA-256 hash, not the raw secret.
+- Rotation and the active-token limit follow [account access](0002-account-access.md).
+- The recognized roles are `Admin`, `Moderator`, and `User`.
+- Endpoint policies control role access. Moderation also checks the target's role rank.
+- Identity configuration owns password strength and failed-sign-in lockout settings.
+- Request logging masks selected headers and body fields. It is not a complete secret filter.
+- Production `appsettings.json` holds empty secret fields. Development values do not belong in new documentation.
 
-## Testing
+### Naming
 
-- xUnit, `Assert.*` directly — **no FluentAssertions** (it's a paid library).
-- NSubstitute for mocks (`Substitute.For<IThing>()`), only when a real in-memory implementation isn't practical (controllers mock the service interface; services under test use a real in-memory `AppDbContext` instead of mocking it).
-- EF Core InMemory provider per test class, one fresh `Guid.NewGuid().ToString()` database per test class instance, disposed via `IDisposable`.
-- Test project/folder structure mirrors source: `tests/Unrolld.Business.Tests/Services/...`, `tests/Unrolld.Business.Tests/Mappers/...`, `tests/Unrolld.Api.Tests/Controllers/...`, `tests/Unrolld.Api.Tests/Middleware/...`.
-- Test naming: `Method_OnCondition_DoesThat` (e.g. `LoginAsync_OnLockedOutAccount_ThrowsWithLockoutMessage`).
-- Arrange/Act/Assert comments inside each test body.
+- Namespaces follow their project and feature folders. Existing controllers and middleware use `Unrolld.Controllers` and `Unrolld.Middleware`.
+- Use file-scoped namespaces. Put `using` directives before the namespace.
+- Interfaces start with `I`. Async method names end with `Async`.
+- Existing boolean and nullable service results distinguish normal absence from business failures.
 
-## Config
+## Migration and rollout
 
-- Options bound via `IOptions<T>` from a dedicated class in `Business/Configuration/` with a `SectionName` const (see `JwtSettings`).
-- Don't install global dotnet tools — use the local tool manifest (`dotnet-tools.json`) or `devenv.nix`.
+This documentation change adds no application code or database migration.
+The application applies existing migrations during startup.
+Seed changes remain in migrations rather than `HasData(...)` calls.
+No feature in this document authorizes a production data change.
+
+## Requirements coverage and verification
+
+No standalone PRD applies to these technical conventions.
+Story SDDs own their business-criterion coverage.
+
+| PRD criterion | Design section | Planned verification |
+|---|---|---|
+| Not applicable: layer boundaries. | Components and data. | Check project references and the solution build. |
+| Not applicable: mapping and validation. | Contracts and access control. | Check mapper and request tests. Compare length rules with storage. |
+| Not applicable: access and errors. | Contracts and access control. | Check policy, auth-context, and exception middleware tests. |
+| Not applicable: persistence behavior. | Components and data. | Use PostgreSQL checks for transactions, constraints, and migrations. |
+
+### Test conventions
+
+- Tests use xUnit and `Assert.*`, not FluentAssertions.
+- NSubstitute supplies test doubles where a real in-memory implementation is not practical.
+- Service tests use a fresh EF InMemory database per test instance. Test classes dispose of their contexts.
+- Test folders follow source folders.
+- Test names use `Method_OnCondition_DoesThat`. Test bodies use Arrange, Act, and Assert sections.
+- Controller unit tests do not prove the complete HTTP pipeline.
+- In-memory tests do not prove PostgreSQL transactions or query translation.
+
+### Sources
+
+- [API composition](../../src/Unrolld.Api/Program.cs).
+- [Business registration](../../src/Unrolld.Business/ServiceCollectionExtensions.cs).
+- [Data registration](../../src/Unrolld.Data/ServiceCollectionExtensions.cs).
+- [Database context](../../src/Unrolld.Data/AppDbContext.cs).
+- [Business tests](../../tests/Unrolld.Business.Tests/Unrolld.Business.Tests.csproj).
+- [API tests](../../tests/Unrolld.Api.Tests/Unrolld.Api.Tests.csproj).
+
+## Open questions and risks
+
+- Auth methods lack cancellation parameters and structured operation logs.
+- `AuthResponse` uses inline construction. Some auth request limits do not match storage limits.
+- Password reset does not wrap all writes in one transaction.
+- The production key guard counts characters, not UTF-8 bytes.
+- Request masking omits `currentPassword` and `newPassword`. The recovery notifier logs the raw reset token.
+- The current tests do not prove full token rejection after every account-state change.
+- These differences need separate code decisions. This SDD does not silently correct them or approve them.
+
+## Implementation sequence
+
+The current application registers data services, business services, and API services in that order.
+Startup applies migrations before requests reach controllers.
+Controller actions call services. Services use the data context and return mapped responses.
+This record changes documentation only. It does not add implementation tasks.

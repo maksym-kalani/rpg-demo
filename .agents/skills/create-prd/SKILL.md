@@ -7,72 +7,62 @@ description: Create or revise PRDs through a guided interview.
 
 ## When to use
 
-Use for creating, refining or revising a feature's product requirements. A PRD owns
-business behavior only, not technical architecture or implementation. Do not create
-an SDD or application code in this skill.
+Use this skill for one business user story and its requirements.
+Keep business behavior in the PRD. Put architecture and code details in its SDD.
+Give each user story one PRD and one SDD.
+Group shared technical topics in separate SDDs. Do not invent user stories for technical topics.
+Do not write an SDD or application code with this skill.
 
-## Interview rules — mandatory
+## Writing rules
 
-- Always ask the user before drafting or changing a PRD, even when the initial
-  request looks complete. First summarize the supplied intent and confirm the scope
-  and relevant precedents. Read-only research may happen before this interview.
-- For every question, offer 2–3 concrete answer options with brief consequences and
-  an Other/free-text path. Include deferral when useful; never invent meaningless
-  alternatives just to fill a list. Mark a recommendation explicitly, not as consent.
-- Use a structured question tool when available, putting options in its choice fields;
-  otherwise use a short numbered question with labeled options. Ask up to three
-  independent questions per round; ask dependent questions after their prerequisite
-  answer. Wait for the user's actual answers before proceeding.
-- Never pick an answer, invent a rule, infer consent from silence, or convert an
-  example, recommendation or unanswered question into a requirement. Skipped,
-  cancelled or unanswered questions remain unresolved. Ask again or offer to defer.
-- Reuse explicit answers already given; do not repeatedly ask the same settled
-  question. Still perform the initial scope confirmation and ask about every new,
-  missing, conflicting or changed product decision before adding it to the document.
+Use [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf).
+Use its approved words and meanings. Use active voice and consistent terms.
+Use no more than 20 words in an instruction sentence.
+Use no more than 25 words in a descriptive sentence.
+Give one instruction per work step. Put conditions before actions when necessary.
+Use technical names when the standard permits them. Keep identifiers, commands, and code unchanged.
+Do not claim a complete STE check from sentence counts alone.
+
+## Interview rules
+
+- Always ask the user before you draft or change a PRD. This rule also applies to detailed requests.
+- You can first read sources without changing them. Then confirm the scope and applicable examples with the user.
+- Give two or three concrete answer options for each question. Explain their effects. Include an Other/free-text option.
+- Mark recommendations clearly. Never select an answer for the user.
+- Use a structured question tool when available. Put options in its choice fields.
+- Otherwise, use a short question with labeled options.
+- Ask no more than three independent questions per round. Ask dependent questions after you receive their prerequisite answers.
+- Wait for actual answers. Silence, cancelled questions, and skipped questions do not give consent.
+- Keep unanswered matters open. Offer deferral when useful. Do not invent meaningless answer options.
+- Reuse explicit answers. Do not repeat settled questions. Ask about every new, missing, conflicting, or changed business decision.
 
 ## Procedure
 
-1. Read AGENTS.md and discover existing PRDs and SDDs throughout the repository,
-   not only in one folder. Read the closest related documents before asking design
-   questions. Record their paths and relevant sections; distinguish approved/current
-   specifications from drafts, superseded documents and legacy implementation plans.
-2. Start the mandatory interview. Present the understood goal, target document and
-   closest precedents. Ask whether to reuse the analogous product rules, adjust them,
-   or define different behavior. If no PRD/SDD exists, say so and ask the user to
-   establish the baseline; do not relabel legacy plans as approved specifications.
-3. Clarify actors, scenarios, scope/non-goals, permissions, visibility, validation,
-   failure behavior and observable acceptance criteria in short rounds. Propose
-   analogous rules from existing PRDs first when they fit, citing their sources.
-   Use SDDs only as context for product implications, not to prescribe technology.
-4. Prefer consistent terminology, states and behavior across features. Explain why a
-   precedent fits or does not fit. Ask before adopting a precedent for a new feature
-   or departing from it; neither reuse nor novelty is an automatic decision. If
-   precedents conflict, show the conflict and ask which should govern.
-5. Summarize the proposed decisions, their user answers or explicitly adopted source
-   sections, and any remaining questions. Ask whether to use this decision set,
-   revise it, or pause. Do not draft until the user confirms. Save an incomplete
-   draft only if the user explicitly chooses that option; keep gaps as open questions.
-6. Use [the PRD template](templates/prd.md). Follow the established document location
-   and structure where possible; otherwise propose
-   `docs/features/<feature-slug>/prd.md` for confirmation. Write only confirmed
-   behavior, with stable feature-prefixed acceptance-criterion IDs. On revision,
-   preserve unaffected requirements and IDs; identify affected SDDs for later review.
-7. Check that every substantive statement is supported by an explicit user answer
-   or an existing specification the user agreed to reuse. Remove technical choices
-   and unsupported assumptions. Check denied/failure scenarios and testability.
-   If checking exposes another decision, ask with options and wait; do not fill it in.
-8. Present the exact draft or revision diff and ask: approve this version, request
-   changes, or leave it as a draft. Approval must be an actual human decision about
-   the identified content; never self-approve or treat writing/merging as approval.
-   For a committed document, identify its Git revision. Later edits require review
-   again; a changed PRD also requires review of dependent SDDs. Stop after the PRD.
+1. Read AGENTS.md and related PRDs and SDDs. Search the repository, not only one folder.
+2. Record the source paths and sections. Separate current documents from drafts, old documents, and implementation plans.
+3. Start the interview. Confirm the goal, document scope, and closest examples.
+4. Ask whether to reuse existing business rules, change them, or use different rules. Explain any conflict between examples.
+5. Clarify users, scenarios, scope, non-goals, permissions, visibility, failures, and acceptance criteria.
+6. Prefer consistent terms and behavior. Ask before you adopt an example or depart from it.
+7. Summarize the decisions and their sources. Ask the user to confirm, change, or pause the decision set.
+8. Wait for confirmation before you draft. Save an incomplete draft only when the user requests it.
+9. Use [the PRD template](templates/prd.md). Keep every required field and section.
+10. Use `docs/prd/<NNNN>-<story-slug>.md`. Follow the existing numbers. Link the story's own SDD.
+11. Write observable business requirements. Use stable, story-prefixed acceptance-criterion IDs. Keep unaffected requirements and IDs during revisions.
+12. For a requested retrospective migration, describe observed business behavior as a Draft. Do not imply approved product intent.
+13. Keep technical evidence in the SDD. Do not copy technical choices from old plans into business requirements.
+14. Check every substantive statement against user answers or sources that the user accepted.
+15. Ask about gaps with answer options. Wait for answers. Do not fill gaps yourself.
+16. Present the exact draft or revision diff. Ask the user to approve it, change it, or keep it as Draft.
+17. Record only actual human approval for identified content. Writing or merging does not give approval.
+18. Identify the Git revision of a committed document. Later changes need review again.
+19. Identify SDDs that a PRD change affects. Stop after the PRD.
 
 ## Verification and pitfalls
 
-- The interview happened and each proposed decision has a real answer or explicitly
-  accepted precedent. An unanswered question is not a default.
-- Related PRDs/SDDs were inspected and cited; departures were explained and confirmed.
-- The document contains only product requirements and observable acceptance criteria.
-- Unresolved matters remain visible; draft, approved and implemented are distinct.
-- Do not change the story board, architecture conventions or other specifications
-  merely to record this process unless separately requested.
+- Confirm that the interview occurred. Each decision needs an answer or an accepted source.
+- Check related PRDs and SDDs. Cite accepted examples and confirmed departures.
+- Keep only business requirements and observable acceptance criteria in the PRD.
+- Keep unresolved matters visible. Draft, approved, and implemented are different states.
+- Check the template, STE writing rules, links, and requirement IDs.
+- Do not change the board or other specifications unless the user requests those changes.

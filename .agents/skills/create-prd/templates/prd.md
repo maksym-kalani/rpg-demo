@@ -1,6 +1,7 @@
-# <Feature name> — PRD
+# <Story name> — PRD <NNNN>
 
-- Feature: `<feature-slug>`
+- Feature: `<story-slug>`
+- Status: Draft
 - Related PRDs/SDDs: <document paths and relevant sections, or None found>
 
 ## Problem and desired outcome
