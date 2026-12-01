@@ -2,32 +2,31 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Unrolld.Data.Migrations
+namespace Unrolld.Data.Migrations;
+
+/// <inheritdoc />
+public partial class SeedRoles : Migration
 {
     /// <inheritdoc />
-    public partial class SeedRoles : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.InsertData(
-                table: "AspNetRoles",
-                columns: ["Id", "Name", "NormalizedName", "ConcurrencyStamp"],
-                values: new object[,]
-                {
-                    { "1", "Admin", "ADMIN", Guid.NewGuid().ToString() },
-                    { "2", "Moderator", "MODERATOR", Guid.NewGuid().ToString() },
-                    { "3", "User", "USER", Guid.NewGuid().ToString() }
-                });
-        }
+        migrationBuilder.InsertData(
+            table: "AspNetRoles",
+            columns: ["Id", "Name", "NormalizedName", "ConcurrencyStamp"],
+            values: new object[,]
+            {
+                { "1", "Admin", "ADMIN", Guid.NewGuid().ToString() },
+                { "2", "Moderator", "MODERATOR", Guid.NewGuid().ToString() },
+                { "3", "User", "USER", Guid.NewGuid().ToString() }
+            });
+    }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DeleteData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValues: ["1", "2", "3"]);
-        }
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DeleteData(
+            table: "AspNetRoles",
+            keyColumn: "Id",
+            keyValues: ["1", "2", "3"]);
     }
 }

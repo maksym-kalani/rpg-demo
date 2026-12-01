@@ -2,21 +2,20 @@
 
 #nullable disable
 
-namespace Unrolld.Data.Migrations
+namespace Unrolld.Data.Migrations;
+
+/// <inheritdoc />
+public partial class AddAppUserRoleNavigation : Migration
 {
     /// <inheritdoc />
-    public partial class AddAppUserRoleNavigation : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
 
-        }
+    }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
 
-        }
     }
 }
