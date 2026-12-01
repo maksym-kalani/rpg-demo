@@ -1,19 +1,19 @@
 # Specification review
 
-- Review state: Paused for gradual user answers.
+- Review state: In progress through gradual user answers.
 - Branch: `docs/record-confirmed-spec-behavior`.
 - Source baseline: `dbf91dc5362c773dc949973d34cbd5185e90e68a`.
 - Scope: The eight existing PRDs and ten existing SDDs in this branch.
 
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
-The user paused the interview and requested a complete register for later answers.
-The register contains 49 pending questions, including the final approval gate.
+The interview proceeds in user-requested batches. Unanswered choices remain open.
+The register contains 49 questions: 5 answered and 44 pending, including the final approval gate.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
-Recommendations are proposals, not selected answers.
+Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
 
-The existing specification bodies remain unchanged during this pause.
+The existing specification bodies remain unchanged while answers are collected.
 Confirmed answers below must replace conflicting retrospective requirements during the next coherent revision.
 Seventeen specifications remain Draft. PRD 0008 remains Approved.
 A confirmed individual decision is not approval of an unwritten document revision.
@@ -47,9 +47,14 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-05 | Keep five active sessions, a 15-minute access-token lifetime, and a seven-day refresh-token lifetime. | The current cap counts active refresh records. Logical session identity is absent. Rotation creates a fresh seven-day expiry. |
 | DEC-05a | Keep a 15-minute lockout after five failed password attempts and a one-hour recovery-token lifetime. | Real Identity and HTTP enforcement still need integration verification. |
 | DEC-06 | Use one password policy: 8–128 characters, uppercase, lowercase, digit, and special character. Never truncate passwords. | Registration and login lack the same upper bound. Password change and reset already limit their password fields to 128 characters. |
+| DEC-07 | No separate email confirmation is required. An emailed recovery link establishes mailbox control for that reset. | No separate confirmation flow exists. Email recovery delivery remains an implementation gap. |
+| DEC-08 | Recovery is unavailable for banned and deleted accounts. | Recovery currently does not check ban or deletion status. Both request and completion paths need the target eligibility checks. |
+| DEC-09 | Successful reset clears failed-password lockout and its counter. Bans and deletion restrictions remain unchanged. | Reset currently has no explicit lockout-clearing step. Restriction types need independent enforcement. |
+| DEC-10 | Password change and reset end all sessions, including the current session. The user signs in again. | Both currently revoke active refresh records. The complete session-termination contract still needs implementation and integration verification. |
+| DEC-11 | Registration reports separate duplicate-username and duplicate-email errors. | Current registration already selects distinct conflict messages. Account-existence disclosure is intentional in this contract. |
 
-The answer about email confirmation was an instruction to pause and record questions.
-It did not select a confirmation policy. AUTH-01 therefore remains open.
+AUTH-01 is now answered: separate email confirmation is not required.
+The emailed recovery link establishes mailbox control for that reset.
 DEC-02 does not authorize anonymous directory access or define public profiles.
 DEC-03 does not independently decide ban, deletion, password-change, or password-reset session effects.
 
@@ -67,7 +72,8 @@ DEC-03 does not independently decide ban, deletion, password-change, or password
 
 ## Account access
 
-All questions in this section remain open. They affect PRD 0001 and SDD 0002.
+AUTH-01 through AUTH-05 have confirmed answers. AUTH-06 through AUTH-09 remain open.
+These questions affect PRD 0001 and SDD 0002.
 The confirmed lifetimes, session count, recovery channel, and password policy must not be asked again.
 
 ### AUTH-01 — When must users confirm their email?
@@ -83,7 +89,7 @@ The confirmed lifetimes, session count, recovery channel, and password policy mu
 **Recommendation:** A if verified addresses are a product prerequisite; otherwise C avoids an incomplete separate confirmation journey.
 A or B also requires confirmation delivery, resend behavior, expiry, and existing-account treatment in the target design.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option C. No separate email confirmation is required. The emailed recovery link establishes mailbox control for that reset.
 
 ### AUTH-02 — Which restricted accounts can recover a password?
 
@@ -97,7 +103,7 @@ A or B also requires confirmation delivery, resend behavior, expiry, and existin
 **Recommendation:** A. A password reset must not reactivate a deleted account or remove a moderation ban.
 The ordinary response must not expose eligibility. Delivery details also depend on AUTH-01 and AUTH-06.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. Recovery is unavailable for banned and deleted accounts. Neither recovery requests nor reset completion may bypass these restrictions.
 
 ### AUTH-03 — Does successful recovery clear failed-password lockout?
 
@@ -110,7 +116,7 @@ The ordinary response must not expose eligibility. Delivery details also depend 
 
 **Recommendation:** A, with independent account restriction checks. A shared lockout field must not permit recovery to lift unrelated restrictions.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Successful reset clears failed-password lockout and its counter. Moderation bans and deletion restrictions remain unchanged.
 
 ### AUTH-04 — Which sessions end after password change or reset?
 
@@ -124,7 +130,7 @@ The ordinary response must not expose eligibility. Delivery details also depend 
 **Recommendation:** A for the simplest explicit security contract.
 Next-request rejection can use the boundary in DEC-03a; already executing requests remain unaffected.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Password change and reset terminate all account sessions, including the current session. The user must sign in again.
 
 ### AUTH-05 — What registration failures may disclose account existence?
 
@@ -139,7 +145,7 @@ Next-request rejection can use the boundary in DEC-03a; already executing reques
 **Recommendation:** A, consistent with the confirmed removal of ordinary-User email discovery.
 The exact observable success and failure contract must follow this choice; changing only the error text is insufficient.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. Registration retains separate, explicit errors for duplicate usernames and duplicate email addresses.
 
 ### AUTH-06 — What happens when recovery email cannot be sent?
 
