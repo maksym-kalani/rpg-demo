@@ -15,9 +15,9 @@ thread.
 ## Decisions
 
 - **One review per author per system.** `PUT` creates or replaces the caller's
-  review. PostgreSQL arbitrates concurrent writes using the unique
-  `(GameSystemId, UserId)` index. An update keeps the original `Id` and
-  `CreatedAt` and replaces `Score`, `Body`, and `UpdatedAt`. Omitting `Body`
+  review. The unique `(GameSystemId, UserId)` index prevents duplicates; a
+  conflicting first insert returns `409`. An update keeps the original `Id`
+  and `CreatedAt` and replaces `Score`, `Body`, and `UpdatedAt`. Omitting `Body`
   clears it. Resolve the author from `IAuthContext`, never from the write DTO.
 - **Review deletion is owner or Moderator+.** Address the review by its own ID,
   so the caller can name another author's row when moderating. Hard-delete the
@@ -27,11 +27,11 @@ thread.
   hard-deletes every review for that system. Add `RequireAdmin` to its delete
   action so a regular user cannot bypass review moderation. Catalog create and
   update authorization are unchanged by this plan.
-- **Account deletion removes authored reviews, including scores.**
-  `UsersService.DeleteAsync` keeps the scrubbed `AppUser` row, so its FK cascade
-  does not run. Explicitly delete the reviews in the same transaction as the
-  scrub. Keeping a review with a placeholder name still leaves its text and
-  its link to that account; neither should remain in the review API.
+- **Account deletion preserves authored reviews and scores.**
+  `UsersService.DeleteAsync` soft-deletes the account and leaves the scrubbed
+  `AppUser` row in place. Review responses return the stored scrubbed username
+  and mark the author as deleted. Reviews still appear in lists and count
+  toward summaries.
 - **One summary route for both screens.** Compute averages and counts on read,
   not on `GameSystem`. The browse page batches the IDs from its catalog page.
   The detail page loads the system by ID (that request owns the `404`) and
@@ -46,7 +46,7 @@ thread.
 
 ## Data model and migration
 
-Add `GameSystemReview` to `src/RpgDemo.Data/Entities/` and expose
+Add `GameSystemReview` to `src/Unrolld.Data/Entities/` and expose
 `DbSet<GameSystemReview> GameSystemReviews` on `AppDbContext`.
 
 | Property | Type | Constraint |
@@ -63,14 +63,13 @@ Configure the `GameSystem` and `User` navigations with `WithMany()`; no back
 collections are needed. Name the unique index
 `IX_GameSystemReviews_GameSystemId_UserId` and the score constraint
 `CK_GameSystemReviews_Score`. Keep the conventional `UserId` index for author
-queries and account cleanup. The composite index already covers system ID
-lookups.
+queries. The composite index already covers system ID lookups.
 
 Generate `AddGameSystemReviewsTable` with the local EF tool:
 
 ```sh
 dotnet tool restore
-dotnet ef migrations add AddGameSystemReviewsTable --project src/RpgDemo.Data --startup-project src/RpgDemo.Api
+dotnet ef migrations add AddGameSystemReviewsTable --project src/Unrolld.Data --startup-project src/Unrolld.Api
 ```
 
 Review the generated migration for the table, both FKs, both indexes, the
@@ -81,9 +80,9 @@ reviews. Migrations apply through `app.ApplyMigrations()` on startup.
 hide reviews queried directly from `GameSystemReviews`. When the
 [soft-delete plan](soft-delete-plan.md) ships, update review queries (including
 unfiltered and author-only lists, counts, and batch summaries) to require a
-visible parent. Make upsert check the parent's live state under a lock that
-also conflicts with marking it deleted. Verify that a soft-deleted system's
-reviews are hidden and that restoring it brings them back.
+visible parent. Make upsert verify the parent's live state before committing,
+because soft deletion does not trigger the foreign key. Verify that a
+soft-deleted system's reviews are hidden and that restoring it brings them back.
 
 ## API contract
 
@@ -93,7 +92,7 @@ level. Keep actions thin; use existing exception middleware for ProblemDetails.
 
 | Method and route | Request | Success | Other outcomes |
 |---|---|---|---|
-| `PUT /api/reviews` | `{ gameSystemId, score, body? }` | `200` with the saved review, whether created or replaced | `400` invalid input; `404` unknown system |
+| `PUT /api/reviews` | `{ gameSystemId, score, body? }` | `200` with the saved review, whether created or replaced | `400` invalid input; `404` unknown system; `409` concurrent review conflict |
 | `DELETE /api/reviews/{id}` | Review row ID | `204` | `403` not owner or Moderator+; `404` missing or already removed |
 | `GET /api/reviews` | Optional `gameSystemId`, `userId`, and standard paging/sorting | `200` with `PagedResponse<GameSystemReviewResponse>`; an unknown filter ID returns an empty page | `400` invalid query |
 | `GET /api/reviews/summaries` | Repeated `gameSystemIds` query keys; max 100 entries | `200` with one summary per input ID, in input order | `400` invalid GUID or over the limit |
@@ -119,9 +118,10 @@ Add DTOs to `Business/Models/Reviews/`, one file per type:
   and `Score` through `SortMap`; default to `CreatedAt` descending and use
   `Id` as the tie-breaker.
 - `GameSystemReviewResponse`: `Id`, `GameSystemId`, `UserId`, `UserName`,
-  `Score`, `Body`, `CreatedAt`, and `UpdatedAt`. `UserName` is the display
-  label; `UserId` identifies the author for filtering and ownership in the
-  client. Do not return email addresses.
+  `IsAuthorDeleted`, `Score`, `Body`, `CreatedAt`, and `UpdatedAt`. `UserName`
+  is the stored username, including the scrubbed username for deleted authors.
+  `UserId` identifies the author for filtering and ownership in the client.
+  Do not return email addresses.
 - `GameSystemRatingSummaryResponse`: `GameSystemId`, `double AverageScore`,
   and `int ReviewCount`. The average is unrounded; `0` with count `0` means no
   reviews. Unknown IDs return the same empty summary. No IDs returns `[]`;
@@ -129,8 +129,9 @@ Add DTOs to `Business/Models/Reviews/`, one file per type:
 
 Put errors in `StringConstants`, including the unknown-system, invalid ID,
 not-owner, and batch-size messages. Reuse the existing authentication message
-for a stale actor. Use `GameSystemReviewMapper` for response mapping; the mapper
-needs only the review fields and the author's username (empty string if null).
+for a stale actor. Use `GameSystemReviewMapper` for response mapping with the
+review fields, the author's username (empty string if null), and the author's
+account deletion status.
 
 ## Business layer
 
@@ -147,7 +148,7 @@ operations without logging review text from the service.
   `IAuthorizationService` and the current principal. The check is conditional:
   applying `RequireModerator` to the entire action would block owners.
   Delete only the addressed row.
-- `GetAllAsync(GameSystemReviewQueryRequest, ct)` returns the existing paged
+- `QueryAsync(GameSystemReviewQueryRequest, ct)` returns the existing paged
   envelope. Use `AsNoTracking()`, load the author for mapping, apply both
   optional filters, and call `ToPagedResponseAsync` with the review sort map.
   Don't issue a separate system existence query.
@@ -158,67 +159,37 @@ operations without logging review text from the service.
   as `double`. Map results back to input order, filling in zero summaries for
   missing groups. Bind the API input as `[FromQuery] Guid[] gameSystemIds`.
 
-### Atomic upsert and account cleanup
+### EF Core upsert
 
-Run upsert in one `AppDbContext` transaction. Resolve the caller and validate
-`GameSystemId`, then:
+Resolve the caller and validate `GameSystemId`, then save the review through
+`AppDbContext`:
 
-1. Select the author by ID with `DeletedAt IS NULL` and `FOR SHARE`, reading
-   the username for the response. If there is no active author, throw
-   `AuthenticationException`. Hold the lock through commit so an in-flight
-   request cannot write a review after account deletion has purged reviews.
-2. Select the target game-system ID with `FOR KEY SHARE`. If absent, throw
-   `NotFoundException`. The lock prevents a concurrent hard delete between
-   this existence check and the write.
-3. Use the context's connection and current transaction for a parameterized
-   PostgreSQL command. Supply a new GUID and the same UTC `now` for both
-   timestamps on insert. Read the returned row, commit, and map it with the
-   username from step 1. Do not requery the review after commit: a concurrent
-   write could change the response before the reload.
-
-```sql
-INSERT INTO "GameSystemReviews"
-    ("Id", "GameSystemId", "UserId", "Score", "Body", "CreatedAt", "UpdatedAt")
-VALUES (@id, @gameSystemId, @userId, @score, @body, @now, @now)
-ON CONFLICT ("GameSystemId", "UserId") DO UPDATE
-SET "Score" = EXCLUDED."Score",
-    "Body" = EXCLUDED."Body",
-    "UpdatedAt" = EXCLUDED."UpdatedAt"
-RETURNING "Id", "GameSystemId", "UserId", "Score", "Body", "CreatedAt", "UpdatedAt";
-```
-
-In `UsersService.DeleteAsync`, after the successful Identity update that
-sets `DeletedAt` and before the existing commit, delete all reviews matching
-that `UserId` with `ExecuteDeleteAsync(ct)`. Keep the update and purge in this
-order: the Identity update holds the author row lock. If a review write wins
-the lock first, account deletion removes it; if account deletion wins, the
-review write sees no active author. A purge failure rolls back account deletion.
+1. Load the author once with `UserManager.FindByIdAsync`, require an active
+   account, and check that the game system exists. Read the author's username
+   for the response. Return `404` if the system was deleted before a new
+   review could be inserted and the foreign key rejects it.
+2. Load the tracked review for `(GameSystemId, UserId)`. If it is missing,
+   add one with a new GUID and the current UTC timestamp. Replace `Score`,
+   `Body`, and `UpdatedAt` even if the new values match the ones loaded.
+   Call `SaveChangesAsync` once. If another insert won the unique index or
+   the loaded review was concurrently deleted, return `409` without retrying.
+3. Map the saved review without reloading it. Account deletion can overlap
+   with the save after the author check; later reads reflect the deleted status.
 
 ## Tests and verification
 
-- **Service unit tests:** use xUnit and EF InMemory for review deletion,
-  filtering, paging, sorting, and summary behavior. Cover owner, regular
-  non-owner, and Moderator/Admin; combined filters; an unknown system's empty
-  page; and summary batches with rated, unrated, and unknown IDs, plus over the
-  limit. Test PostgreSQL-specific writes in the relational suite instead of
-  adding an InMemory fallback. Extend `AuthContextTests` to cover delegation
-  to `RequireModerator`.
-- **PostgreSQL integration tests:** use an isolated disposable database on the
-  repo's local PostgreSQL, apply migrations, and use independent scopes for
-  concurrent requests. Assert two simultaneous first upserts for the same
-  pair both succeed with the same `Id`/`CreatedAt` and leave exactly one
-  review. Verify an update preserves the ID and creation time. Exercise the
-  account delete/upsert ordering with a request already in flight and assert
-  no surviving review. Verify account deletion removes the target's review
-  and changes the summary count without removing another user's review. Run
-  the existing successful account-delete scenarios (PII scrub, role removal,
-  token revocation) against PostgreSQL too now that they include a relational
-  bulk delete; leave early rejection tests in `UsersServiceTests`.
-- **HTTP verification:** exercise authorization and input binding through the
-  API, not just by calling controller methods. Test a plain user's catalog
-  delete is `403` and leaves reviews intact, and that an admin can delete a
-  throwaway system and its reviews. Check the invalid-score `400`, unknown
-  upsert target `404`, and repeated query keys on the summary route.
+- **Service unit tests:** use xUnit and EF InMemory for creating and replacing
+  reviews, rejecting missing systems and deleted authors, review deletion,
+  filtering, paging, sorting, and summary behavior. Cover the deleted-author
+  flag and confirm the retained rating still counts. InMemory does
+  not verify database transactions or unique-index races.
+- **API unit tests:** use NSubstitute for controller tests and assert the
+  review and catalog deletion policies. Extend `AuthContextTests` to cover
+  delegation to `RequireModerator`.
+- **Manual HTTP verification:** check that a plain user's catalog delete
+  returns `403` and an admin's delete cascades to reviews. Check the
+  invalid-score `400`, unknown upsert target `404`, and repeated query keys
+  on the summary route.
 
 For a Swagger smoke check, have an admin seed a system and use two regular
 users. User A writes `5`, then replaces it with `3`; user B writes `1`. The
@@ -231,9 +202,8 @@ can delete their own, and a moderator can delete B's. The final summary is
 
 1. Add the Admin policy to catalog deletion and cover the role boundary.
 2. Add the review entity, configuration, and migration.
-3. Add DTOs, mapper, service, and the account-deletion cleanup together.
-4. Wire up the controller and DI; run `dotnet build`, `dotnet test`, and the
-   PostgreSQL and HTTP checks above.
+3. Add DTOs, mapper, and service, including the deleted-author flag.
+4. Wire up the controller and DI; run `dotnet build` and `dotnet test`.
 5. Move the review story from "Implementation plan exists" to "Done" with
    endpoint evidence only after implementation and verification.
 

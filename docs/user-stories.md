@@ -15,6 +15,7 @@ Legend:
 | As a user, I want to search for games so that I can explore what systems are available. | Implemented by `GET /api/game-systems` using the paged query envelope. |
 | As a user, I want to search for other users so that I can find people to play with. | Implemented as `GET /api/users`, available to every authenticated role (`RequireUser` policy). See `docs/plans/users-query-endpoint-plan.md`. |
 | As an admin, I want to delete a user account so that I can remove accounts while staying GDPR compliant. | Implemented as `DELETE /api/users/{id}` (Admin only) in `UsersController.cs`. Soft delete that scrubs PII (username, email, password, roles) via `UsersService.DeleteAsync` while preserving the user's other resources. |
+| As a user, I want to leave a rating and review for a game system so that others can see my opinion. | Implemented by `PUT /api/reviews`, `DELETE /api/reviews/{id}`, `GET /api/reviews`, and `GET /api/reviews/summaries` in `ReviewsController.cs`. Account deletion keeps reviews and marks their author as deleted. |
 
 ## Implementation plan exists
 
@@ -23,7 +24,6 @@ Legend:
 | As a user, I want to log in via Google, Discord, or Telegram so that I don't need a separate password. | Planned in `docs/plans/oauth-login-plan.md`. |
 | As a user, I want to set up a public profile with a nickname, avatar, and links so that others can learn about me. | Partially covered by `docs/plans/file-uploads-plan.md` for profile picture upload. Nickname/profile links still need a dedicated profile plan. |
 | As a user, I want to attach photos to a session so that I can share memories from the game. | Related upload infrastructure is planned in `docs/plans/file-uploads-plan.md`, but session photo attachment still needs a session-specific design. |
-| As a user, I want to leave a rating and review for a game system so that others can see my opinion. | Planned in `docs/plans/game-system-reviews-plan.md`. |
 
 ## Backlog
 

@@ -251,6 +251,46 @@ namespace Unrolld.Data.Migrations
                     b.ToTable("GameSystems");
                 });
 
+            modelBuilder.Entity("Unrolld.Data.Entities.GameSystemReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GameSystemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("GameSystemId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_GameSystemReviews_GameSystemId_UserId");
+
+                    b.ToTable("GameSystemReviews", t =>
+                        {
+                            t.HasCheckConstraint("CK_GameSystemReviews_Score", "\"Score\" BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("Unrolld.Data.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -389,6 +429,25 @@ namespace Unrolld.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Unrolld.Data.Entities.GameSystemReview", b =>
+                {
+                    b.HasOne("Unrolld.Data.Entities.GameSystem", "GameSystem")
+                        .WithMany()
+                        .HasForeignKey("GameSystemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Unrolld.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GameSystem");
 
                     b.Navigation("User");
                 });

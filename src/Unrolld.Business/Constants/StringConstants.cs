@@ -49,6 +49,13 @@ public static class StringConstants
     public const string UserNotCurrentlyBanned = "User is not currently banned.";
     public const string SupersededByNewBan = "Superseded by new ban.";
 
+    // Game system reviews
+    public const string ReviewGameSystemNotFound = "Game system '{0}' not found.";
+    public const string ReviewGameSystemIdRequired = "A non-empty game system ID is required.";
+    public const string ReviewChangedConcurrently = "The review changed while it was being saved. Please try again.";
+    public const string CannotDeleteReview = "You can only delete your own reviews unless you are a moderator or admin.";
+    public const string ReviewSummaryBatchTooLarge = "Request at most {0} game system IDs at a time.";
+
     // User deletion
     public const string CannotDeleteSelf = "You cannot delete your own account.";
     public const string UserAlreadyDeleted = "User is already deleted.";

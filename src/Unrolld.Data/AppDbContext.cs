@@ -11,6 +11,7 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole, string, Ide
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
     public DbSet<GameSystem> GameSystems => Set<GameSystem>();
+    public DbSet<GameSystemReview> GameSystemReviews => Set<GameSystemReview>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<UserBan> UserBans => Set<UserBan>();
 
