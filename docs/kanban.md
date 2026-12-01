@@ -56,5 +56,5 @@ Existing tests are evidence sources, not proof that every complete user journey 
 | As a user, I want to mark a session as cancelled so that participants know it's not happening. | Not implemented. |
 | As a user, I want to create or attend an event (meetup, festival, kickstarter) so that I can discover and join real-world TTRPG events. | Not implemented. |
 | As a user, I want a feed of friend activity so that I stay up to date. The feed includes played sessions, planned sessions, added games, and created campaigns. | Not implemented. |
-| Game system soft delete / restore. | Current catalog deletion is physical and requires the Admin role. Restore is not implemented. |
+| Game system soft delete / restore. | [PRD 0009](prd/0009-game-system-soft-delete-restore.md). Current catalog deletion is physical and requires the Admin role. Restore is not implemented. Ship soft deletion before ratings and reviews or user lookup by ID. |
 | Look up a user by ID. | Add a separate endpoint after game system soft deletion. This endpoint is not part of ratings and reviews. |
