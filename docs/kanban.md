@@ -9,7 +9,7 @@ Existing tests are evidence sources, not proof that every complete user journey 
 | Story | Product requirements | Technical design | Evidence and limits |
 |---|---|---|---|
 | An admin adds account roles. | [PRD 0002](prd/0002-role-administration.md). | [SDD 0003](sdd/0003-role-administration.md). | Role assignment adds membership. It does not remove roles. |
-| A signed-in user manages game-system entries. | [PRD 0003](prd/0003-game-system-management.md). | [SDD 0004](sdd/0004-game-system-management.md). | All recognized roles can create, replace, and permanently delete entries. |
+| A signed-in user manages game-system entries. | [PRD 0003](prd/0003-game-system-management.md). | [SDD 0004](sdd/0004-game-system-management.md). | All recognized roles can create and replace entries. Only Admins can permanently delete them. |
 | A signed-in user finds and views game systems. | [PRD 0004](prd/0004-game-system-discovery.md). | [SDD 0005](sdd/0005-game-system-discovery.md). | Name search, detail lookup, sort, and pages exist. |
 | A signed-in user finds other accounts. | [PRD 0005](prd/0005-user-discovery.md). | [SDD 0006](sdd/0006-user-discovery.md). | Results expose email, roles, and account status to all recognized roles. |
 | An admin disables and scrubs another account. | [PRD 0006](prd/0006-user-deletion.md). | [SDD 0007](sdd/0007-user-deletion.md). | The account and linked records remain. This is not complete erasure. |
@@ -36,7 +36,7 @@ Existing tests are evidence sources, not proof that every complete user journey 
 | As a user, I want to log in via Google, Discord, or Telegram so that I don't need a separate password. | External-provider sign-in is not implemented. |
 | As a user, I want to set up a public profile with a nickname, avatar, and links so that others can learn about me. | Profile editing and file upload are not implemented. |
 | As a user, I want to attach photos to a session so that I can share memories from the game. | Session photo attachment is not implemented. |
-| As a user, I want to leave a rating and review for a game system so that others can see my opinion. | Not implemented. |
+| As a user, I want to leave a rating and review for a game system so that others can see my opinion. | Not implemented. [PRD 0008](prd/0008-game-system-ratings-and-reviews.md). Game system soft deletion must ship first. |
 | As a GM, I want to create a campaign so that I can organize a series of sessions. | Not implemented. |
 | As a user, I want to create a oneshot session so that I can find players for a one-time game. | Not implemented. |
 | As a GM, I want to schedule recurring sessions for a campaign so that players know when we meet. | Not implemented. |
@@ -55,4 +55,5 @@ Existing tests are evidence sources, not proof that every complete user journey 
 | As a user, I want to mark a session as cancelled so that participants know it's not happening. | Not implemented. |
 | As a user, I want to create or attend an event (meetup, festival, kickstarter) so that I can discover and join real-world TTRPG events. | Not implemented. |
 | As a user, I want a feed of friend activity so that I stay up to date. The feed includes played sessions, planned sessions, added games, and created campaigns. | Not implemented. |
-| Game system soft delete / restore. | Current catalog deletion is physical. Restore is not implemented. |
+| Game system soft delete / restore. | Current catalog deletion is physical and requires the Admin role. Restore is not implemented. |
+| Look up a user by ID. | Add a separate endpoint after game system soft deletion. This endpoint is not part of ratings and reviews. |
