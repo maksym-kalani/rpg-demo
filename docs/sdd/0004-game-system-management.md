@@ -3,19 +3,18 @@
 - Feature: `game-system-management`
 - Status: Draft
 - PRD: [Game system management](../prd/0003-game-system-management.md)
-- PRD source revision: Draft Git blob `2bc9cd46a1b745dc88b3efc02ccb558e08495650`; not an approved revision.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- PRD source revision: Draft Git blob `473e55a8ad328d1bad58a8eb1e9de019b5cfe433`; not an approved revision.
+- Codebase inspected at: `e850f14c1da739f232fc2e5f3c6e4f0addf5b7ef` and the working-tree changes for Admin-only deletion.
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md), all sections; [Discovery](0005-game-system-discovery.md), Components and data; [API infrastructure](0010-api-infrastructure.md), shared authentication and errors.
 
 ## Context and constraints
 
-This retrospective Draft describes implemented management behavior for `US-GSM`.
-The user confirmed all-role access and the creation, update, and physical-delete grouping.
+This Draft describes management behavior for `US-GSM`.
+The user confirmed Admin-only permanent deletion and no change to creation, update, or discovery access.
 Neither this SDD nor its source PRD has human approval.
 The draft source revision identifies the PRD content, not an approved product baseline.
 
 The implementation uses the existing API, business, and data layers.
-This document does not propose application changes.
 The [project standards](0001-project-standards.md) remain binding.
 The [API infrastructure SDD](0010-api-infrastructure.md) owns shared authentication, middleware, and error processing.
 The [Discovery SDD](0005-game-system-discovery.md) owns catalog reads and resource-specific queries.
@@ -25,7 +24,7 @@ The [Discovery SDD](0005-game-system-discovery.md) owns catalog reads and resour
 | Decision | Rationale and trade-offs | User-confirmed answer or explicitly adopted source |
 |---|---|---|
 | Keep one management story for create, update, and physical delete. | The document records current operations together. It does not add recovery behavior. | The user explicitly confirmed this grouping. |
-| Allow every recognized authenticated role. | The controller has no narrower management policy. Entry ownership does not restrict these operations. | The user explicitly confirmed Admin, Moderator, and User access. |
+| Limit deletion to Admins. | The delete action adds the existing `RequireAdmin` policy. `RequireUser` still applies to the entire controller. | The user confirmed Admin-only deletion and no change to other catalog access. |
 | Preserve full replacement on update. | The service assigns all editable fields. Omitted optional values clear existing values. | The user adopted observed behavior; `UpdateAsync` supplies the evidence. |
 | Preserve physical deletion. | `DeleteAsync` removes the row. No deleted state or restore operation exists. | The user excluded soft deletion and restoration. |
 | Keep the existing field constraints. | Names need not be unique. Cover image references have length validation but no URL-format validation. | The user adopted observed behavior and excluded new constraints. |
@@ -96,8 +95,9 @@ All database operations accept the supplied `CancellationToken`.
 | `DELETE /api/game-systems/{id:guid}` | GUID path value; no request body contract. | 204; no response body. | 404 from `NotFound()`. |
 
 The controller uses `[ApiController]` and `[Authorize(Policy = AppPolicies.RequireUser)]`.
-No action adds a stricter policy.
+The delete action also uses `[Authorize(Policy = AppPolicies.RequireAdmin)]`.
 [AuthorizationExtensions](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs) accepts `Admin`, `Moderator`, and `User` for `RequireUser`.
+`RequireAdmin` accepts only callers with the `Admin` role.
 The service does not compare an actor with an entry owner.
 
 ### Authentication and failures
@@ -106,6 +106,7 @@ The service does not compare an actor with an entry owner.
 |---|---|
 | Missing or invalid authentication | 401 through JWT challenge handling. |
 | Authenticated principal without a recognized role | 403 through authorization handling. |
+| Authenticated caller without `Admin` requests deletion | 403 before the controller calls the service. |
 | Invalid request model | Automatic 400 through `[ApiController]` model validation. |
 | Missing update or delete target | Direct controller 404. |
 | Duplicate catalog name | No catalog-specific rejection or 409 path. |
@@ -124,17 +125,19 @@ This document does not promise `application/problem+json` for every failure.
 
 ## Migration and rollout
 
-This document requires no schema change or application rollout.
-It records the existing migration history:
+Admin-only deletion requires no schema change.
+After deployment, authenticated clients that lack the `Admin` role receive 403 for deletion requests.
+The route and responses for Admins do not change.
+
+Existing migration history:
 
 - [InitialCreate](../../src/Unrolld.Data/Migrations/20260417130828_InitialCreate.cs) creates `GameSystems`.
 - [AddNameMaxLength](../../src/Unrolld.Data/Migrations/20260417145019_AddNameMaxLength.cs) limits `Name` to 200 characters.
 - [AddStringMaxLengths](../../src/Unrolld.Data/Migrations/20260417150003_AddStringMaxLengths.cs) limits `Description` and `CoverImageUrl`.
 
 Runtime configuration uses PostgreSQL through [AddData](../../src/Unrolld.Data/ServiceCollectionExtensions.cs).
-This audit did not start the application, apply migrations, or access a database.
+This review did not start the application, apply migrations, or access a database.
 Existing update behavior is replacement, not PATCH.
-The retrospective documents do not change existing client contracts.
 
 ## Requirements coverage and verification
 
@@ -152,7 +155,7 @@ Source test files:
 
 | PRD criterion | Design section | Planned verification |
 |---|---|---|
-| US-GSM-AC-01 | Contracts and access control | Inspect the controller and `RequireUser`. Gap: exercise create, update, and delete with each recognized role through HTTP. |
+| US-GSM-AC-01 | Contracts and access control | Inspect the controller and `RequireUser`. Gap: exercise create and update with each recognized role through HTTP. |
 | US-GSM-AC-02 | Contracts and access control | Inspect JWT and policy handling. Gap: exercise unauthenticated and unrecognized-role management requests through HTTP. |
 | US-GSM-AC-03 | Components and data | Existing: `CreateAsync_WhenCalled_AddsToDbAndSetsIdAndCreatedAt`, `Create_OnSuccess_ReturnsCreatedAtAction`, and `ToResponse_OnEntity_MapsAllFields`. Gap: check omitted optional fields and the HTTP Location header. |
 | US-GSM-AC-04 | Components and data; Contracts and access control | Inspect both request models. Gap: exercise required-name cases and exact field-length boundaries through API model validation. |
@@ -162,6 +165,7 @@ Source test files:
 | US-GSM-AC-08 | Contracts and access control | Existing: `DeleteAsync_WhenItemNotFound_ReturnsFalse` and `Delete_OnNotFound_ReturnsNotFound`. |
 | US-GSM-AC-09 | Components and data | Inspect service assignments and the model snapshot. Gap: verify duplicate-name creation and update against PostgreSQL. |
 | US-GSM-AC-10 | Components and data | Inspect request attributes and service assignments. Gap: exercise a length-valid cover image reference without an address format. |
+| US-GSM-AC-11 | Contracts and access control | `Delete_RequiresAdminPolicy` checks the action policy. Gap: verify that HTTP requests from Moderators and Users return 403 and leave the entry unchanged. |
 
 Service tests use EF InMemory.
 Controller tests directly call controllers with mocked services.
@@ -180,13 +184,7 @@ InMemory tests do not verify PostgreSQL constraints, migrations, SQL behavior, o
 
 ## Implementation sequence
 
-The feature already exists.
-This ordered sequence describes its implemented structure, not new work authorization.
-
-1. Store catalog fields and limits in `GameSystem` and the existing migrations.
-2. Declare create, update, and response models.
-3. Map stored fields with `GameSystemMapper.ToResponse`.
-4. Implement creation, full replacement, and physical deletion in `GameSystemService`.
-5. Expose management actions under `RequireUser` in `GameSystemsController`.
-6. Check service, mapper, and controller behavior with the existing tests.
-7. Verify the documented test gaps separately before any stronger verification claim.
+1. Keep `RequireUser` on `GameSystemsController`.
+2. Add the existing `RequireAdmin` policy to `GameSystemsController.Delete` only.
+3. Check the delete policy with `Delete_RequiresAdminPolicy`.
+4. Check the unchanged service and controller behavior with the existing tests.
