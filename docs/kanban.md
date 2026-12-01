@@ -28,6 +28,7 @@ Existing tests are evidence sources, not proof that every complete user journey 
 | Shared project standards. | [SDD 0001](sdd/0001-project-standards.md). | Existing conventions, with recorded differences in current code. |
 | Shared list requests and results. | [SDD 0009](sdd/0009-shared-list-queries.md). | Catalog, users, and bans use the shared query helper. |
 | API composition, access, errors, and logging. | [SDD 0010](sdd/0010-api-infrastructure.md). | Existing components, with recorded security and test limits. |
+| C# code style checks. | [SDD 0011](sdd/0011-stylecop-enforcement.md). | Builds enforce selected rules in handwritten application and test code. Generated files are out of scope. |
 
 ## Backlog
 

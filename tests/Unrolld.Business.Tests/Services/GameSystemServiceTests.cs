@@ -114,13 +114,18 @@ public class GameSystemServiceTests : IDisposable
         var id = Guid.NewGuid();
         _context.GameSystems.Add(new GameSystem
         {
-            Id = id, Name = "Old Name", Description = "Old Desc", CreatedAt = DateTime.UtcNow
+            Id = id,
+            Name = "Old Name",
+            Description = "Old Desc",
+            CreatedAt = DateTime.UtcNow
         });
         await _context.SaveChangesAsync();
 
         var result = await _service.UpdateAsync(id, new UpdateGameSystemRequest
         {
-            Name = "New Name", Description = "New Desc", CoverImageUrl = "https://example.com/img.png"
+            Name = "New Name",
+            Description = "New Desc",
+            CoverImageUrl = "https://example.com/img.png"
         });
 
         Assert.NotNull(result);

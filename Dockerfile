@@ -4,7 +4,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Restore (layer-cache friendly)
-COPY Unrolld.sln ./
+COPY Unrolld.sln Directory.Build.props ./
 COPY src/Unrolld.Api/Unrolld.Api.csproj src/Unrolld.Api/
 COPY src/Unrolld.Business/Unrolld.Business.csproj src/Unrolld.Business/
 COPY src/Unrolld.Data/Unrolld.Data.csproj src/Unrolld.Data/
@@ -12,6 +12,7 @@ COPY tests/Unrolld.Business.Tests/Unrolld.Business.Tests.csproj tests/Unrolld.Bu
 RUN dotnet restore src/Unrolld.Api/Unrolld.Api.csproj
 
 # Publish
+COPY .editorconfig ./
 COPY src/ src/
 RUN dotnet publish src/Unrolld.Api/Unrolld.Api.csproj \
     -c Release \
