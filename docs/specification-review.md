@@ -8,7 +8,7 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 10 answered and 39 pending, including the final approval gate.
+The register contains 49 questions: 15 answered and 34 pending, including the final approval gate.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -57,6 +57,11 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-14 | Rotated-token reuse triggers account-wide termination until that token's original expiry. Its detection history can then be cleaned up. | Detection currently runs before expiry validation and depends on retained rows. The explicit target boundary is not enforced. |
 | DEC-15 | A sixth session is permitted and fully terminates the oldest logical session, including access tokens. Rotation does not create another session. | The current cap selects refresh records and only ends renewal. Logical-session enforcement remains an implementation gap. |
 | DEC-16 | Role administration remains additive. Role removal and demotion require a separate story. | The current endpoint already only adds memberships. Account deletion separately removes all roles. |
+| DEC-17 | Added permissions apply after new login or session renewal. Existing access claims remain unchanged. | Assignment already leaves issued credentials unchanged. Real Identity and HTTP behavior still need verification. |
+| DEC-18 | Admins cannot assign any role to their own accounts. | Assignment currently has no self-assignment check. The target requires an authenticated actor check. |
+| DEC-19 | Role assignment to deleted accounts is forbidden. | Assignment currently has no DeletedAt check. |
+| DEC-20 | Role names must exactly match Admin, Moderator, or User. Other casing and surrounding spaces are rejected. | The current allowlist already requires these exact names. |
+| DEC-21 | Role additions require a durable administrative audit with actor ID, target account ID, added role, and change time. User notifications remain outside this story. | No dedicated durable role-change audit exists. Audit access protection and retention need definition in the revised design. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -213,7 +218,7 @@ Rotation within one logical session must not count as another session.
 
 These choices affect PRD 0002 and SDD 0003.
 Admin-only additive assignment and the recognized roles are existing confirmed story boundaries.
-ROLE-01 confirms the additive scope. ROLE-02 through ROLE-06 remain open.
+ROLE-01 through ROLE-06 have confirmed answers.
 The questions below concern remaining target details, not discovery of the current code.
 
 ### ROLE-01 — Is removal or demotion included now?
@@ -240,7 +245,7 @@ The questions below concern remaining target details, not discovery of the curre
 
 **Recommendation:** A for additive assignment. DEC-03 session revocation does not require live role changes in existing tokens.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Added permissions apply after new login or session renewal. Existing access-token claims remain unchanged.
 
 ### ROLE-03 — May an Admin add lower roles to their own account?
 
@@ -253,7 +258,7 @@ The questions below concern remaining target details, not discovery of the curre
 
 **Recommendation:** A. An Admin adding User or Moderator does not increase that Admin's existing effective permissions.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. Admins cannot assign any role to their own accounts.
 
 ### ROLE-04 — May staff assign roles to deleted accounts?
 
@@ -266,7 +271,7 @@ The questions below concern remaining target details, not discovery of the curre
 
 **Recommendation:** A. This closes a cross-feature state gap without adding restoration.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Role assignment to deleted accounts is forbidden.
 
 ### ROLE-05 — Are role names case-sensitive?
 
@@ -279,7 +284,7 @@ The questions below concern remaining target details, not discovery of the curre
 
 **Recommendation:** A for compatibility with the existing contract.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Only the exact role names Admin, Moderator, and User are accepted. Other casing and surrounding spaces are rejected.
 
 ### ROLE-06 — Are role notices and administrative audit required?
 
@@ -293,7 +298,7 @@ The questions below concern remaining target details, not discovery of the curre
 
 **Recommendation:** A. Audit and notification are different requirements; Debug request logs do not replace an administrative audit.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Role additions require a durable administrative audit. Record actor ID, target account ID, added role, and change time. User notifications remain outside this story.
 
 ## Catalog management and discovery
 
