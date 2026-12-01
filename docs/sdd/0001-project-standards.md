@@ -54,6 +54,7 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 - `Unrolld.Api` owns controllers, pipeline helpers, middleware, and HTTP constants.
 - Dependencies follow the chain above. Reverse references are not permitted.
 - Services use `AppDbContext` directly. The project has no repository or unit-of-work wrapper.
+- Use EF Core LINQ for queries. Use tracked entities and `SaveChangesAsync` for writes. Do not add handwritten SQL unless the user approves an exception in the feature SDD.
 
 ### Dependency injection
 
@@ -70,7 +71,7 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 - `ApplyConfigurationsFromAssembly(...)` loads those classes. `OnModelCreating` does not hold inline entity configuration or seed data.
 - Seed rows belong in EF migrations. `Up` inserts them; `Down` removes them.
 - Enums use strings with a maximum length. `RevokeReason` is an existing example.
-- Domain records use service-generated `Guid` keys. Identity account and role records use string keys.
+- Domain entities use service-generated `Guid` keys. Identity accounts and roles use string keys.
 - Atomic multi-step writes use database transactions. The risks section identifies current exceptions.
 
 ### Configuration
@@ -96,6 +97,7 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 
 - Each service implements its own `I<Name>Service` interface. Service names use `<Name>Service`.
 - Primary constructors inject dependencies.
+- Use `UserManager<AppUser>.FindByIdAsync` to look up an account by ID. Use EF Core for account lists and filters.
 - Business failures use typed exceptions. Normal absent-result cases can return null or false where the contract defines that behavior.
 - Structured `LogDebug` messages describe operations. They use placeholders, not string interpolation.
 - Comments explain security reasons and non-obvious constraints. They do not repeat routine CRUD operations.
@@ -103,7 +105,7 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 
 ### Models and mapping
 
-- DTOs belong in `Business/Models/<Feature>/`, one type per file.
+- Use classes, not C# `record` types, for DTOs. Put one type per file in `Business/Models/<Feature>/`.
 - Request names use `<Verb><Feature>Request`; response names use `<Feature>Response`.
 - Entities and DTOs remain separate. Mapper classes belong in `Business/Mappers/`.
 - Services call `.ToResponse()` or `.ToEntity()`. Controllers do not map entities.
@@ -155,7 +157,7 @@ Story SDDs own their business-criterion coverage.
 | Not applicable: layer boundaries. | Components and data. | Check project references and the solution build. |
 | Not applicable: mapping and validation. | Contracts and access control. | Check mapper and request tests. Compare length rules with storage. |
 | Not applicable: access and errors. | Contracts and access control. | Check policy, auth-context, and exception middleware tests. |
-| Not applicable: persistence behavior. | Components and data. | Use PostgreSQL checks for transactions, constraints, and migrations. |
+| Not applicable: persistence behavior. | Components and data. | Use manual PostgreSQL checks as needed for transactions, constraints, and migrations. |
 
 ### Test conventions
 
@@ -166,6 +168,7 @@ Story SDDs own their business-criterion coverage.
 - Test names use `Method_OnCondition_DoesThat`. Test bodies use Arrange, Act, and Assert sections.
 - Controller unit tests do not prove the complete HTTP pipeline.
 - In-memory tests do not prove PostgreSQL transactions or query translation.
+- Do not add automated PostgreSQL integration tests unless the user approves them in the feature SDD. Record any database behavior that the unit tests do not verify.
 
 ### Sources
 
