@@ -1,0 +1,1103 @@
+# Specification review
+
+- Review state: Paused for gradual user answers.
+- Branch: `docs/record-confirmed-spec-behavior`.
+- Source baseline: `dbf91dc5362c773dc949973d34cbd5185e90e68a`.
+- Scope: The eight existing PRDs and ten existing SDDs in this branch.
+
+This register records confirmed answers, remaining choices, source evidence, and verification limits.
+The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
+The user paused the interview and requested a complete register for later answers.
+The register contains 49 pending questions, including the final approval gate.
+Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
+Every question also accepts a different answer in the user's own words.
+Recommendations are proposals, not selected answers.
+
+The existing specification bodies remain unchanged during this pause.
+Confirmed answers below must replace conflicting retrospective requirements during the next coherent revision.
+Seventeen specifications remain Draft. PRD 0008 remains Approved.
+A confirmed individual decision is not approval of an unwritten document revision.
+This review does not authorize implementation, deployment, database changes, or changes to other branches.
+
+## Index
+
+- [Confirmed answers](#confirmed-answers)
+- [Account access](#account-access)
+- [Role administration](#role-administration)
+- [Catalog management and discovery](#catalog-management-and-discovery)
+- [User discovery and deletion](#user-discovery-and-deletion)
+- [Moderation](#moderation)
+- [Technical design](#technical-design)
+- [Final approval](#final-approval)
+- [Code-established facts and engineering work](#code-established-facts-and-engineering-work)
+- [Verification evidence](#verification-evidence)
+- [Source-question coverage](#source-question-coverage)
+- [SDD risk coverage](#sdd-risk-coverage)
+
+## Confirmed answers
+
+| ID | Confirmed target | Current implementation difference |
+|---|---|---|
+| DEC-01 | Specifications describe target behavior and identify current implementation gaps. | Existing documents mainly describe inspected behavior. Their status alone must not change the meaning of requirements. |
+| DEC-02 | Ordinary User directory results contain only account ID, username, and creation time. User search matches usernames only. | The current response also contains email, roles, ban status, and deletion status. Search also matches email. |
+| DEC-02a | Email, roles, account statuses, service filters, and deleted-account discovery are restricted to Moderator and Admin. | One shared endpoint currently allows these fields and capabilities for every recognized role. Ordinary page controls are not service filters. |
+| DEC-03 | Logout ends the current session only. Reuse of a rotated refresh token ends all account sessions. | Both paths currently revoke refresh credentials without the required access-token invalidation. |
+| DEC-03a | Requests authenticated after termination completes must fail. Requests already executing are not cancelled. | The access validator checks the account stamp, but not persisted session revocation. |
+| DEC-04 | Password recovery delivers a link by email. Passwords and reset tokens must never enter logs. | Recovery currently logs the raw token instead of delivering email. Request logging can expose current and new passwords. |
+| DEC-05 | Keep five active sessions, a 15-minute access-token lifetime, and a seven-day refresh-token lifetime. | The current cap counts active refresh records. Logical session identity is absent. Rotation creates a fresh seven-day expiry. |
+| DEC-05a | Keep a 15-minute lockout after five failed password attempts and a one-hour recovery-token lifetime. | Real Identity and HTTP enforcement still need integration verification. |
+| DEC-06 | Use one password policy: 8–128 characters, uppercase, lowercase, digit, and special character. Never truncate passwords. | Registration and login lack the same upper bound. Password change and reset already limit their password fields to 128 characters. |
+
+The answer about email confirmation was an instruction to pause and record questions.
+It did not select a confirmation policy. AUTH-01 therefore remains open.
+DEC-02 does not authorize anonymous directory access or define public profiles.
+DEC-03 does not independently decide ban, deletion, password-change, or password-reset session effects.
+
+### Confirmed-answer sources
+
+- [UsersService](../src/Unrolld.Business/Services/UsersService.cs), lines 22–80; [UserMapper](../src/Unrolld.Business/Mappers/UserMapper.cs), lines 8–16.
+- [UsersController](../src/Unrolld.Api/Controllers/UsersController.cs), lines 10–26.
+- [AuthService](../src/Unrolld.Business/Services/AuthService.cs), lines 96–151, 174–229, and 249–319.
+- [Bearer validation](../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs), lines 12–29.
+- [Recovery notifier](../src/Unrolld.Business/Services/ConsoleNotificationService.cs), lines 6–11.
+- [Request logging](../src/Unrolld.Api/Middleware/RequestLoggingMiddleware.cs), lines 14–94.
+- [JWT defaults](../src/Unrolld.Business/Configuration/JwtSettings.cs), lines 10–12.
+- [Identity settings](../src/Unrolld.Data/ServiceCollectionExtensions.cs), lines 20–37.
+- [Registration model](../src/Unrolld.Business/Models/Auth/RegisterRequest.cs), lines 7–17; [Password-change model](../src/Unrolld.Business/Models/Auth/ChangePasswordRequest.cs), lines 7–13.
+
+## Account access
+
+All questions in this section remain open. They affect PRD 0001 and SDD 0002.
+The confirmed lifetimes, session count, recovery channel, and password policy must not be asked again.
+
+### AUTH-01 — When must users confirm their email?
+
+**Current evidence:** Registration, login, and recovery have no separate confirmation flow. See AuthService, lines 30–94 and 174–203.
+
+**Choices:**
+
+- A: Require confirmation before first login and product access. Recovery requires a confirmed address.
+- B: Permit product access before confirmation. Require confirmation before recovery.
+- C: Do not require separate confirmation. An emailed recovery link establishes control for that reset.
+
+**Recommendation:** A if verified addresses are a product prerequisite; otherwise C avoids an incomplete separate confirmation journey.
+A or B also requires confirmation delivery, resend behavior, expiry, and existing-account treatment in the target design.
+
+**Answer:** Not supplied.
+
+### AUTH-02 — Which restricted accounts can recover a password?
+
+**Current evidence:** Recovery does not check deletion, bans, or lockout. Deletion replaces the email address. See AuthService, lines 174–203.
+
+**Choices:**
+
+- A: Reject deleted accounts. Permit banned accounts to change passwords without lifting their bans.
+- B: Reject recovery for both deleted and banned accounts.
+
+**Recommendation:** A. A password reset must not reactivate a deleted account or remove a moderation ban.
+The ordinary response must not expose eligibility. Delivery details also depend on AUTH-01 and AUTH-06.
+
+**Answer:** Not supplied.
+
+### AUTH-03 — Does successful recovery clear failed-password lockout?
+
+**Current evidence:** Reset has no explicit lockout-clearing step. Moderation and deletion also use Identity lockout. See AuthService, lines 184–203.
+
+**Choices:**
+
+- A: Clear failed-password lockout and its counter, but never clear a ban or deletion restriction.
+- B: Preserve failed-password lockout until its normal end.
+
+**Recommendation:** A, with independent account restriction checks. A shared lockout field must not permit recovery to lift unrelated restrictions.
+
+**Answer:** Not supplied.
+
+### AUTH-04 — Which sessions end after password change or reset?
+
+**Current evidence:** Both operations revoke active refresh records. Real Identity access-token effects need separate verification. See AuthService, lines 184–229.
+
+**Choices:**
+
+- A: Both operations end all sessions, including the current session. The user signs in again.
+- B: Reset ends all sessions. Authenticated password change preserves the current session and ends the others.
+
+**Recommendation:** A for the simplest explicit security contract.
+Next-request rejection can use the boundary in DEC-03a; already executing requests remain unaffected.
+
+**Answer:** Not supplied.
+
+### AUTH-05 — What registration failures may disclose account existence?
+
+**Current evidence:** Registration returns distinct duplicate-username and duplicate-email conflicts. See AuthService, lines 39–52.
+
+**Choices:**
+
+- A: Keep explicit username availability, but do not disclose whether an email already belongs to an account.
+- B: Keep separate duplicate-username and duplicate-email errors.
+- C: Use a generic registration result for both duplicates.
+
+**Recommendation:** A, consistent with the confirmed removal of ordinary-User email discovery.
+The exact observable success and failure contract must follow this choice; changing only the error text is insufficient.
+
+**Answer:** Not supplied.
+
+### AUTH-06 — What happens when recovery email cannot be sent?
+
+**Current evidence:** The current notifier only logs. Exceptions can produce HTTP 500. See AuthService, lines 174–182, and the recovery notifier.
+
+**Choices:**
+
+- A: Return generic acceptance for all eligible-looking requests. Persist delivery work and retry transient failures without disclosing account existence.
+- B: Use synchronous delivery with a safe failure response. Define how failures avoid disclosing whether an account exists.
+
+**Recommendation:** A if reliable asynchronous delivery belongs in this release. This requires durable delivery state, not a fire-and-forget task.
+Neither choice may expose a token, promise actual mailbox delivery, or log secret material.
+
+**Answer:** Not supplied.
+
+### AUTH-07 — Is there an absolute session lifetime?
+
+**Current evidence:** Each refresh issuance sets a new expiry seven days ahead. No original-session deadline exists. See AuthService, lines 281–308.
+
+**Choices:**
+
+- A: Keep sliding renewal without a separate maximum session age. Expiry, logout, and security operations still end sessions.
+- B: Add an absolute session age; specify its duration and the required sign-in behavior.
+
+**Recommendation:** A unless a separate maximum age is required. The confirmed seven-day credential lifetime does not answer this question.
+
+**Answer:** Not supplied.
+
+### AUTH-08 — How long does old-token reuse trigger account-wide termination?
+
+**Current evidence:** A retained rotated token triggers detection before expiry checks. Cleanup removes expired rotated records. See AuthService, lines 103–131.
+
+**Choices:**
+
+- A: Detect reuse until the original token expires. Then remove its detection record through bounded cleanup.
+- B: Use a longer explicit detection period; specify the period and retained data.
+- C: Detect every historical rotated token without a time limit.
+
+**Recommendation:** A as a bounded starting point. The chosen boundary must explicitly qualify DEC-03.
+Without a boundary, old stolen credentials could repeatedly terminate much later sessions.
+
+**Answer:** Not supplied.
+
+### AUTH-09 — What exactly happens when a sixth session starts?
+
+**Current evidence:** Issuance revokes the oldest active refresh records. It does not guarantee access-token termination. See AuthService, lines 281–311.
+
+**Choices:**
+
+- A: Permit the new session and fully end the oldest logical session, using deterministic ordering when creation times match.
+- B: Reject the new session until the user ends another session.
+- C: Preserve the current renewal-only eviction behavior.
+
+**Recommendation:** A, consistent with the confirmed five-session limit and session-termination model.
+Rotation within one logical session must not count as another session.
+
+**Answer:** Not supplied.
+
+## Role administration
+
+These choices affect PRD 0002 and SDD 0003.
+Admin-only additive assignment and the recognized roles are existing confirmed story boundaries.
+The questions below concern remaining target details, not discovery of the current code.
+
+### ROLE-01 — Is removal or demotion included now?
+
+**Current evidence:** The administrative endpoint only adds roles. Account deletion separately removes all memberships. See AuthService, lines 154–172.
+
+**Choices:**
+
+- A: Keep this story additive. Role removal and demotion require a separate story.
+- B: Include removal and demotion in this target, with additional last-Admin, self-demotion, audit, and access-revocation rules.
+
+**Recommendation:** A to preserve the confirmed additive boundary.
+
+**Answer:** Not supplied.
+
+### ROLE-02 — When do newly assigned permissions take effect?
+
+**Current evidence:** Assignment does not issue credentials. New login or renewal reads current memberships. See AuthService, lines 154–172 and 249–265.
+
+**Choices:**
+
+- A: New permissions appear after login or session renewal. Existing access claims remain unchanged.
+- B: New permissions apply to the next authenticated request without login or renewal.
+
+**Recommendation:** A for additive assignment. DEC-03 session revocation does not require live role changes in existing tokens.
+
+**Answer:** Not supplied.
+
+### ROLE-03 — May an Admin add lower roles to their own account?
+
+**Current evidence:** There is no self-assignment check. Assigning an existing role produces a conflict. See AuthService, lines 154–172.
+
+**Choices:**
+
+- A: Permit self-assignment of a missing lower role. Existing membership remains a conflict.
+- B: Reject all self-assignment.
+
+**Recommendation:** A. An Admin adding User or Moderator does not increase that Admin's existing effective permissions.
+
+**Answer:** Not supplied.
+
+### ROLE-04 — May staff assign roles to deleted accounts?
+
+**Current evidence:** Assignment does not check DeletedAt. Deleted rows remain searchable by their replacement usernames. See AuthService, lines 154–172.
+
+**Choices:**
+
+- A: Reject assignment to deleted accounts.
+- B: Permit it, but require independent restrictions that prevent account reactivation.
+
+**Recommendation:** A. This closes a cross-feature state gap without adding restoration.
+
+**Answer:** Not supplied.
+
+### ROLE-05 — Are role names case-sensitive?
+
+**Current evidence:** The allowlist accepts exactly Admin, Moderator, and User. It does not trim or normalize names. See AuthService, lines 159–161.
+
+**Choices:**
+
+- A: Keep exact role names and reject other casing or added spaces.
+- B: Accept case-insensitive names and normalize them to canonical names. Specify whether surrounding spaces are accepted.
+
+**Recommendation:** A for compatibility with the existing contract.
+
+**Answer:** Not supplied.
+
+### ROLE-06 — Are role notices and administrative audit required?
+
+**Current evidence:** Assignment sends no user notification and records no dedicated durable role-change audit. See AuthService, lines 154–172.
+
+**Choices:**
+
+- A: Require an administrative audit. Keep user notifications outside this story.
+- B: Require both an administrative audit and a user notification.
+- C: Keep both outside this story and retain only operational logs.
+
+**Recommendation:** A. Audit and notification are different requirements; Debug request logs do not replace an administrative audit.
+
+**Answer:** Not supplied.
+
+## Catalog management and discovery
+
+These choices affect PRDs 0003–0004 and SDDs 0004–0005.
+Recognized-role create, edit, and read permissions and Admin-only permanent deletion were already confirmed.
+The separate soft-deletion story must precede reviews. This register does not merge that story or change its approval state.
+
+### CAT-01 — What outcome and editorial model should the catalog support?
+
+**Current evidence:** Recognized roles can immediately create or change any entry. There is no owner or publication queue. See GameSystemService, lines 40–72.
+
+**Choices:**
+
+- A: A shared TTRPG-system reference that helps users identify and choose systems. Contributors correct entries; staff resolve disputes.
+- B: A reference with staff approval before publication. This changes previously confirmed immediate-edit behavior and needs explicit approval of that change.
+
+**Recommendation:** A, retaining the confirmed create and edit permissions.
+Responsibility for disputes does not silently restrict ordinary users' editing rights.
+
+**Answer:** Not supplied.
+
+### CAT-02 — Which systems and variants belong in the catalog?
+
+**Current evidence:** The model contains name, description, cover reference, ID, and creation time. It has no edition or approval structure.
+
+**Choices:**
+
+- A: Include published systems, separate editions, variants, and homebrew when the description distinguishes the entry.
+- B: Include published systems and editions only. Exclude variants and homebrew.
+- C: Keep eligibility rules outside this release and enforce only the confirmed field requirements.
+
+**Recommendation:** A for a community reference, subject to CAT-01. More detailed content restrictions require the user's exact rule.
+
+**Answer:** Not supplied.
+
+### CAT-03 — Who handles incorrect or duplicate entries?
+
+**Current evidence:** Duplicate names are accepted. Any recognized role can edit; only Admin can permanently delete. No resolution workflow exists.
+
+**Choices:**
+
+- A: Contributors correct details; staff resolve disputes and accidental duplicates. Distinct editions may share names. No automatic merge is required.
+- B: Add a formal report and resolution workflow. Specify the responsible role and observable outcomes.
+
+**Recommendation:** A. Preserve the already confirmed duplicate-name acceptance unless the user explicitly replaces that rule.
+
+**Answer:** Not supplied.
+
+### CAT-04 — How is catalog success measured?
+
+**Current evidence:** Tests cover selected catalog behaviors. No product analytics or business KPI exists in these contracts.
+
+**Choices:**
+
+- A: Use observable creation, correction, lookup, and discovery acceptance criteria. Product analytics is outside this release.
+- B: Include product analytics. Specify events, reporting responsibility, measurement period, and any numerical targets.
+
+**Recommendation:** A without invented numerical KPIs. This answers the repeated management and discovery measure questions together.
+
+**Answer:** Not supplied.
+
+### CAT-05 — What terminology is required for users?
+
+**Current evidence:** The technical term is GameSystem and the route is api/game-systems. No catalog presentation layer chooses user-facing terms.
+
+**Choices:**
+
+- A: Use “Ігрові системи” in the Ukrainian interface. Campaigns and sessions are not catalog systems.
+- B: Keep these stories API-only. User-interface terminology is outside their scope.
+
+**Recommendation:** A if interface behavior belongs in the target; otherwise B.
+Technical identifiers remain unchanged under either choice.
+
+**Answer:** Not supplied.
+
+### CAT-06 — What should the empty-result interface show?
+
+**Current evidence:** A no-match query succeeds with an empty list and zero totals. The catalog UI is not implemented.
+
+**Choices:**
+
+- A: Distinguish an empty catalog from no search matches. Offer clear-search and an add-system action when the user can create entries.
+- B: Specify only the existing API result. Interface presentation is outside this story.
+
+**Recommendation:** A if CAT-05 selects interface scope. No empty-state text or screen is implied to exist already.
+
+**Answer:** Not supplied.
+
+## User discovery and deletion
+
+Directory fields, ordinary search, privileged filters, and deleted-account visibility are already answered by DEC-02 and DEC-02a.
+These questions affect PRDs 0005–0006 and SDDs 0006–0007.
+
+### USER-01 — Is deletion an access-disabling scrub or a broader erasure process?
+
+**Current evidence:** Deletion retains the account ID and linked records while replacing selected account details. See UsersService, lines 83–118.
+
+**Choices:**
+
+- A: Define administrative access shutdown and an exact account scrub. Treat full erasure, logs, backups, and legal review as separate work.
+- B: Include broader data removal and retention in this story. Define the affected data classes and systems before approval.
+
+**Recommendation:** A as a bounded operation, without a claim of anonymity or legal compliance.
+Staff-only discovery does not independently establish retention rights or periods.
+
+**Answer:** Not supplied.
+
+### USER-02 — Which retention periods or additional removals are required?
+
+**Current evidence:** This deletion service specifies no retention period. Linked history and inherited Identity records are not fully purged by it.
+
+**Choices:**
+
+- A: No new retention schedule in this release. Record retained data accurately and require a separate retention and erasure specification.
+- B: Define periods and treatment for each retained data class, including history, Identity material, logs, backups, and later reviews.
+
+**Recommendation:** A if USER-01 selects a bounded scrub.
+B requires actual periods and responsible owners; no default period can be inferred from code.
+
+**Answer:** Not supplied.
+
+### USER-03 — May an Admin delete another Admin?
+
+**Current evidence:** The service rejects self-deletion, missing targets, and repeated deletion. It has no last-Admin safeguard or stored deletion actor.
+
+**Choices:**
+
+- A: Permit peer-Admin deletion, but preserve working administrative access under concurrent operations and record the actor.
+- B: Permit deletion only of lower-ranked accounts.
+- C: Preserve peer-Admin deletion without an additional administrative safeguard.
+
+**Recommendation:** A if peer administration is needed; otherwise B.
+The moderation hierarchy must not silently become the deletion policy.
+
+**Answer:** Not supplied.
+
+### USER-04 — Are self-service deletion or restoration included?
+
+**Current evidence:** Self-deletion is rejected. No account restoration endpoint exists. See UsersController, lines 21–27, and UsersService, lines 86–95.
+
+**Choices:**
+
+- A: Keep both outside this administrative-deletion story.
+- B: Add one or both, then define identity checks, data treatment, access effects, and restored capabilities.
+
+**Recommendation:** A. The absence of a restore endpoint does not prove that other current operations cannot weaken deletion restrictions.
+
+**Answer:** Not supplied.
+
+### USER-05 — Are separate public profiles included?
+
+**Current evidence:** The existing endpoint is an account directory. It has no profile editing, nickname, avatar, links, or separate detail action.
+
+**Choices:**
+
+- A: Keep public profiles in their separate backlog story. Apply DEC-02 to this directory without adding profile features.
+- B: Include profiles now, then define their fields, editing rights, visibility, and relationship to account deletion.
+
+**Recommendation:** A. No anonymous access follows from the word “public”.
+
+**Answer:** Not supplied.
+
+## Moderation
+
+These choices affect PRD 0007 and SDD 0008, with deletion and account-access dependencies.
+The code already establishes the current role hierarchy and ordinary sequential ban and lift behavior.
+
+### MOD-01 — May ban or lift actions target deleted accounts?
+
+**Current evidence:** Neither action checks DeletedAt. A lift clears deletion's shared lockout; a temporary ban can replace its permanent end.
+See BansService, lines 44–80 and 90–110.
+
+**Choices:**
+
+- A: Reject both actions for deleted accounts.
+- B: Permit history changes without changing the independent restriction on deleted-account use.
+
+**Recommendation:** A. This is a sequential state problem, not only a possible concurrency problem.
+
+**Answer:** Not supplied.
+
+### MOD-02 — What access cutoff must bans and deletion provide?
+
+**Current evidence:** Ban updates the security stamp and revokes active refresh records. Deletion uses Identity password removal and refresh revocation.
+Concurrent issuance is not independently gated by ban or deletion in the refresh method.
+
+**Choices:**
+
+- A: After completion, reject subsequent login, renewal, and authentication for the restricted account. Do not cancel requests already executing.
+- B: Require a different explicit cutoff or delay; specify its boundary.
+
+**Recommendation:** A, using the boundary already selected for logout and reuse.
+This recommendation is not a confirmed extension of DEC-03.
+
+**Answer:** Not supplied.
+
+### MOD-03 — What result must overlapping restriction changes guarantee?
+
+**Current evidence:** Ban and lift use transactions, but do not explicitly serialize account transitions. The active-ban index is not unique.
+
+**Choices:**
+
+- A: Serialize conflicting transitions for one account. Keep one authoritative active restriction and a defined conflict or retry result.
+- B: Retain the current absence of a single-active-ban guarantee and expose operation conflicts as documented limitations.
+
+**Recommendation:** A. The design must include ban, lift, deletion, role changes, issuance, and failed-password lockout interactions.
+Actual provider race outcomes remain a verification task, not something the user must guess.
+
+**Answer:** Not supplied.
+
+### MOD-04 — What attribution and access should moderation history provide?
+
+**Current evidence:** Stored history has actor IDs, but responses resolve current actor emails. Staff history reads are not restricted by target rank.
+See UserBan, lines 14–19, and UserBanMapper, lines 8–20.
+
+**Choices:**
+
+- A: Staff can read history across target ranks. Return stable actor IDs and current display details; do not preserve old email snapshots automatically.
+- B: Keep current-email-only presentation and the current staff-wide history access.
+- C: Require immutable personal-detail snapshots or restrict history by rank. Specify fields, access, and retention.
+
+**Recommendation:** A. Stable internal attribution does not require indefinite copies of old personal data.
+USER-02 separately governs retention.
+
+**Answer:** Not supplied.
+
+### MOD-05 — What feedback should a banned user receive during login?
+
+**Current evidence:** A correct password permits ban or lockout details. A wrong password gets generic failure. See AuthService, lines 62–88.
+
+**Choices:**
+
+- A: Keep the current correct-password-only explanation, with explicit throttling and the documented password-correctness distinction.
+- B: Use generic login failure and provide ban details through a separate safe channel. Specify that channel before treating it as complete.
+
+**Recommendation:** A for the existing owner-feedback journey unless hiding password correctness is the higher product priority.
+B changes that journey and requires a real replacement channel, not only generic text.
+
+**Answer:** Not supplied.
+
+### MOD-06 — Are appeals or broader moderation policy included?
+
+**Current evidence:** The implementation supports restrictions and history, not appeals, a conduct policy, or history erasure.
+
+**Choices:**
+
+- A: Keep this target limited to ban, lift, expiry, access effects, and authorized history. Appeals and broader policy require separate work.
+- B: Include additional policy or appeals now; specify actors, reasons, review outcomes, disclosure, and retention.
+
+**Recommendation:** A. This closes broad future-policy questions at scope level without inventing conduct rules or retention periods.
+
+**Answer:** Not supplied.
+
+## Technical design
+
+The following are material SDD choices, not requests to reproduce code facts or approve missing tests as successful.
+Existing stack and standards remain the starting point. No proposal below authorizes implementation.
+
+### TECH-01 — What mechanism enforces current-session termination?
+
+**Current evidence:** JWTs contain account identity, stamp, and token ID, but no persisted logical-session binding. The validator only checks account stamp.
+
+**Choices:**
+
+- A: Keep PostgreSQL, EF Core, Identity, and JWT. Add persisted logical sessions and a stable sid claim; validate committed session state per request.
+- B: Use a different revocation design that meets current-session logout and account-wide reuse termination without weakening either guarantee.
+
+**Recommendation:** A without a new external cache service.
+A positive cache or lagging replica must not contradict DEC-03a.
+
+**Answer:** Not supplied.
+
+### TECH-02 — What is the logout request contract?
+
+**Current evidence:** POST api/auth/revoke accepts a refresh token for any owned active session. See AuthService, lines 136–151.
+
+**Choices:**
+
+- A: Keep the route, but select the current session from the authenticated token. No refresh-token body is needed.
+- B: Keep the refresh-token body, but require it to belong to the current authenticated session.
+
+**Recommendation:** A after TECH-01. Neither choice permits logout to select another owned session by mistake.
+Repeated requests with an already-invalid bearer need not become anonymous successful requests.
+
+**Answer:** Not supplied.
+
+### TECH-03 — How do existing sessions migrate to the new contract?
+
+**Current evidence:** Existing JWTs have no sid. Their refresh records have no logical-session relationship.
+
+**Choices:**
+
+- A: Require one-time sign-in again when the session-aware contract ships. Reject old credentials without the new binding.
+- B: Define a time-limited compatibility window and state precisely which termination guarantees apply during that window.
+
+**Recommendation:** A. A silent legacy fallback would weaken the confirmed immediate-termination target.
+Any existing passwords outside DEC-06 need an explicit operational migration assessment; no truncation or hidden password-policy exception is permitted.
+
+**Answer:** Not supplied.
+
+### TECH-04 — How are concurrent account transitions coordinated?
+
+**Current evidence:** Refresh checks activity before its transaction. Multiple issuance and restriction paths can overlap.
+
+**Choices:**
+
+- A: Use EF concurrency state and bounded retries to serialize account-level changes, then prove the required invariants with PostgreSQL tests.
+- B: Approve a narrowly scoped PostgreSQL locking design, including any explicit exception to the handwritten-SQL restriction.
+
+**Recommendation:** A as the standards-compatible starting point, subject to actual provider tests.
+The design must commit replay revocation before returning its failure response; throwing inside a rollback boundary must not undo termination.
+
+**Answer:** Not supplied.
+
+### TECH-05 — How are ordinary and privileged directory contracts separated?
+
+**Current evidence:** One request, response, and route expose all directory capabilities. DEC-02 already fixes the required audience boundaries.
+
+**Choices:**
+
+- A: Keep an ordinary typed contract and add a separate Moderator/Admin contract. Reject attempts to use protected filters or sorts with HTTP 403.
+- B: Keep one route with server-selected role-aware responses. Reject protected capabilities with HTTP 403.
+- C: Select a different explicit route or failure contract. Protected inputs must never silently filter ordinary results or totals.
+
+**Recommendation:** A. Ordinary sorting must use visible fields, not email.
+The privileged search capabilities can retain existing email search; the username-only restriction applies to ordinary User search.
+
+**Answer:** Not supplied.
+
+### TECH-06 — Do catalog writes detect conflicting edits?
+
+**Current evidence:** GameSystem has no concurrency version. Updates replace all editable details; concurrent results have no defined conflict contract.
+
+**Choices:**
+
+- A: Reject stale edits and deletes with an explicit version-conflict result. Preserve the confirmed full-replacement meaning for successful updates.
+- B: Accept overwrites without a version contract and document the provider-dependent conflict limits.
+
+**Recommendation:** A for collaborative editing, subject to CAT-01.
+A chosen version contract is an implementation gap, not a description of an existing version field.
+
+**Answer:** Not supplied.
+
+### TECH-07 — Must list totals and page items share a snapshot?
+
+**Current evidence:** Count and item reads are separate. User results can also require a later ban lookup. Offset pages can move during writes.
+
+**Choices:**
+
+- A: Permit non-snapshot lists. Define ordering for unchanged data and document that concurrent writes can change totals and page membership.
+- B: Require one consistent result snapshot, then define its lifetime and navigation guarantees.
+
+**Recommendation:** A unless stable traversal is a real requirement. This does not weaken session or account-state security barriers.
+A stable ID tie-breaker alone does not provide snapshot pagination.
+
+**Answer:** Not supplied.
+
+### TECH-08 — What search, sort, and time semantics are portable guarantees?
+
+**Current evidence:** Searches lowercase strings without trimming. Null, UUID, and Unicode behavior depends on PostgreSQL and collation.
+Ban filtering and response mapping can evaluate expiry at different times.
+
+**Choices:**
+
+- A: Retain current search and spacing semantics. Define PostgreSQL as authoritative and use one evaluation time per response for ban status.
+- B: Require a specified locale-independent search, explicit null ordering, or another time contract. State the exact behavior required.
+
+**Recommendation:** A, with real PostgreSQL checks. Do not claim universal Unicode equivalence from ASCII InMemory tests.
+
+**Answer:** Not supplied.
+
+### TECH-09 — What uniform input-validation contract is required?
+
+**Current evidence:** NUL protection covers only user Search and Role. SortDirection lacks explicit enum validation. Some request limits differ from storage.
+
+**Choices:**
+
+- A: Reject invalid enum values, NUL text, and overlong mapped fields with validation errors before persistence. Preserve unchanged valid-input semantics.
+- B: Retain the specific current gaps as accepted limitations; identify each exception explicitly.
+
+**Recommendation:** A, including storage-aligned email limits and positive startup validation for lifetimes and session count.
+Catalog cover-address format remains the confirmed existing non-goal unless CAT-02 explicitly adds a new content rule.
+
+**Answer:** Not supplied.
+
+### TECH-10 — Do all errors use one public envelope?
+
+**Current evidence:** Business exceptions, bearer failures, automatic model validation, controller results, and rate-limit failures use different paths.
+The error helper does not establish a universal problem content type.
+
+**Choices:**
+
+- A: Standardize errors, validation, authentication, and HTTP 429 on an explicit problem response with trace ID and no internal details.
+- B: Preserve distinct existing response paths. Specify each shape, content type, and status without claiming uniformity.
+
+**Recommendation:** A if clients need one contract. Preserve the existing meaningful status distinctions.
+Actual response serialization must be verified through HTTP, not direct controller calls.
+
+**Answer:** Not supplied.
+
+### TECH-11 — How much request and response data may logs contain?
+
+**Current evidence:** Information logs contain raw queries. Debug logs can contain bodies; responses are buffered even without Debug logging.
+DEC-04 already prohibits password and reset-token logging in every environment.
+
+**Choices:**
+
+- A: Use metadata-only HTTP logging for all routes: method, safe route, status, elapsed time, and trace ID.
+- B: Use metadata-only auth logging. Permit a bounded allowlist of non-auth fields, with explicit privacy, access, and retention rules.
+
+**Recommendation:** A as the smallest safe default. This is not a request to permit secret logging.
+Both choices must protect application, proxy, notification, exception, and analytics paths.
+
+**Answer:** Not supplied.
+
+### TECH-12 — Which email and reset-page contract completes recovery?
+
+**Current evidence:** INotificationService exists, but its registered implementation only logs. No complete recovery page or email transport is configured here.
+
+**Choices:**
+
+- A: Keep the notification interface. Configure an email adapter and a trusted HTTPS reset page; use the delivery guarantees selected in AUTH-06.
+- B: Select a different concrete delivery architecture that still emails the link and meets DEC-04.
+
+**Recommendation:** A. Specify the sender/provider, trusted reset-page origin, and token transport before approving the final design.
+These are configuration identities, not secrets to place in this register.
+The link must not trust an arbitrary request Host or leak tokens into URLs recorded by infrastructure.
+
+**Answer:** Not supplied.
+
+### TECH-13 — What are the authentication deployment prerequisites?
+
+**Current evidence:** The repository does not establish deployment-wide DataProtection key persistence or trusted reverse-proxy configuration.
+Its auth limiter uses ten requests per minute for each remote IP address, without a queue.
+
+**Choices:**
+
+- A: Require durable DataProtection keys, trusted HTTPS and proxy configuration, protected signing keys, and documented instance and rate-limit assumptions.
+- B: Define another explicit deployment model, including how email links, restarts, scaling, client IPs, and secret handling remain correct.
+
+**Recommendation:** A. Confirm whether the existing ten-per-minute IP limit remains the target and whether it is global across instances.
+No real deployment was inspected; this is a prerequisite decision, not a claim about current production.
+
+**Answer:** Not supplied.
+
+### TECH-14 — How are initial Admin access and schema changes provisioned safely?
+
+**Current evidence:** Startup applies migrations. An existing migration seeds a privileged account with known fixed credentials and no environment guard.
+No credential values are reproduced in this register.
+
+**Choices:**
+
+- A: Use an explicit deployment migration step and a separate secret-backed Admin bootstrap. Assess and replace any previously seeded privileged access.
+- B: Retain startup migrations, but replace unsafe privileged seeding with an explicit safe bootstrap and define deployment access controls.
+
+**Recommendation:** A for an auditable deployment boundary.
+Existing migrations must not simply be rewritten as though deployed databases had changed.
+Changing a live account or running a migration requires separate authorization.
+
+**Answer:** Not supplied.
+
+### TECH-15 — Which atomicity and failure guarantees are required?
+
+**Current evidence:** Registration ignores the default-role result. Reset lacks one transaction across password and revocation writes. Cleanup can fail after committed rotation.
+
+**Choices:**
+
+- A: Require atomic account, role, and credential changes; enforce email uniqueness under concurrency. Cleanup cannot withhold a committed successful rotation response.
+- B: Define narrower guarantees and explicit recovery paths for each partial result.
+
+**Recommendation:** A, following existing transaction and validation standards.
+The design must also avoid replacement-username collisions during deletion and map expected write conflicts without exposing internal details.
+This requirement does not claim those failure cases have been reproduced.
+
+**Answer:** Not supplied.
+
+### TECH-16 — Which future verification scope is approved?
+
+**Current evidence:** Existing tests use substituted Identity services, EF InMemory, and direct controller calls.
+SDD 0001 requires explicit approval before automated PostgreSQL integration tests are added.
+
+**Choices:**
+
+- A: Approve planned automated PostgreSQL, real Identity, and complete HTTP tests for the selected target; include delivery-adapter and secret-safe logging checks.
+- B: Keep the existing test scope and define separate manual/provider gates. Record all unverified target guarantees accurately.
+
+**Recommendation:** A for concurrency, transaction, revocation, directory isolation, and recovery contracts.
+This is approval of a planned verification scope, not authorization to implement it during this documentation pause.
+
+**Answer:** Not supplied.
+
+## Final approval
+
+### REVIEW-01 — Approve the identified final specification revision?
+
+**State:** Blocked until the applicable choices are answered and the resulting text is presented.
+
+**Choices:**
+
+- A: Approve the identified PRD and SDD revisions, including explicit current-code gaps and planned verification.
+- B: Request specific changes or keep identified documents Draft.
+
+**Recommendation:** Review actual content, not only a summary or status change.
+Each feature SDD must bind to the exact revised PRD content.
+Target approval is separate from implementation completion, test evidence, and production-release approval.
+PRD 0008's existing approval must remain intact unless its requirements are explicitly revised.
+The planned, missing ratings SDD 0011 is not an existing document in this review scope.
+
+**Answer:** Not supplied.
+
+## Code-established facts and engineering work
+
+These findings are not questions about what the code currently does.
+They remain visible even after all policy choices have answers.
+
+| ID | Established fact or required follow-up | Source or related choice |
+|---|---|---|
+| FACT-01 | Current catalog deletion physically removes a row. Restore and soft deletion are not implemented on this branch. Reviews require a later soft-deletion release. | [GameSystemService](../src/Unrolld.Business/Services/GameSystemService.cs), lines 75–88; [PRD 0008](prd/0008-game-system-ratings-and-reviews.md#business-rules). |
+| FACT-02 | Catalog changes replace all editable fields. Duplicate names and length-valid non-URL cover references are accepted by the current application validation. | [Catalog requests](../src/Unrolld.Business/Models/GameSystem/CreateGameSystemRequest.cs); GameSystemService, lines 40–72. |
+| FACT-03 | Current page defaults are 1 and 20, with sizes 1–100. Unsupported sort fields fail. Blank sorting selects the resource's complete default. | [PagedRequest](../src/Unrolld.Business/Models/Common/PagedRequest.cs); [Query helper](../src/Unrolld.Business/Services/PagedQueryExtensions.cs). |
+| FACT-04 | Current lowercasing, retained spaces, separate reads, and provider-specific ordering are known algorithms, not proof of relational behavior. | TECH-07–TECH-09; [Shared lists SDD](sdd/0009-shared-list-queries.md). |
+| FACT-05 | Deleted account identifiers and linked records remain linkable. Replacement details do not establish irreversible anonymity or full erasure. | UsersService, lines 97–117; USER-01–USER-02. |
+| FACT-06 | Moderation stores actor IDs but displays current emails. Expiry retains history and does not restore revoked sessions. | [UserBanMapper](../src/Unrolld.Business/Mappers/UserBanMapper.cs); [UserBan](../src/Unrolld.Data/Entities/UserBan.cs). |
+| FACT-07 | Controller policies do not automatically authorize future direct business-service callers. The current role-assignment caller is the Admin controller. | [AdminController](../src/Unrolld.Api/Controllers/AdminController.cs); ROLE-02–ROLE-06. |
+| FACT-08 | Auth cancellation parameters, structured operation logs, explicit mappers, transaction coverage, and storage-aligned validation differ from existing standards. | [Standards SDD](sdd/0001-project-standards.md); TECH-09, TECH-11, TECH-15. Keep these as implementation gaps, not silent standards exceptions. |
+| FACT-09 | Session secrets are hashed in storage. The current signing-key guard counts characters, not bytes or entropy. Positive option ranges lack explicit validation. | AuthService, lines 267–319; [Authentication setup](../src/Unrolld.Api/Helpers/AuthenticationExtensions.cs), lines 18–26; TECH-09 and TECH-13. |
+| FACT-10 | Real Identity normalization, cookies, two-factor behavior, reset expiry, token single use, and security-stamp persistence need appropriate verification. | TECH-16; [Account access SDD](sdd/0002-account-access.md#open-questions-and-risks). No new external-login or two-factor story is implied. |
+| FACT-11 | Existing source evidence does not prove live PostgreSQL rollback, race outcomes, HTTP authorization, real email delivery, or production configuration. | TECH-04 and TECH-16. No demonstrated exploit or successful live deployment is claimed. |
+| FACT-12 | The planned ratings SDD link has no target file. Its recorded approved-draft hash cannot reconstruct an unstored draft object locally. | [PRD 0008](prd/0008-game-system-ratings-and-reviews.md). Keep approval provenance distinct from file existence. Neither finding disproves the recorded human approval. |
+
+## Verification evidence
+
+The source audit covered all eight PRDs and ten SDDs against the stated baseline.
+All seven existing feature-SDD PRD blob bindings match their current PRD files.
+The application and test source trees were not changed for this register.
+
+A real project-devenv run on December 2, 2026 executed the following commands:
+
+```sh
+dotnet restore Unrolld.sln
+dotnet test Unrolld.sln --no-restore --logger "trx;LogFilePrefix=spec-register" --results-directory <local-results-directory>
+```
+
+The Business suite passed 99 tests. The API suite passed 42 tests. There were no failures or skipped tests.
+These are unit-test results, not PostgreSQL, complete HTTP, email, or live-system verification.
+The run used .NET SDK 10.0.201 from the project shell.
+The devenv CLI reported version 2.4.0 and a newer version than the locked devenv input.
+No lock update or PostgreSQL service startup was performed.
+
+The original PRD questions and all SDD risk bullets are mapped below.
+A mapping to a confirmed decision does not imply that the corresponding old specification body has already been rewritten.
+## Source-question coverage
+
+Every original product question is mapped below. Repeated questions share one answer.
+Source line numbers refer to the recorded baseline, not a later edited revision.
+
+### PRD 0001
+
+[Source: 0001-account-access.md](prd/0001-account-access.md#open-questions)
+
+| Baseline line | Source question | Disposition |
+|---|---|---|
+| 92 | Which current behavior should become approved product policy? | [DEC-01](#confirmed-answers), [REVIEW-01](#review-01--approve-the-identified-final-specification-revision) |
+| 93 | Which recovery delivery channel and delivery failure experience should users receive? | [DEC-04](#confirmed-answers), [AUTH-06](#auth-06--what-happens-when-recovery-email-cannot-be-sent), [TECH-12](#tech-12--which-email-and-reset-page-contract-completes-recovery) |
+| 94 | Should ending a session immediately end existing access, or only prevent renewal? | [DEC-03](#confirmed-answers), [DEC-03a](#confirmed-answers) |
+| 95 | Which session limit, renewal lifetime, lockout duration, and failed-attempt limit should become product policy? | [DEC-05](#confirmed-answers), [DEC-05a](#confirmed-answers), [AUTH-07](#auth-07--is-there-an-absolute-session-lifetime), [AUTH-09](#auth-09--what-exactly-happens-when-a-sixth-session-starts), [TECH-13](#tech-13--what-are-the-authentication-deployment-prerequisites) |
+| 96 | Should password reset clear an account lockout? | [AUTH-03](#auth-03--does-successful-recovery-clear-failed-password-lockout) |
+| 97 | Should all password operations accept the same password lengths? | [DEC-06](#confirmed-answers) |
+| 98 | Should recovery remain available for banned or deleted accounts? | [AUTH-02](#auth-02--which-restricted-accounts-can-recover-a-password) |
+| 99 | Should users receive confirmation before the product accepts an email address for recovery? | [AUTH-01](#auth-01--when-must-users-confirm-their-email) |
+| 100 | Should the product hide duplicate registration details to reduce account discovery? | [AUTH-05](#auth-05--what-registration-failures-may-disclose-account-existence) |
+
+### PRD 0002
+
+[Source: 0002-role-administration.md](prd/0002-role-administration.md#open-questions)
+
+| Baseline line | Source question | Disposition |
+|---|---|---|
+| 75 | Which current behavior should become approved product policy? | [DEC-01](#confirmed-answers), [REVIEW-01](#review-01--approve-the-identified-final-specification-revision) |
+| 76 | Should role assignment immediately update existing access or require new access? | [ROLE-02](#role-02--when-do-newly-assigned-permissions-take-effect) |
+| 77 | Should administrators gain role removal or demotion capabilities? | [ROLE-01](#role-01--is-removal-or-demotion-included-now) |
+| 78 | Should administrators assign roles to themselves or to deleted accounts? | [ROLE-03](#role-03--may-an-admin-add-lower-roles-to-their-own-account), [ROLE-04](#role-04--may-staff-assign-roles-to-deleted-accounts) |
+| 79 | Should role names accept different letter cases? | [ROLE-05](#role-05--are-role-names-case-sensitive) |
+| 80 | Should users receive notice when an administrator adds a role? | [ROLE-06](#role-06--are-role-notices-and-administrative-audit-required) |
+
+### PRD 0003
+
+[Source: 0003-game-system-management.md](prd/0003-game-system-management.md#open-questions)
+
+| Baseline line | Source question | Disposition |
+|---|---|---|
+| 91 | What broader business outcome should catalog management support? | [CAT-01](#cat-01--what-outcome-and-editorial-model-should-the-catalog-support) |
+| 92 | Which success measures should apply? | [CAT-04](#cat-04--how-is-catalog-success-measured) |
+| 93 | What content rules should apply beyond the observed field limits? | [CAT-02](#cat-02--which-systems-and-variants-belong-in-the-catalog), [TECH-09](#tech-09--what-uniform-input-validation-contract-is-required) |
+| 94 | Who handles incorrect or duplicate catalog entries? | [CAT-03](#cat-03--who-handles-incorrect-or-duplicate-entries) |
+
+### PRD 0004
+
+[Source: 0004-game-system-discovery.md](prd/0004-game-system-discovery.md#open-questions)
+
+| Baseline line | Source question | Disposition |
+|---|---|---|
+| 95 | Which discovery success measures should apply? | [CAT-04](#cat-04--how-is-catalog-success-measured) |
+| 96 | What user-facing terms should distinguish catalog game systems from other game records? | [CAT-05](#cat-05--what-terminology-is-required-for-users) |
+| 97 | What presentation should users receive when a search has no matches? | [CAT-06](#cat-06--what-should-the-empty-result-interface-show) |
+
+### PRD 0005
+
+[Source: 0005-user-discovery.md](prd/0005-user-discovery.md#open-questions)
+
+| Baseline line | Source question | Disposition |
+|---|---|---|
+| 85 | Should ordinary Users continue to see email, roles, and account status? | [DEC-02](#confirmed-answers) |
+| 86 | Should ordinary Users continue to search by email? | [DEC-02](#confirmed-answers) |
+| 87 | Should deleted-account discovery remain available to every recognized role? | [DEC-02a](#confirmed-answers) |
+| 88 | What future disclosure and retention policy should govern these fields? | [DEC-02](#confirmed-answers), [USER-01](#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process), [USER-02](#user-02--which-retention-periods-or-additional-removals-are-required) |
+| 89 | Should discovery later use separate public profile details? | [USER-05](#user-05--are-separate-public-profiles-included) |
+
+### PRD 0006
+
+[Source: 0006-user-deletion.md](prd/0006-user-deletion.md#open-questions)
+
+| Baseline line | Source question | Disposition |
+|---|---|---|
+| 83 | Which retained records need removal, replacement, or a retention period? | [USER-01](#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process), [USER-02](#user-02--which-retention-periods-or-additional-removals-are-required) |
+| 84 | What should a future legal and operational erasure process cover? | [USER-01](#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process), [USER-02](#user-02--which-retention-periods-or-additional-removals-are-required) |
+| 85 | Should an Admin continue to have permission to delete another Admin? | [USER-03](#user-03--may-an-admin-delete-another-admin) |
+| 86 | Should deleted accounts remain discoverable by ordinary Users? | [DEC-02a](#confirmed-answers) |
+| 87 | What access-stop guarantee should a future deletion process provide? | [MOD-02](#mod-02--what-access-cutoff-must-bans-and-deletion-provide) |
+| 88 | Should the product later support self-service deletion or restoration? | [USER-04](#user-04--are-self-service-deletion-or-restoration-included) |
+
+### PRD 0007
+
+[Source: 0007-user-moderation.md](prd/0007-user-moderation.md#open-questions)
+
+| Baseline line | Source question | Disposition |
+|---|---|---|
+| 97 | What future moderation, disclosure, and history-retention policy should apply? | [MOD-04](#mod-04--what-attribution-and-access-should-moderation-history-provide), [MOD-06](#mod-06--are-appeals-or-broader-moderation-policy-included), [USER-02](#user-02--which-retention-periods-or-additional-removals-are-required) |
+| 98 | Should history keep original actor details or continue to show current account details? | [MOD-04](#mod-04--what-attribution-and-access-should-moderation-history-provide) |
+| 99 | Should moderation actions reject deleted accounts? | [MOD-01](#mod-01--may-ban-or-lift-actions-target-deleted-accounts) |
+| 100 | What result should overlapping ban and lift requests guarantee? | [MOD-03](#mod-03--what-result-must-overlapping-restriction-changes-guarantee) |
+| 101 | Should future ban feedback change the current password-verification trade-off? | [MOD-05](#mod-05--what-feedback-should-a-banned-user-receive-during-login) |
+
+## SDD risk coverage
+
+Every bullet from the existing SDD Open questions and risks sections is mapped below.
+Confirmed decisions, remaining choices, known facts, and verification gaps are kept distinct.
+
+### SDD 0001
+
+[Source: 0001-project-standards.md](sdd/0001-project-standards.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 184 | Auth methods lack cancellation parameters and structured operation logs. | [FACT-08](#code-established-facts-and-engineering-work), [TECH-11](#tech-11--how-much-request-and-response-data-may-logs-contain) |
+| 185 | `AuthResponse` uses inline construction. Some auth request limits do not match storage limits. | [FACT-08](#code-established-facts-and-engineering-work), [TECH-09](#tech-09--what-uniform-input-validation-contract-is-required) |
+| 186 | Password reset does not wrap all writes in one transaction. | [TECH-15](#tech-15--which-atomicity-and-failure-guarantees-are-required) |
+| 187 | The production key guard counts characters, not UTF-8 bytes. | [FACT-09](#code-established-facts-and-engineering-work), [TECH-13](#tech-13--what-are-the-authentication-deployment-prerequisites) |
+| 188 | Request masking omits `currentPassword` and `newPassword`. The recovery notifier logs the raw reset token. | [DEC-04](#confirmed-answers), [TECH-11](#tech-11--how-much-request-and-response-data-may-logs-contain) |
+| 189 | The validator rejects a JWT with an old security stamp. It does not stop a request that is already running. | [DEC-03a](#confirmed-answers), [MOD-02](#mod-02--what-access-cutoff-must-bans-and-deletion-provide) |
+| 190 | See account access, role assignment, and user deletion for the source findings and remaining test gaps. | [FACT-10](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 191 | These differences need separate code decisions. This SDD does not silently correct them or approve them. | [REVIEW-01](#review-01--approve-the-identified-final-specification-revision), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+
+### SDD 0002
+
+[Source: 0002-account-access.md](sdd/0002-account-access.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 261 | The notification service logs raw reset tokens at Information level. This exposes recovery credentials to log readers. | [DEC-04](#confirmed-answers) |
+| 262 | RequestLoggingMiddleware matches exact sensitive property names, not `currentPassword` or `newPassword`. | [DEC-04](#confirmed-answers), [TECH-11](#tech-11--how-much-request-and-response-data-may-logs-contain) |
+| 263 | Debug request logging can expose password-change and reset passwords. Development configuration enables Debug logging. | [DEC-04](#confirmed-answers), [TECH-11](#tech-11--how-much-request-and-response-data-may-logs-contain) |
+| 264 | The service has no user-facing recovery delivery. A 200 response does not prove delivery. | [DEC-04](#confirmed-answers), [AUTH-06](#auth-06--what-happens-when-recovery-email-cannot-be-sent), [TECH-12](#tech-12--which-email-and-reset-page-contract-completes-recovery) |
+| 265 | Ordinary revoke, reuse detection, and session-limit eviction do not immediately invalidate access JWTs. | [DEC-03](#confirmed-answers), [AUTH-09](#auth-09--what-exactly-happens-when-a-sixth-session-starts), [TECH-01](#tech-01--what-mechanism-enforces-current-session-termination) |
+| 266 | The reuse error states that all sessions ended, but the code only revokes active refresh records. | [DEC-03](#confirmed-answers) |
+| 267 | The service does not independently reject banned or deleted users during refresh or reset. | [AUTH-02](#auth-02--which-restricted-accounts-can-recover-a-password), [MOD-02](#mod-02--what-access-cutoff-must-bans-and-deletion-provide), [ROLE-04](#role-04--may-staff-assign-roles-to-deleted-accounts) |
+| 268 | The product owner must decide delivery, session termination, lockout, and recovery eligibility policy. | [DEC-03](#confirmed-answers), [DEC-04](#confirmed-answers), [AUTH-01](#auth-01--when-must-users-confirm-their-email), [AUTH-02](#auth-02--which-restricted-accounts-can-recover-a-password), [AUTH-03](#auth-03--does-successful-recovery-clear-failed-password-lockout) |
+| 272 | Registration does not wrap account creation, default-role assignment, and token creation in one transaction. | [TECH-15](#tech-15--which-atomicity-and-failure-guarantees-are-required) |
+| 273 | Registration ignores `AddToRoleAsync` failure and can issue credentials without the expected default role. | [TECH-15](#tech-15--which-atomicity-and-failure-guarantees-are-required) |
+| 274 | Reset can change the password before refresh revocation fails. | [TECH-15](#tech-15--which-atomicity-and-failure-guarantees-are-required) |
+| 275 | Refresh reads token state before its transaction and has no conditional update or record concurrency token. | [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated) |
+| 276 | Concurrent refreshes can defeat single-use expectations. Concurrent issuance can exceed the session limit. | [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated), [AUTH-09](#auth-09--what-exactly-happens-when-a-sixth-session-starts) |
+| 277 | Session-limit eviction has no per-user lock. Equal creation times have no explicit tie-breaker. | [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated), [AUTH-09](#auth-09--what-exactly-happens-when-a-sixth-session-starts) |
+| 278 | Cleanup runs after refresh commit without exception handling. A failure can withhold credentials after the old credential stops working. | [TECH-15](#tech-15--which-atomicity-and-failure-guarantees-are-required) |
+| 279 | Rotated history lasts only until expiry cleanup removes it. No background cleanup appears in this flow. | [AUTH-08](#auth-08--how-long-does-old-token-reuse-trigger-account-wide-termination) |
+| 280 | Email uniqueness lacks a database constraint. Concurrent duplicate-email behavior remains unverified. | [TECH-15](#tech-15--which-atomicity-and-failure-guarantees-are-required), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 284 | Registration accepts passwords above 128 characters. Password change rejects current passwords above 128 characters. | [DEC-06](#confirmed-answers), [TECH-03](#tech-03--how-do-existing-sessions-migrate-to-the-new-contract) |
+| 285 | Email DTOs lack the mapped 256-character maximum. Provider failures can differ from normal validation errors. | [TECH-09](#tech-09--what-uniform-input-validation-contract-is-required) |
+| 286 | AuthServiceTests substitutes Identity managers and uses EF InMemory. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 287 | That fixture suppresses transaction-ignored warnings. It cannot establish PostgreSQL transaction or concurrency behavior. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 288 | Controller tests call actions directly. They do not prove authorization, automatic validation, rate limiting, or middleware integration. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 289 | Real-store security-stamp persistence, JWT rejection, reset-token single use, token expiry, and data-protection key persistence need integration checks. | [FACT-10](#code-established-facts-and-engineering-work), [TECH-13](#tech-13--what-are-the-authentication-deployment-prerequisites), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 290 | `PasswordSignInAsync` can involve framework sign-in behavior. The audit does not establish a cookie-free login contract. | [FACT-10](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 291 | Normalization, lockout counters, and two-factor behavior still need integration checks. | [FACT-10](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+
+### SDD 0003
+
+[Source: 0003-role-administration.md](sdd/0003-role-administration.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 148 | The product owner must decide whether assignment should immediately change existing access. | [ROLE-02](#role-02--when-do-newly-assigned-permissions-take-effect) |
+| 149 | Removal, demotion, self-assignment restrictions, deleted-account restrictions, and user notices remain product questions. | [ROLE-01](#role-01--is-removal-or-demotion-included-now), [ROLE-03](#role-03--may-an-admin-add-lower-roles-to-their-own-account), [ROLE-04](#role-04--may-staff-assign-roles-to-deleted-accounts), [ROLE-06](#role-06--are-role-notices-and-administrative-audit-required) |
+| 150 | The method enforces no caller permissions itself. Other callers must supply an authorized boundary. | [FACT-07](#code-established-facts-and-engineering-work) |
+| 151 | Concurrent requests can pass the membership check together. Identity or database failures can then differ from the ordinary duplicate response. | [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated), [TECH-15](#tech-15--which-atomicity-and-failure-guarantees-are-required) |
+| 152 | The composite membership key prevents duplicate records, but mocked tests do not establish concurrent error behavior. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 153 | AuthServiceTests substitutes `UserManager` and `SignInManager` and uses EF InMemory. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 154 | The assignment success test checks the Identity call, not persisted additive membership or security-stamp behavior. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 155 | AdminControllerTests calls the action directly with a substituted service. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 156 | That test does not establish authorization, model validation, middleware errors, or actual role persistence. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 157 | No dedicated inspected check proves old-JWT behavior after assignment or new-role inclusion after a real refresh. | [ROLE-02](#role-02--when-do-newly-assigned-permissions-take-effect), [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 158 | `AuthService` omits cancellation tokens and operation logging required by the current project standards. | [FACT-08](#code-established-facts-and-engineering-work) |
+| 159 | Identity string identifiers follow the updated standards. The remaining differences do not authorize standards exceptions. | [FACT-08](#code-established-facts-and-engineering-work), [REVIEW-01](#review-01--approve-the-identified-final-specification-revision) |
+
+### SDD 0004
+
+[Source: 0004-game-system-management.md](sdd/0004-game-system-management.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 177 | The PRD leaves broader outcomes, success measures, content rules, and correction responsibilities unresolved. | [CAT-01](#cat-01--what-outcome-and-editorial-model-should-the-catalog-support), [CAT-02](#cat-02--which-systems-and-variants-belong-in-the-catalog), [CAT-03](#cat-03--who-handles-incorrect-or-duplicate-entries), [CAT-04](#cat-04--how-is-catalog-success-measured) |
+| 178 | Draft status does not establish approval for future changes. | [REVIEW-01](#review-01--approve-the-identified-final-specification-revision) |
+| 179 | Physical deletion has no recovery path in this implementation. | [FACT-01](#code-established-facts-and-engineering-work) |
+| 180 | The service permits duplicate names and has no format check for cover image references. It does not assign corrections to a specific role. | [FACT-02](#code-established-facts-and-engineering-work), [CAT-03](#cat-03--who-handles-incorrect-or-duplicate-entries) |
+| 181 | Catalog strings have no null-byte guard. Provider-specific failures remain untested. | [TECH-09](#tech-09--what-uniform-input-validation-contract-is-required), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 182 | No concurrency token or conditional update exists. Concurrent update and delete outcomes lack direct tests. | [TECH-06](#tech-06--do-catalog-writes-detect-conflicting-edits), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 183 | PostgreSQL and live HTTP behavior remain unverified in this task. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+
+### SDD 0005
+
+[Source: 0005-game-system-discovery.md](sdd/0005-game-system-discovery.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 205 | The PRD leaves success measures, user-facing catalog terms, and empty-result presentation unresolved. | [CAT-04](#cat-04--how-is-catalog-success-measured), [CAT-05](#cat-05--what-terminology-is-required-for-users), [CAT-06](#cat-06--what-should-the-empty-result-interface-show) |
+| 206 | Draft status does not establish approval for future behavior changes. | [REVIEW-01](#review-01--approve-the-identified-final-specification-revision) |
+| 207 | PostgreSQL supplies runtime query behavior; InMemory does not verify SQL translation, collation, case folding, or UUID ordering. | [TECH-08](#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 208 | Search input has no null-byte guard. Provider-specific failures remain untested. | [TECH-09](#tech-09--what-uniform-input-validation-contract-is-required), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 209 | Count and page reads use separate queries. Concurrent writes can make their results inconsistent. | [TECH-07](#tech-07--must-list-totals-and-page-items-share-a-snapshot) |
+| 210 | The identifier tie-breaker stabilizes an unchanged result set, not pages across concurrent writes. | [TECH-07](#tech-07--must-list-totals-and-page-items-share-a-snapshot) |
+| 211 | No live HTTP or PostgreSQL verification occurred in this task. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+
+### SDD 0006
+
+[Source: 0006-user-discovery.md](sdd/0006-user-discovery.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 178 | The directory uses the same account fields for all recognized roles. There is no separate public profile response. | [DEC-02](#confirmed-answers), [USER-05](#user-05--are-separate-public-profiles-included) |
+| 179 | Product review must decide which fields users can see or search, and who can request deleted accounts. | [DEC-02](#confirmed-answers), [DEC-02a](#confirmed-answers) |
+| 180 | PostgreSQL collation and Unicode casing can differ from EF InMemory behavior. | [TECH-08](#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 181 | Leading and trailing spaces can prevent otherwise expected matches. | [FACT-04](#code-established-facts-and-engineering-work), [TECH-08](#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees) |
+| 182 | Count, page retrieval, and ban lookup use separate reads. Concurrent writes can change their results. | [TECH-07](#tech-07--must-list-totals-and-page-items-share-a-snapshot) |
+| 183 | The captured ban time does not provide a database snapshot across those reads. | [TECH-07](#tech-07--must-list-totals-and-page-items-share-a-snapshot), [TECH-08](#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees) |
+| 184 | Deleted accounts remain linkable through retained identifiers and deterministic replacement details. | [FACT-05](#code-established-facts-and-engineering-work), [USER-01](#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process), [USER-02](#user-02--which-retention-periods-or-additional-removals-are-required) |
+| 185 | Directory disclosure is current evidence, not an approved privacy policy. | [DEC-02](#confirmed-answers), [REVIEW-01](#review-01--approve-the-identified-final-specification-revision) |
+
+### SDD 0007
+
+[Source: 0007-user-deletion.md](sdd/0007-user-deletion.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 180 | Product review must define future disclosure, retention periods, and any complete erasure process. | [DEC-02a](#confirmed-answers), [USER-01](#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process), [USER-02](#user-02--which-retention-periods-or-additional-removals-are-required) |
+| 181 | Identifier-based replacement preserves linkage. It is not a claim of irreversible anonymity. | [FACT-05](#code-established-facts-and-engineering-work) |
+| 182 | Original personal data can remain in history text, Identity records, issued token contents, logs, and backups. | [USER-01](#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process), [USER-02](#user-02--which-retention-periods-or-additional-removals-are-required), [TECH-11](#tech-11--how-much-request-and-response-data-may-logs-contain) |
+| 183 | Existing directory access permits every recognized role to request deleted accounts. | [DEC-02a](#confirmed-answers) |
+| 184 | The current operation lacks a last-Admin safeguard and a deletion-actor audit field. | [USER-03](#user-03--may-an-admin-delete-another-admin), [ROLE-06](#role-06--are-role-notices-and-administrative-audit-required) |
+| 185 | Real Identity stamp changes and JWT rejection remain integration-test gaps. | [FACT-10](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 186 | Overlapping login, refresh, role, ban, and deletion requests can affect access or retained state. | [MOD-02](#mod-02--what-access-cutoff-must-bans-and-deletion-provide), [MOD-03](#mod-03--what-result-must-overlapping-restriction-changes-guarantee), [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated) |
+| 187 | A ban or lift action can still target a deleted account. Neither action restores the removed password or deletion status. | [MOD-01](#mod-01--may-ban-or-lift-actions-target-deleted-accounts) |
+| 188 | Restoration, self-service deletion, and legal compliance remain outside the implemented operation. | [USER-01](#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process), [USER-04](#user-04--are-self-service-deletion-or-restoration-included) |
+
+### SDD 0008
+
+[Source: 0008-user-moderation.md](sdd/0008-user-moderation.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 283 | Product review must decide future moderation, disclosure, and history-retention policy. | [MOD-04](#mod-04--what-attribution-and-access-should-moderation-history-provide), [MOD-06](#mod-06--are-appeals-or-broader-moderation-policy-included), [USER-02](#user-02--which-retention-periods-or-additional-removals-are-required) |
+| 284 | Each ban and lift uses a transaction. The service does not explicitly lock the target or serialize requests. | [MOD-03](#mod-03--what-result-must-overlapping-restriction-changes-guarantee), [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated) |
+| 285 | The filtered index on `UserId` is not unique. Replacement and lifting select only the latest active row, so duplicate active rows can remain. | [MOD-03](#mod-03--what-result-must-overlapping-restriction-changes-guarantee), [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated) |
+| 286 | With duplicates, lifting can clear Identity lockout while another active ban row remains. | [MOD-03](#mod-03--what-result-must-overlapping-restriction-changes-guarantee) |
+| 287 | Ban, lift, deletion, and role changes can overlap after target and rank checks. | [MOD-03](#mod-03--what-result-must-overlapping-restriction-changes-guarantee), [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated) |
+| 288 | Refresh issuance can overlap token revocation. The refresh method lacks an independent account-state gate. | [MOD-02](#mod-02--what-access-cutoff-must-bans-and-deletion-provide), [TECH-04](#tech-04--how-are-concurrent-account-transitions-coordinated) |
+| 289 | Ban status and Identity lockout can diverge after overlapping operations or separate password-lockout changes. | [MOD-02](#mod-02--what-access-cutoff-must-bans-and-deletion-provide), [MOD-03](#mod-03--what-result-must-overlapping-restriction-changes-guarantee), [AUTH-03](#auth-03--does-successful-recovery-clear-failed-password-lockout) |
+| 290 | The service can target deleted accounts. A lift does not restore their password, roles, or deletion status. | [MOD-01](#mod-01--may-ban-or-lift-actions-target-deleted-accounts) |
+| 291 | Current account emails change history presentation. They do not provide immutable actor attribution. | [MOD-04](#mod-04--what-attribution-and-access-should-moderation-history-provide) |
+| 292 | Nullable end-time order and UTC handling need relational-provider checks. | [TECH-08](#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 293 | An expiry boundary can separate active filtering from `IsActive` response mapping. | [TECH-08](#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees) |
+| 294 | Correct-password ban feedback creates a password-correctness distinction during lockout. | [MOD-05](#mod-05--what-feedback-should-a-banned-user-receive-during-login) |
+| 295 | Real Identity, rollback-on-failure, JWT rejection, and concurrent-request behavior remain verification gaps. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+
+### SDD 0009
+
+[Source: 0009-shared-list-queries.md](sdd/0009-shared-list-queries.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 98 | Count and item queries do not share a snapshot transaction. Concurrent writes can change their relationship. | [TECH-07](#tech-07--must-list-totals-and-page-items-share-a-snapshot) |
+| 99 | Lowercase matching can depend on the database provider and collation. | [TECH-08](#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees) |
+| 100 | Nullable-field and UUID sort behavior can differ between providers. | [TECH-08](#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees) |
+| 101 | NUL validation does not cover all resource fields. | [TECH-09](#tech-09--what-uniform-input-validation-contract-is-required) |
+| 102 | No explicit enum validator protects `SortDirection` inside the helper. | [TECH-09](#tech-09--what-uniform-input-validation-contract-is-required) |
+| 103 | PostgreSQL translation, constraints, and concurrent reads need provider tests. In-memory results do not prove them. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+
+### SDD 0010
+
+[Source: 0010-api-infrastructure.md](sdd/0010-api-infrastructure.md#open-questions-and-risks)
+
+| Baseline line | Source risk | Disposition |
+|---|---|---|
+| 142 | Password fields and recovery tokens can enter logs through the paths above. | [DEC-04](#confirmed-answers), [TECH-11](#tech-11--how-much-request-and-response-data-may-logs-contain) |
+| 143 | Query strings can contain sensitive data. Response buffering has no explicit size limit here. | [TECH-11](#tech-11--how-much-request-and-response-data-may-logs-contain) |
+| 144 | Reverse-proxy address handling can affect the rate-limit partition. This code does not establish a trusted proxy configuration. | [TECH-13](#tech-13--what-are-the-authentication-deployment-prerequisites) |
+| 145 | Role assignment does not update the role claims in existing JWTs. See role administration. | [ROLE-02](#role-02--when-do-newly-assigned-permissions-take-effect) |
+| 146 | Direct controller tests do not exercise middleware, model binding, or authentication. | [FACT-11](#code-established-facts-and-engineering-work), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 147 | Identity-backed stamp behavior, rate limiting, and all error paths need complete HTTP tests. | [FACT-10](#code-established-facts-and-engineering-work), [TECH-13](#tech-13--what-are-the-authentication-deployment-prerequisites), [TECH-16](#tech-16--which-future-verification-scope-is-approved) |
+| 148 | The application has no explicit positive-range validation for the JWT lifetime and session-limit settings. | [TECH-09](#tech-09--what-uniform-input-validation-contract-is-required), [FACT-09](#code-established-facts-and-engineering-work) |

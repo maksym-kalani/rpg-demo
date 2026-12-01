@@ -4,6 +4,8 @@ This board records implementation status, not document approval.
 All migrated PRDs and SDDs are Draft documents.
 Existing tests are evidence sources, not proof that every complete user journey works.
 
+[Specification review](specification-review.md) records confirmed target decisions and questions for gradual answers.
+
 ## Done
 
 | Story | Product requirements | Technical design | Evidence and limits |
