@@ -3,8 +3,8 @@
 - Feature: `game-system-discovery`
 - Status: Draft
 - PRD: [Game system discovery](../prd/0004-game-system-discovery.md)
-- PRD source revision: Draft Git blob `60a59b40fa93507c0b6d83585673230ec41f00af`; not an approved revision.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- PRD source revision: Draft Git blob `dd89e21adf80da797b0a47b133dc24aceeffcfae`; not an approved revision.
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md), all sections; [Management](0004-game-system-management.md), Components and data; [Shared list queries](0009-shared-list-queries.md), shared query contracts; [API infrastructure](0010-api-infrastructure.md), authentication and errors.
 
 ## Context and constraints
@@ -122,7 +122,9 @@ It maps only the materialized page through `ToResponse`.
 | `HasNextPage` | `Page < TotalPages`. |
 | `HasPreviousPage` | `Page > 1`, including empty and beyond-last pages. |
 
+A search with no matches returns HTTP 200 with empty `Items` and `TotalCount` of zero.
 A page beyond the last page has empty `Items` and keeps `TotalCount`.
+The API does not define a product UI for either result.
 [PagedResponse](../../src/Unrolld.Business/Models/Common/PagedResponse.cs) defines the derived metadata.
 The [shared list query SDD](0009-shared-list-queries.md) owns the common implementation and its consistency limits.
 

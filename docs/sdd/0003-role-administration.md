@@ -3,8 +3,8 @@
 - Feature: `role-administration`
 - Status: Draft
 - PRD: [Role administration](../prd/0002-role-administration.md)
-- PRD source revision: Draft Git blob `6e577bafafce5cac860b4289bee895a7e80de0da`; not an approved revision.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- PRD source revision: Draft Git blob `9794f0e0f6e0e5f627763b97f33bee10d3ec376f`; not an approved revision.
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md); [Account access](0002-account-access.md); [API infrastructure](0010-api-infrastructure.md)
 
 ## Context and constraints
@@ -107,14 +107,14 @@ Direct controller tests do not exercise these policies.
 
 ### Existing and new credentials
 
-Assignment calls `AddToRoleAsync` without an explicit security-stamp update.
-It does not call refresh-token revocation or issue replacement credentials.
-JWT role claims remain fixed after issuance.
+Assignment does not revoke refresh tokens or issue replacement credentials.
+[Identity v10.0.6 `AddToRoleAsync`](https://github.com/dotnet/aspnetcore/blob/v10.0.6/src/Identity/Extensions.Core/src/UserManager.cs#L1307-L1336) adds the membership and saves the account without changing the security stamp.
 The validation callback compares the security stamp but does not reload current roles into existing JWTs.
+Assignment alone neither invalidates an existing JWT nor changes its role claims.
 
 `GenerateAccessTokenAsync` reads current memberships with `GetRolesAsync` during new login or refresh.
-New credentials can therefore contain the added role.
-Real Identity stamp behavior during role changes remains unverified by the inspected tests.
+A new JWT includes the added role if that membership is still present.
+The inspected tests do not verify either path through HTTP with the real Identity store.
 The implementation has no role removal or demotion endpoint in this flow.
 
 ## Migration and rollout

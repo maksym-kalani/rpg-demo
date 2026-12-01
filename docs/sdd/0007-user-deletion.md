@@ -3,8 +3,8 @@
 - Feature: `user-deletion`
 - Status: Draft
 - PRD: [User deletion PRD](../prd/0006-user-deletion.md)
-- PRD source revision: Draft Git blob `622ba5d52e3ea6ccb295893c72556e4931246415`; not an approved revision.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- PRD source revision: Draft Git blob `dca1a85ab89e6dd72501f38757f1bd0f718236f9`; not an approved revision.
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md); [API infrastructure](0010-api-infrastructure.md); [User discovery](0006-user-discovery.md); [User moderation](0008-user-moderation.md).
 
 ## Context and constraints
@@ -94,13 +94,12 @@ It sets `RevokedAt` and `RevokeReason.SecurityRevocation`, then saves when it fo
 It does not delete those rows or revoke tokens that another request creates after the selection.
 
 Deletion does not explicitly call `UpdateSecurityStampAsync`.
-It relies on Identity mutations for any security-stamp changes.
-This audit did not verify real Identity store effects or security-stamp rotation.
+[Identity v10.0.6 `RemovePasswordAsync`](https://github.com/dotnet/aspnetcore/blob/v10.0.6/src/Identity/Extensions.Core/src/UserManager.cs#L921-L932) removes the password through [`UpdatePasswordHash`](https://github.com/dotnet/aspnetcore/blob/v10.0.6/src/Identity/Extensions.Core/src/UserManager.cs#L2804-L2821), which changes the security stamp.
 
 [ProblemDetailsJwtBearerEvents.cs](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs), `TokenValidated`, checks the account and token security stamp.
 It does not independently check `DeletedAt` or Identity lockout.
-A changed stamp rejects a previously issued JWT at later validation. The deletion tests do not prove that end-to-end result.
-An already executing request does not undergo retroactive authentication.
+After deletion commits, the next validation rejects a JWT with the old stamp. It does not stop a request that is already running.
+The deletion tests do not verify this behavior with the real store and HTTP pipeline.
 
 [AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs), `RefreshTokenAsync`, checks the stored token state.
 It does not independently reject a deleted, locked, or banned user before issuing replacement tokens.

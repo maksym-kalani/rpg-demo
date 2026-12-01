@@ -84,6 +84,16 @@ As a Moderator or Admin, I want to ban users, lift bans, and inspect ban history
 
 ## Open questions
 
+### Current behavior
+
+Moderators and Admins can read ban history. It shows current email addresses, not the addresses from the time of the action.
+Staff can ban a deleted account or lift its ban if the account has a lower rank.
+Overlapping ban and lift requests have no guaranteed order or result.
+Sign-in shows ban details only after a correct password check.
+See the [user moderation SDD](../sdd/0008-user-moderation.md#open-questions-and-risks) for the source evidence.
+
+### Product decisions
+
 - What future moderation, disclosure, and history-retention policy should apply?
 - Should history keep original actor details or continue to show current account details?
 - Should moderation actions reject deleted accounts?

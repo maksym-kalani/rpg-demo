@@ -3,8 +3,8 @@
 - Feature: `game-system-management`
 - Status: Draft
 - PRD: [Game system management](../prd/0003-game-system-management.md)
-- PRD source revision: Draft Git blob `473e55a8ad328d1bad58a8eb1e9de019b5cfe433`; not an approved revision.
-- Codebase inspected at: `e850f14c1da739f232fc2e5f3c6e4f0addf5b7ef` and the working-tree changes for Admin-only deletion.
+- PRD source revision: Draft Git blob `a87ec1a987b4c1f6e1928fbf93f3e313c276724f`; not an approved revision.
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md), all sections; [Discovery](0005-game-system-discovery.md), Components and data; [API infrastructure](0010-api-infrastructure.md), shared authentication and errors.
 
 ## Context and constraints
@@ -177,7 +177,7 @@ InMemory tests do not verify PostgreSQL constraints, migrations, SQL behavior, o
 - The PRD leaves broader outcomes, success measures, content rules, and correction responsibilities unresolved.
 - Draft status does not establish approval for future changes.
 - Physical deletion has no recovery path in this implementation.
-- Duplicate names and unrestricted cover image reference formats are current behavior, not missing proposed checks.
+- The service permits duplicate names and has no format check for cover image references. It does not assign corrections to a specific role.
 - Catalog strings have no null-byte guard. Provider-specific failures remain untested.
 - No concurrency token or conditional update exists. Concurrent update and delete outcomes lack direct tests.
 - PostgreSQL and live HTTP behavior remain unverified in this task.

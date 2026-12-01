@@ -69,6 +69,17 @@ As an Admin, I want to delete another account so that I can stop its normal use 
 
 ## Open questions
 
+### Current behavior
+
+An Admin can delete another Admin but cannot delete their own account.
+Deletion replaces the username and email address, removes the password and roles, and stops renewal for active sessions.
+The account identifier and linked records remain. All recognized roles can request deleted accounts in the directory.
+Deletion does not stop requests that are already running. The product does not guarantee an immediate cutoff when another request renews access during deletion.
+The product has no self-service deletion, restoration, or complete erasure process.
+See the [user deletion SDD](../sdd/0007-user-deletion.md#refresh-tokens-and-access-limits) for the source evidence.
+
+### Product decisions
+
 - Which retained records need removal, replacement, or a retention period?
 - What should a future legal and operational erasure process cover?
 - Should an Admin continue to have permission to delete another Admin?

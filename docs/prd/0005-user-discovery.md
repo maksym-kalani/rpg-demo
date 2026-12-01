@@ -73,6 +73,15 @@ Here, recognized roles are User, Moderator, and Admin.
 
 ## Open questions
 
+### Current behavior
+
+Ordinary Users can see email addresses, roles, and account status. They can search by email address.
+The directory excludes deleted accounts by default. All recognized roles can request them.
+The product does not have a separate public profile.
+See the [user discovery SDD](../sdd/0006-user-discovery.md#contracts-and-access-control) for the source evidence.
+
+### Product decisions
+
 - Should ordinary Users continue to see email, roles, and account status?
 - Should ordinary Users continue to search by email?
 - Should deleted-account discovery remain available to every recognized role?

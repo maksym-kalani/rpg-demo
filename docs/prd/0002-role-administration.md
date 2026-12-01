@@ -62,6 +62,16 @@ Moderator includes the permissions available through User access checks.
 
 ## Open questions
 
+### Current behavior
+
+- Adding a role does not change access already granted. Signing in again or renewing access uses current roles.
+- An Admin can add a role to their own account or to a deleted account if the account does not already have that role.
+- Role names must match the specified letter case. The product does not remove roles, demote users, or send a notice after assignment.
+
+See the [role administration SDD](../sdd/0003-role-administration.md#contracts-and-access-control) for the source evidence.
+
+### Product decisions
+
 - Which current behavior should become approved product policy?
 - Should role assignment immediately update existing access or require new access?
 - Should administrators gain role removal or demotion capabilities?

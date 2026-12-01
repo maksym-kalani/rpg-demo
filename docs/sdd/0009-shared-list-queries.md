@@ -4,7 +4,7 @@
 - Status: Draft
 - PRD: Not applicable. This shared technical topic supports several business stories.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Standards](0001-project-standards.md), [Catalog discovery](0005-game-system-discovery.md), [User discovery](0006-user-discovery.md), [Moderation](0008-user-moderation.md).
 
 ## Context and constraints
@@ -34,7 +34,7 @@ No new query library or alternative design is selected here.
 - It computes `TotalPages`, `HasNextPage`, and `HasPreviousPage`.
 - An empty result has zero total pages. `HasPreviousPage` depends on the requested page, not the result count.
 - `SortMap<TEntity>` stores allowed expressions, the default field and direction, and the ID tie-breaker.
-- `NoNullByteAttribute` rejects embedded NUL characters. Only the user search and role query fields use it.
+- `NoNullByteAttribute` rejects embedded NUL characters. Only `Search` and `Role` on [UserQueryRequest](../../src/Unrolld.Business/Models/Users/UserQueryRequest.cs) use it.
 
 ## Contracts and access control
 

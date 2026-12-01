@@ -76,6 +76,19 @@ The requirements below record observed behavior and its limits.
 
 ## Open questions
 
+### Current behavior
+
+- Ending a session prevents its renewal. It does not end access that the session already grants.
+- By default, one account can have five active sessions that can renew. Access lasts 15 minutes, and a renewal credential lasts seven days.
+- Five failed password checks can cause a 15-minute lockout. A password reset does not clear that lockout.
+- Registration and sign-in have no explicit password length maximum. Password change and reset limit their password fields to 128 characters.
+- Recovery has no user-facing delivery. It does not require a confirmed email address or explicitly reject banned or deleted accounts.
+- Registration gives different errors for a duplicate username and a duplicate email address.
+
+See the [account access SDD](../sdd/0002-account-access.md#contracts-and-access-control) for the source evidence.
+
+### Product decisions
+
 - Which current behavior should become approved product policy?
 - Which recovery delivery channel and delivery failure experience should users receive?
 - Should ending a session immediately end existing access, or only prevent renewal?

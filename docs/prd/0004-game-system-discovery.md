@@ -84,9 +84,14 @@ A user can browse a page, search by name, change the order, and inspect one entr
 
 ## Open questions
 
+### Current behavior
+
+A search with no matches succeeds and returns an empty list with a total of zero.
+The current implementation does not define what a product page shows for this result.
+See the [discovery SDD](../sdd/0005-game-system-discovery.md#contracts-and-access-control) for the source evidence.
+
+### Product decisions
+
 - Which discovery success measures should apply?
 - What user-facing terms should distinguish catalog game systems from other game records?
 - What presentation should users receive when a search has no matches?
-
-These questions remain unresolved.
-They do not change the current result behavior.

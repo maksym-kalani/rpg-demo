@@ -4,7 +4,7 @@
 - Status: Draft
 - PRD: Not applicable. This document defines shared technical standards, not a business story.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Shared list queries](0009-shared-list-queries.md), [API infrastructure](0010-api-infrastructure.md).
 
 ## Context and constraints
@@ -186,7 +186,8 @@ Story SDDs own their business-criterion coverage.
 - Password reset does not wrap all writes in one transaction.
 - The production key guard counts characters, not UTF-8 bytes.
 - Request masking omits `currentPassword` and `newPassword`. The recovery notifier logs the raw reset token.
-- The current tests do not prove full token rejection after every account-state change.
+- The validator rejects a JWT with an old security stamp. It does not stop a request that is already running.
+- See [account access](0002-account-access.md#jwt-validation), [role assignment](0003-role-administration.md#existing-and-new-credentials), and [user deletion](0007-user-deletion.md#refresh-tokens-and-access-limits) for the source findings and remaining test gaps.
 - These differences need separate code decisions. This SDD does not silently correct them or approve them.
 
 ## Implementation sequence

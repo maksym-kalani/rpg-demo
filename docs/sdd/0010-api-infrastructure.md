@@ -4,7 +4,7 @@
 - Status: Draft
 - PRD: Not applicable. This document groups shared API components.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Standards](0001-project-standards.md), [Account access](0002-account-access.md), [Shared list queries](0009-shared-list-queries.md).
 
 ## Context and constraints
@@ -130,16 +130,22 @@ Story SDDs keep their own criteria and endpoint checks.
 
 These references identify existing tests. They do not assert new execution results.
 
+### OpenAPI dependency
+
+An earlier test run reported NU1903 for `Microsoft.OpenApi` 2.4.1.
+Commit `f550ed2` updated the [API package reference](../../src/Unrolld.Api/Unrolld.Api.csproj) for `Microsoft.AspNetCore.OpenApi` to 10.0.15.
+The inspected local restore graph resolves `Microsoft.OpenApi` to 2.13.0.
+This observation is not a new dependency scan.
+
 ## Open questions and risks
 
 - Password fields and recovery tokens can enter logs through the paths above.
 - Query strings can contain sensitive data. Response buffering has no explicit size limit here.
 - Reverse-proxy address handling can affect the rate-limit partition. This code does not establish a trusted proxy configuration.
-- Existing JWT role claims can remain unchanged after role assignment.
+- Role assignment does not update the role claims in existing JWTs. See [role administration](0003-role-administration.md#existing-and-new-credentials).
 - Direct controller tests do not exercise middleware, model binding, or authentication.
 - Identity-backed stamp behavior, rate limiting, and all error paths need complete HTTP tests.
 - The application has no explicit positive-range validation for the JWT lifetime and session-limit settings.
-- The solution test run reports NU1903 for `Microsoft.OpenApi` 2.4.1. This documentation change does not update dependencies.
 
 ## Implementation sequence
 

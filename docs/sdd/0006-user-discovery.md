@@ -3,8 +3,8 @@
 - Feature: `user-discovery`
 - Status: Draft
 - PRD: [User discovery PRD](../prd/0005-user-discovery.md)
-- PRD source revision: Draft Git blob `67c5d65a17d2efcde99764ecbd88ed14a126fdb2`; not an approved revision.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- PRD source revision: Draft Git blob `2803b64aba5ca1bfb8f556c56057433b2c914b4f`; not an approved revision.
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md); [Shared list queries](0009-shared-list-queries.md); [API infrastructure](0010-api-infrastructure.md); [User deletion](0007-user-deletion.md); [User moderation](0008-user-moderation.md).
 
 ## Context and constraints
@@ -175,7 +175,8 @@ No fresh execution results support this Draft.
 
 ## Open questions and risks
 
-- Product review must decide future email, role, status, and deleted-account disclosure.
+- The directory uses the same account fields for all recognized roles. There is no separate public profile response.
+- Product review must decide which fields users can see or search, and who can request deleted accounts.
 - PostgreSQL collation and Unicode casing can differ from EF InMemory behavior.
 - Leading and trailing spaces can prevent otherwise expected matches.
 - Count, page retrieval, and ban lookup use separate reads. Concurrent writes can change their results.

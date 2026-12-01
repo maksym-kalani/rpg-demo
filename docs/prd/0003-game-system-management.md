@@ -79,10 +79,16 @@ Only an Admin can permanently delete an entry.
 
 ## Open questions
 
+### Current behavior
+
+All recognized roles can correct game system entries. Only an Admin can permanently delete them.
+The product accepts duplicate names and does not check the format of the cover image reference.
+It does not assign responsibility for corrections or duplicates.
+See the [management SDD](../sdd/0004-game-system-management.md#contracts-and-access-control) for the source evidence.
+
+### Product decisions
+
 - What broader business outcome should catalog management support?
 - Which success measures should apply?
 - What content rules should apply beyond the observed field limits?
 - Who handles incorrect or duplicate catalog entries?
-
-These questions remain unresolved.
-They do not add requirements to this Draft.

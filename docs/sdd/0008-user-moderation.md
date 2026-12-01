@@ -3,8 +3,8 @@
 - Feature: `user-moderation`
 - Status: Draft
 - PRD: [User moderation PRD](../prd/0007-user-moderation.md)
-- PRD source revision: Draft Git blob `ba8bca8038229c4ad248b5e88781c36a7a5ef171`; not an approved revision.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- PRD source revision: Draft Git blob `30be9750d4f48f6cf25ac1bcd554225c7a8d3b67`; not an approved revision.
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md); [Shared list queries](0009-shared-list-queries.md); [API infrastructure](0010-api-infrastructure.md); [User discovery](0006-user-discovery.md); [User deletion](0007-user-deletion.md).
 
 ## Context and constraints
@@ -281,8 +281,8 @@ No fresh execution results support this Draft.
 ## Open questions and risks
 
 - Product review must decide future moderation, disclosure, and history-retention policy.
-- No unique index, explicit row lock, or serialization prevents concurrent active bans.
-- Replacement and lifting select one latest active row. Duplicate active rows can remain.
+- Each ban and lift uses a transaction. The service does not explicitly lock the target or serialize requests.
+- The filtered index on `UserId` is not unique. Replacement and lifting select only the latest active row, so duplicate active rows can remain.
 - With duplicates, lifting can clear Identity lockout while another active ban row remains.
 - Ban, lift, deletion, and role changes can overlap after target and rank checks.
 - Refresh issuance can overlap token revocation. The refresh method lacks an independent account-state gate.

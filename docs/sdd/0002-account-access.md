@@ -3,8 +3,8 @@
 - Feature: `account-access`
 - Status: Draft
 - PRD: [Account access](../prd/0001-account-access.md)
-- PRD source revision: Draft Git blob `c5b15ea2fd2709275d6c7ccb6c4626579027533a`; not an approved revision.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- PRD source revision: Draft Git blob `ff3ecfec753e75de113574e2f4b6e2e9e89a9ae6`; not an approved revision.
+- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md); [Role administration](0003-role-administration.md); [API infrastructure](0010-api-infrastructure.md)
 
 ## Context and constraints
@@ -154,8 +154,9 @@ Its non-development guard checks key character length, not UTF-8 byte length.
 
 [ProblemDetailsJwtBearerEvents](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) checks `sub` and `stamp` against the current user.
 It does not independently check lockout, bans, deletion, or current roles.
-Password changes and resets rely on Identity security-stamp changes for old-JWT rejection.
-The inspected tests do not verify those real Identity effects.
+In [ASP.NET Core Identity v10.0.6](https://github.com/dotnet/aspnetcore/blob/v10.0.6/src/Identity/Extensions.Core/src/UserManager.cs#L2804-L2821), password changes and resets update the security stamp.
+After the store saves the new stamp, the next validation rejects a JWT with the old stamp.
+The inspected tests do not verify this behavior through HTTP with the real Identity store.
 
 ### Renewal and revocation
 
@@ -197,7 +198,8 @@ The initial password check occurs before that transaction.
 
 `ForgotPasswordAsync` looks up the account by email.
 A missing account returns normally.
-An existing account receives a generated reset token through `INotificationService`.
+For an existing account, the service passes the generated reset token to `INotificationService`.
+Neither recovery method checks email confirmation, lockout, ban status, or deletion status.
 [ConsoleNotificationService](../../src/Unrolld.Business/Services/ConsoleNotificationService.cs) only logs the email and raw token at Information level.
 It does not send an email or provide a recovery page.
 Notification or token-generation exceptions can produce 500.
@@ -207,7 +209,7 @@ Missing accounts and non-password failures produce the same generic 400.
 Password failures produce password-validation 400.
 Success revokes active refresh records and returns 200, without replacement credentials.
 No transaction spans the password reset and refresh revocation.
-Neither reset nor change explicitly clears lockout.
+[Identity v10.0.6 `ResetPasswordAsync`](https://github.com/dotnet/aspnetcore/blob/v10.0.6/src/Identity/Extensions.Core/src/UserManager.cs#L1035-L1057) does not clear lockout.
 
 ### Error responses
 
@@ -284,9 +286,9 @@ These checks cover claim reading, not authentication enforcement.
 - [AuthServiceTests](../../tests/Unrolld.Business.Tests/Services/AuthServiceTests.cs) substitutes Identity managers and uses EF InMemory.
 - That fixture suppresses transaction-ignored warnings. It cannot establish PostgreSQL transaction or concurrency behavior.
 - Controller tests call actions directly. They do not prove authorization, automatic validation, rate limiting, or middleware integration.
-- Actual security-stamp mutation, reset-token single use, token expiry, and data-protection key persistence remain unverified.
+- Real-store security-stamp persistence, JWT rejection, reset-token single use, token expiry, and data-protection key persistence need integration checks.
 - `PasswordSignInAsync` can involve framework sign-in behavior. The audit does not establish a cookie-free login contract.
-- Actual normalization, lockout counters, confirmation defaults, and two-factor behavior remain provider-dependent and unverified.
+- Normalization, lockout counters, and two-factor behavior still need integration checks.
 
 ### Standards differences
 
