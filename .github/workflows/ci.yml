@@ -22,6 +22,9 @@ jobs:
   build-and-test:
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: devenv --no-tui shell -- bash --noprofile --norc -e -o pipefail {0}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -36,6 +39,9 @@ jobs:
   format:
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: devenv --no-tui shell -- bash --noprofile --norc -e -o pipefail {0}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
