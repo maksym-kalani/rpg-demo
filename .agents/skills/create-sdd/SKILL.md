@@ -32,8 +32,9 @@ not new product requirements. Do not implement application code in this skill.
 
 ## Procedure
 
-1. Read AGENTS.md, the feature's complete PRD and existing PRDs/SDDs across the
-   repository. Inspect the closest related implementations and tests. Identify the
+1. Read AGENTS.md, the [project standards SDD](../../../docs/sdd/0001-project-standards.md),
+   the feature's complete PRD and existing PRDs/SDDs across the repository. Inspect
+   the closest related implementations and tests. Identify the
    current specifications, candidate patterns, dependencies and mismatches between
    documentation and code; do not assume a legacy plan is an approved specification.
 2. Start the mandatory interview. Confirm the target PRD and its approved content,
@@ -48,8 +49,9 @@ not new product requirements. Do not implement application code in this skill.
    solutions over introducing parallel abstractions or new dependencies. Confirm
    reuse rather than silently copying it. For a necessary departure, explain the
    incompatibility and alternatives, then wait for the user's choice. Resolve
-   conflicting precedents explicitly. Engineering constraints remain binding; do not
-   offer a forbidden option as valid or silently override AGENTS.md.
+   conflicting precedents explicitly. Engineering constraints in the project-standards
+   SDD remain binding; do not offer a forbidden option as valid or silently override
+   that baseline or AGENTS.md.
 5. If a technical question changes product behavior, surface it with options and
    route it to the PRD skill. Do not change the PRD here. Resume after the relevant
    product decision and updated PRD are approved; recheck the design's compatibility.
