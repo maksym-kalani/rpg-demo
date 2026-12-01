@@ -3,6 +3,7 @@ root = true
 [*.cs]
 indent_style = space
 indent_size = 4
+dotnet_diagnostic.IDE0055.severity = error
 
 # Opt in to selected StyleCop rules without changing other analyzer categories.
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
