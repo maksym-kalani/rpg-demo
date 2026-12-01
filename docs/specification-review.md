@@ -8,7 +8,7 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 5 answered and 44 pending, including the final approval gate.
+The register contains 49 questions: 10 answered and 39 pending, including the final approval gate.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -41,7 +41,7 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-01 | Specifications describe target behavior and identify current implementation gaps. | Existing documents mainly describe inspected behavior. Their status alone must not change the meaning of requirements. |
 | DEC-02 | Ordinary User directory results contain only account ID, username, and creation time. User search matches usernames only. | The current response also contains email, roles, ban status, and deletion status. Search also matches email. |
 | DEC-02a | Email, roles, account statuses, service filters, and deleted-account discovery are restricted to Moderator and Admin. | One shared endpoint currently allows these fields and capabilities for every recognized role. Ordinary page controls are not service filters. |
-| DEC-03 | Logout ends the current session only. Reuse of a rotated refresh token ends all account sessions. | Both paths currently revoke refresh credentials without the required access-token invalidation. |
+| DEC-03 | Logout ends the current session only. Rotated-token reuse ends all account sessions within the detection window in DEC-14. | Both paths currently revoke refresh credentials without the required access-token invalidation. |
 | DEC-03a | Requests authenticated after termination completes must fail. Requests already executing are not cancelled. | The access validator checks the account stamp, but not persisted session revocation. |
 | DEC-04 | Password recovery delivers a link by email. Passwords and reset tokens must never enter logs. | Recovery currently logs the raw token instead of delivering email. Request logging can expose current and new passwords. |
 | DEC-05 | Keep five active sessions, a 15-minute access-token lifetime, and a seven-day refresh-token lifetime. | The current cap counts active refresh records. Logical session identity is absent. Rotation creates a fresh seven-day expiry. |
@@ -52,6 +52,11 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-09 | Successful reset clears failed-password lockout and its counter. Bans and deletion restrictions remain unchanged. | Reset currently has no explicit lockout-clearing step. Restriction types need independent enforcement. |
 | DEC-10 | Password change and reset end all sessions, including the current session. The user signs in again. | Both currently revoke active refresh records. The complete session-termination contract still needs implementation and integration verification. |
 | DEC-11 | Registration reports separate duplicate-username and duplicate-email errors. | Current registration already selects distinct conflict messages. Account-existence disclosure is intentional in this contract. |
+| DEC-12 | Recovery email delivery is synchronous. A delivery failure produces a safe error without disclosing account existence. | The notifier only logs. The email adapter and error normalization still need a design that preserves this privacy requirement. |
+| DEC-13 | Sessions use sliding renewal without a separate absolute maximum age. Expiry and termination still apply. | Current issuance renews each refresh credential for seven days. No original-session deadline exists. |
+| DEC-14 | Rotated-token reuse triggers account-wide termination until that token's original expiry. Its detection history can then be cleaned up. | Detection currently runs before expiry validation and depends on retained rows. The explicit target boundary is not enforced. |
+| DEC-15 | A sixth session is permitted and fully terminates the oldest logical session, including access tokens. Rotation does not create another session. | The current cap selects refresh records and only ends renewal. Logical-session enforcement remains an implementation gap. |
+| DEC-16 | Role administration remains additive. Role removal and demotion require a separate story. | The current endpoint already only adds memberships. Account deletion separately removes all roles. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -72,7 +77,7 @@ DEC-03 does not independently decide ban, deletion, password-change, or password
 
 ## Account access
 
-AUTH-01 through AUTH-05 have confirmed answers. AUTH-06 through AUTH-09 remain open.
+AUTH-01 through AUTH-09 have confirmed answers.
 These questions affect PRD 0001 and SDD 0002.
 The confirmed lifetimes, session count, recovery channel, and password policy must not be asked again.
 
@@ -159,7 +164,7 @@ The exact observable success and failure contract must follow this choice; chang
 **Recommendation:** A if reliable asynchronous delivery belongs in this release. This requires durable delivery state, not a fire-and-forget task.
 Neither choice may expose a token, promise actual mailbox delivery, or log secret material.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. Recovery email delivery is synchronous. Delivery failure returns a safe error that does not disclose whether the account exists.
 
 ### AUTH-07 — Is there an absolute session lifetime?
 
@@ -172,7 +177,7 @@ Neither choice may expose a token, promise actual mailbox delivery, or log secre
 
 **Recommendation:** A unless a separate maximum age is required. The confirmed seven-day credential lifetime does not answer this question.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Sessions have no separate absolute maximum age. Sliding renewal continues until expiry or explicit session termination.
 
 ### AUTH-08 — How long does old-token reuse trigger account-wide termination?
 
@@ -187,7 +192,7 @@ Neither choice may expose a token, promise actual mailbox delivery, or log secre
 **Recommendation:** A as a bounded starting point. The chosen boundary must explicitly qualify DEC-03.
 Without a boundary, old stolen credentials could repeatedly terminate much later sessions.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Rotated-token reuse triggers account-wide termination only until that token's original expiry. Its detection history can then be cleaned up.
 
 ### AUTH-09 — What exactly happens when a sixth session starts?
 
@@ -202,12 +207,13 @@ Without a boundary, old stolen credentials could repeatedly terminate much later
 **Recommendation:** A, consistent with the confirmed five-session limit and session-termination model.
 Rotation within one logical session must not count as another session.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. A new sixth session is permitted and fully terminates the oldest logical session, including its access tokens. Rotation is not another session.
 
 ## Role administration
 
 These choices affect PRD 0002 and SDD 0003.
 Admin-only additive assignment and the recognized roles are existing confirmed story boundaries.
+ROLE-01 confirms the additive scope. ROLE-02 through ROLE-06 remain open.
 The questions below concern remaining target details, not discovery of the current code.
 
 ### ROLE-01 — Is removal or demotion included now?
@@ -221,7 +227,7 @@ The questions below concern remaining target details, not discovery of the curre
 
 **Recommendation:** A to preserve the confirmed additive boundary.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. This story only adds roles. Role removal and demotion require a separate story.
 
 ### ROLE-02 — When do newly assigned permissions take effect?
 
