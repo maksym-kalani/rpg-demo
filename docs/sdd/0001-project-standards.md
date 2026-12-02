@@ -1,10 +1,11 @@
 # Project standards — SDD 0001
 
 - Feature: `project-standards`
-- Status: Draft
+- Status: Approved
+- Approved design: Draft Git blob `83aee239da0c49a1772710e65b4d3bd21c78a984`, approved by the user under REVIEW-01.
 - PRD: Not applicable. This document defines shared technical standards, not a business story.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
+- Codebase inspected at: `4e76979`
 - Related PRDs/SDDs: [Shared list queries](0009-shared-list-queries.md), [API infrastructure](0010-api-infrastructure.md).
 
 ## Context and constraints
@@ -13,6 +14,8 @@ This document holds the project's shared engineering conventions.
 The conventions came from the existing project rules.
 This document does not approve new business behavior.
 Some current methods do not meet every convention. The risks section records known differences.
+Confirmed target changes follow the [review register](../specification-review.md#confirmed-answers).
+The selected technical choices do not approve this exact document revision.
 
 ### Project terms
 
@@ -40,6 +43,11 @@ Some current methods do not meet every convention. The risks section records kno
 | Use typed business exceptions. | HTTP middleware owns status conversion. | Existing error convention. |
 | Use named role policies. | Endpoint access stays separate from role storage. | Existing authorization convention. |
 | Keep provider limits visible. | In-memory tests do not prove PostgreSQL behavior. | Existing tests and the code audit. |
+| Keep account-wide stamps without logical-session records. | Logout ends access everywhere. No count cap, `sid`, or session cache applies. | TECH-01; TECH-02; AUTH-09. |
+| Coordinate conflicting account writes with EF Core optimistic concurrency and bounded retries. | Per-account versions differ from security stamps. Cross-account Admin protection needs shared coordination. | TECH-04. |
+| Commit each business operation atomically. | Partial account, role, or credential changes must not become successful results. | TECH-15. |
+| Use metadata-only HTTP logs and common Problem Details errors. | Secrets stay out of logs. Clients keep meaningful statuses. | TECH-10; TECH-11. |
+| Plan automated PostgreSQL, real Identity, and full HTTP tests. | These tests prove guarantees that current substituted and InMemory tests cannot establish. | TECH-16; approved future test scope. |
 
 ## Components and data
 
@@ -73,6 +81,32 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 - Enums use strings with a maximum length. `RevokeReason` is an existing example.
 - Domain entities use service-generated `Guid` keys. Identity accounts and roles use string keys.
 - Atomic multi-step writes use database transactions. The risks section identifies current exceptions.
+- Account and credential writes follow the coordination requirements below. Catalog writes retain their separate overwrite contract.
+
+### Account-write coordination
+
+Conflicting account operations must participate in EF Core optimistic concurrency checks with bounded retries.
+The account concurrency version is not the security stamp.
+A successful retry must reload state and repeat eligibility and authorization checks before writing.
+Retry exhaustion produces a defined conflict without internal database details.
+No handwritten-SQL exception is approved.
+
+The participating paths include login, failed-password updates, renewal, logout, replay, password changes, recovery, role assignment, bans, lifts, and deletion.
+Related account, role, audit, and credential writes must commit atomically within their business operation.
+Registration must check default-role assignment and enforce normalized email uniqueness under concurrent requests.
+Deletion must avoid replacement-username collisions and remove former-identity references without deleting retained resources.
+
+Admin self-deletion needs shared cross-account coordination, not only compare-and-swap checks on the deleting account.
+The protected check concerns working administrative access, including overlapping account restrictions and deletion attempts.
+[User deletion](0007-user-deletion.md) owns that guarantee and its verification.
+
+An operation that terminates access must commit stamp changes and refresh revocation before reporting completion.
+Replay detection must commit termination before returning its authentication failure.
+Throwing inside a transaction must not roll back that required termination.
+Post-commit cleanup failure must not withhold credentials from an already committed successful rotation.
+Requests authenticated after termination completes must fail. Already executing requests are not cancelled.
+
+These requirements do not introduce a session table, `sid`, external session cache, or session-count limit.
 
 ### Configuration
 
@@ -99,7 +133,8 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 - Primary constructors inject dependencies.
 - Use `UserManager<AppUser>.FindByIdAsync` to look up an account by ID. Use EF Core for account lists and filters.
 - Business failures use typed exceptions. Normal absent-result cases can return null or false where the contract defines that behavior.
-- Structured `LogDebug` messages describe operations. They use placeholders, not string interpolation.
+- Structured operation messages use placeholders, not string interpolation. They must not include passwords, tokens, or prohibited HTTP payload data.
+- HTTP logs allow only method, safe route template, status, duration, and `traceId`. Administrative audit remains separate.
 - Comments explain security reasons and non-obvious constraints. They do not repeat routine CRUD operations.
 - Transactions cover writes that must succeed together. Password change, refresh rotation, bans, and account deletion have transaction code.
 
@@ -110,7 +145,8 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 - Entities and DTOs remain separate. Mapper classes belong in `Business/Mappers/`.
 - Services call `.ToResponse()` or `.ToEntity()`. Controllers do not map entities.
 - AutoMapper and Mapster are not project conventions.
-- Requests use DataAnnotations. Field length rules should match storage limits.
+- Requests use DataAnnotations. Field length rules must match storage limits.
+- Invalid enums, NUL text, and overlong mapped values must fail before persistence. Valid-input casing and spacing remain unchanged.
 
 ### Errors
 
@@ -118,7 +154,9 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 - HTTP middleware maps authentication, authorization, missing-resource, conflict, validation, and unexpected failures.
 - User-facing messages use `StringConstants`, grouped by feature. Parameterized messages use `string.Format` placeholders.
 - Unexpected errors do not expose exception details to the client.
-- The shared error helper adds `traceId`. Other response paths do not all use that helper.
+- Every application error path must use explicit Problem Details, a meaningful HTTP status, and `traceId`, without internal details.
+- [API infrastructure](0010-api-infrastructure.md#errors-and-validation) owns the shared envelope and content-type contract.
+- Current framework and helper response paths do not yet meet this target.
 
 ### Security
 
@@ -126,11 +164,14 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 - Production startup checks the key's character count and rejects the development-key marker.
 - Token validation compares the account's current security stamp with its token claim.
 - Refresh secrets use 64 random bytes. Storage holds a SHA-256 hash, not the raw secret.
-- Rotation and the active-token limit follow [account access](0002-account-access.md).
+- Rotation, expiry, and account-wide termination follow [account access](0002-account-access.md).
+- No active-refresh-token or concurrent-login count limit applies. Count-based rejection and eviction must be removed.
 - The recognized roles are `Admin`, `Moderator`, and `User`.
 - Endpoint policies control role access. Moderation also checks the target's role rank.
 - Identity configuration owns password strength and failed-sign-in lockout settings.
-- Request logging masks selected headers and body fields. It is not a complete secret filter.
+- HTTP logging must exclude bodies, raw queries, and header values on every route and at every level.
+- Secret protection also applies to notification, application, exception, proxy, and analytics logging paths.
+- Current selected-field masking is insufficient. [API infrastructure](0010-api-infrastructure.md#request-logging) defines the target.
 - Production `appsettings.json` holds empty secret fields. Development values do not belong in new documentation.
 
 ### Naming
@@ -143,8 +184,16 @@ Unrolld.Data <- Unrolld.Business <- Unrolld.Api
 ## Migration and rollout
 
 This documentation change adds no application code or database migration.
-The application applies existing migrations during startup.
-Seed changes remain in migrations rather than `HasData(...)` calls.
+The application continues to apply migrations during startup.
+Keep the existing privileged seed unchanged under TECH-14.
+At the first production launch, manually change the seeded Admin password once.
+Each fresh production database recreates the seed and needs its own first-launch password change.
+The known seed remains a risk until that change completes.
+No separate bootstrap, deployment migration step, or automatic password-change gate is selected.
+Other seed changes remain in migrations rather than `HasData(...)` calls.
+
+Assess schema changes, duplicate normalized emails, credential incompatibilities, and existing restriction state before feature rollout.
+No logical-session or `sid` migration applies. Other migration assessments remain required.
 No feature in this document authorizes a production data change.
 
 ## Requirements coverage and verification
@@ -157,7 +206,8 @@ Story SDDs own their business-criterion coverage.
 | Not applicable: layer boundaries. | Components and data. | Check project references and the solution build. |
 | Not applicable: mapping and validation. | Contracts and access control. | Check mapper and request tests. Compare length rules with storage. |
 | Not applicable: access and errors. | Contracts and access control. | Check policy, auth-context, and exception middleware tests. |
-| Not applicable: persistence behavior. | Components and data. | Use manual PostgreSQL checks as needed for transactions, constraints, and migrations. |
+| Not applicable: persistence behavior. | Account-write coordination. | Use approved automated PostgreSQL tests for rollback, unique constraints, retries, access cutoff, and cross-account Admin protection. |
+| Not applicable: key and deployment prerequisites. | Migration and rollout. | Verify persistent DataProtection keys, protected JWT keys, HTTPS, trusted proxies, and the first-launch password-change checklist. |
 
 ### Test conventions
 
@@ -168,7 +218,12 @@ Story SDDs own their business-criterion coverage.
 - Test names use `Method_OnCondition_DoesThat`. Test bodies use Arrange, Act, and Assert sections.
 - Controller unit tests do not prove the complete HTTP pipeline.
 - In-memory tests do not prove PostgreSQL transactions or query translation.
-- Do not add automated PostgreSQL integration tests unless the user approves them in the feature SDD. Record any database behavior that the unit tests do not verify.
+- Automated PostgreSQL tests require explicit approval in the feature SDD. TECH-16 supplies that approval for the reviewed target stories.
+- The revised feature SDDs record the approved future PostgreSQL, real Identity, and complete HTTP test scope.
+- Include concurrency, rollback, stamp revocation, directory isolation, email-adapter behavior, and secret-safe logging checks.
+- SMTP cases depend on TECH-12 refinement. Controlled test delivery does not authorize real email.
+- Existing unit tests remain useful. Planned integration coverage is not an executed result.
+- PostgreSQL defines provider-specific Unicode, null, and UUID behavior. InMemory results do not provide a portable equivalence guarantee.
 
 ### Sources
 
@@ -188,11 +243,18 @@ Story SDDs own their business-criterion coverage.
 - Request masking omits `currentPassword` and `newPassword`. The recovery notifier logs the raw reset token.
 - The validator rejects a JWT with an old security stamp. It does not stop a request that is already running.
 - See [account access](0002-account-access.md#jwt-validation), [role assignment](0003-role-administration.md#existing-and-new-credentials), and [user deletion](0007-user-deletion.md#refresh-tokens-and-access-limits) for the source findings and remaining test gaps.
-- These differences need separate code decisions. This SDD does not silently correct them or approve them.
+- Confirmed decisions now define target corrections. Existing differences remain implementation work, not accepted standards exceptions.
+- All conflicting account writes need coordination. Per-account concurrency alone cannot prove cross-account Admin protection.
+- No standards question remains open. Deferred SMTP details belong to account recovery and do not change these standards.
 
 ## Implementation sequence
 
-The current application registers data services, business services, and API services in that order.
-Startup applies migrations before requests reach controllers.
-Controller actions call services. Services use the data context and return mapped responses.
-This record changes documentation only. It does not add implementation tasks.
+1. Add shared EF Core account concurrency state and bounded retry handling without handwritten SQL.
+2. Add cross-account coordination for the last working Admin safeguard.
+3. Apply the shared protocol to every conflicting account path and atomic business operation.
+4. Align auth cancellation, explicit mapping, field validation, and safe structured operation logging with these standards.
+5. Implement common error and metadata-only HTTP logging contracts.
+6. Preserve startup migrations and the selected seed policy during schema rollout.
+7. Add the approved provider, real Identity, and complete HTTP tests during separately authorized implementation.
+
+[Kanban](../kanban.md) records the pending implementation tasks. This document revision does not implement them.

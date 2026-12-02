@@ -1,308 +1,347 @@
 # User moderation — SDD 0008
 
 - Feature: `user-moderation`
-- Status: Draft
+- Status: Approved
+- Approved design: Draft Git blob `78dd014a49ef116906cedd06975bfba2d27a5e6a`, approved by the user under REVIEW-01.
 - PRD: [User moderation PRD](../prd/0007-user-moderation.md)
-- PRD source revision: Draft Git blob `30be9750d4f48f6cf25ac1bcd554225c7a8d3b67`; not an approved revision.
-- Codebase inspected at: `03f795d61eb6c68a8670176feecc1b9cdcc12426`
-- Related PRDs/SDDs: [Project standards](0001-project-standards.md); [Shared list queries](0009-shared-list-queries.md); [API infrastructure](0010-api-infrastructure.md); [User discovery](0006-user-discovery.md); [User deletion](0007-user-deletion.md).
+- PRD source revision: Approved PRD Git blob `07361f4be2448410db38af2c0f1af2261551e411`.
+- Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809`
+- Related PRDs/SDDs: [Project standards](0001-project-standards.md); [Account access](0002-account-access.md); [Role administration](0003-role-administration.md); [Shared list queries](0009-shared-list-queries.md); [API infrastructure](0010-api-infrastructure.md); [User discovery](0006-user-discovery.md); [User deletion](0007-user-deletion.md).
 
 ## Context and constraints
 
-This retrospective Draft covers ban creation, ban lifting, and ban history as one story.
-The linked PRD remains Draft. Its source blob identifies content, not product approval.
-The user confirmed this grouping and requested no new policy from earlier technical designs.
+This document defines the confirmed target for ban, lift, expiry, access effects, and history.
+[MOD-01 through MOD-06](../specification-review.md#moderation) replace the earlier open moderation questions.
+TECH-04 selects EF optimistic concurrency; TECH-07 and TECH-08 define list and time behavior.
+USER-01 and USER-02 apply deletion privacy to every retained participant reference.
+The user approved this question-free document under REVIEW-01. No implementation, migration, test changes, or real email delivery is authorized here.
 
-[Shared list queries](0009-shared-list-queries.md) owns common list controls and page metadata.
-[API infrastructure](0010-api-infrastructure.md) owns authentication, Identity wiring, and common error handling.
-This document records feature behavior and its source limits.
+### Current-code evidence
 
-The review used code and test definitions.
-Unit tests passed. Complete HTTP and PostgreSQL behavior remains unverified.
+[BansController](../../src/Unrolld.Api/Controllers/BansController.cs) protects all actions with `RequireModerator`.
+[BansService](../../src/Unrolld.Business/Services/BansService.cs) checks lower-rank targets for ban and lift, but does not reject deleted targets.
+Ban creation closes the latest active entry, inserts another entry, sets Identity lockout, changes the stamp, and revokes active refresh credentials.
+Lifting closes the latest active entry, clears Identity lockout, and resets the failed-access count.
+Transactions exist, but no shared account-write protocol orders all conflicting operations.
+[UserBanConfiguration](../../src/Unrolld.Data/Configurations/UserBanConfiguration.cs) has a non-unique filtered lookup index, not a single-active-ban constraint.
+[UserBanMapper](../../src/Unrolld.Business/Mappers/UserBanMapper.cs) displays current emails and omits issuer and lift-actor IDs.
+History filtering and [UserBan.IsActive](../../src/Unrolld.Data/Entities/UserBan.cs) can use different clock readings.
+Those source facts do not establish the selected target's concurrency, privacy, or complete access cutoff.
 
 ## Decisions and alternatives
 
 | Decision | Rationale and trade-offs | User-confirmed answer or explicitly adopted source |
 |---|---|---|
-| Keep ban, lift, and history in one story. | They share target access rules and retained ban records. | User-confirmed grouping. |
-| Record strict lower-rank targeting. | The endpoint policy supplies the actor gate. The service compares current actor and target roles. | `BansController`; `BansService.EnsureCanActOnAsync`; `AppRoles.RankOf`, linked below. |
-| Record replacement instead of rejecting an existing ban. | Sequential replacement keeps history and changes the current restriction. It does not prevent concurrent active rows. | `BansService.BanUserAsync`. |
-| Keep natural expiry distinct from an explicit lift. | Expiry changes current status without an actor or lift timestamp. | `UserBanQueryExtensions.Active`; `UserBan.IsActive`. |
-| Keep future concurrency, disclosure, and retention choices open. | Current behavior does not establish approved policy or a unique-active-ban guarantee. | User-confirmed retrospective scope and explicit limits. |
+| Keep strict lower-rank write actions. | Current hierarchy remains unchanged; it is separate from cross-rank history access. | Existing `EnsureCanActOnAsync`; MOD-04. |
+| Reject both actions for deleted accounts. | A lift must not clear deletion restrictions; a new temporary ban must not replace them. | MOD-01. |
+| Order account transitions and keep at most one active ban. | Transactions alone cannot prevent concurrent insertions or stale target checks. | MOD-03 and TECH-04. |
+| Reject subsequent access after restriction commit. | Security-stamp revocation preserves the next-authentication boundary without cancelling running requests. | MOD-02; TECH-01. |
+| Keep current participant details and stable IDs for non-deleted accounts. | Staff can attribute actions without retaining old-email snapshots. | MOD-04. |
+| Remove identity links for deleted participants. | Staff access does not exempt history from account deletion privacy. | USER-01, USER-02, MOD-04. |
+| Keep correct-password-only ban feedback with throttling. | The password-correctness distinction is an accepted trade-off, not an authorization bypass. | MOD-05 and TECH-13. |
+| Use non-snapshot lists and one evaluation time. | Stable ordering applies to unchanged data. PostgreSQL remains authoritative for provider-specific behavior. | TECH-07 and TECH-08. |
 
 ## Components and data
 
 ### Ban records and relationships
 
-[UserBan.cs](../../src/Unrolld.Data/Entities/UserBan.cs) defines the ban record.
-It stores `Id`, `UserId`, `BannedAt`, `BannedUntil`, `Reason`, and `BannedByUserId`.
-It also stores `UnbannedAt`, `UnbannedByUserId`, and `UnbanReason`.
-`IsActive` computes current status; it does not store a separate status flag.
+[UserBan](../../src/Unrolld.Data/Entities/UserBan.cs) currently stores these moderation fields.
 
-[UserBanConfiguration.cs](../../src/Unrolld.Data/Configurations/UserBanConfiguration.cs), `Configure`, defines these relationships and constraints.
+| Field group | Current fields | Target use |
+|---|---|---|
+| Ban identity | `Id`. | Stable ban identifier, not a former-account identity resolver. |
+| Target | `UserId`, `User`. | Current target reference while non-deleted; anonymous attribution after account deletion. |
+| Issuer | `BannedByUserId`, `BannedByUser`. | Stable issuer ID and current details while non-deleted; no former ID after deletion. |
+| Restriction | `BannedAt`, `BannedUntil`, `Reason`. | Retained creation time, optional end, and reason. |
+| Lift or replacement | `UnbannedAt`, `UnbannedByUserId`, `UnbanReason`. | Retained explicit action metadata with privacy-safe participant attribution. |
 
-| Item | Current mapping |
-|---|---|
-| Primary key | `Id`, a GUID that the service creates. |
-| `Reason` | Required; maximum 500 characters. |
-| `UnbanReason` | Optional; maximum 500 characters. |
-| Target `UserId` | Required user relationship; hard deletion cascades to target bans. |
-| `BannedByUserId` | Optional user relationship; hard deletion sets it to null. |
-| `UnbannedByUserId` | Optional user relationship; hard deletion sets it to null. |
-| User lookup index | `IX_UserBans_UserId`. |
-| Partial index | `IX_UserBans_UserId_Active`, filtered by `"UnbannedAt" IS NULL`. It is not unique. |
+Reasons remain required for bans and optional for lifts, with a maximum of 500 characters.
+No maximum ban duration is added.
+The current hard-delete target relationship cascades to bans; actor relationships use `SetNull`.
+Deletion implementation must revise relationships where necessary to preserve all history without retaining former-identity bridges.
+The exact anonymous participant storage representation belongs to [SDD 0007](0007-user-deletion.md#deletion-inventory-and-invariants).
+This design does not select a new retention period or an immutable old-email snapshot.
 
-The partial index also includes naturally expired rows without an explicit lift.
-It does not enforce one active ban per account.
-Account soft-deletion triggers none of these hard-delete actions.
+### Coordinated ban creation and replacement
 
-### Ban creation and replacement
+1. Resolve the authenticated actor, never a client-supplied actor field.
+2. Reject self-banning and invalid ban details.
+3. Begin the shared coordinated account operation.
+4. Reload current actor roles, target roles, deletion state, and restriction state.
+5. Require Moderator or Admin and a strictly lower-ranked non-deleted target.
+6. Capture the operation's UTC evaluation time.
+7. Require any temporary end time to be later than that time.
+8. Close the active ban, when present, as replaced.
+9. Record replacement time, actor, and `Superseded by new ban` reason.
+10. Insert the new ban with a service-generated GUID.
+11. Apply the ban restriction without overwriting independent restriction state.
+12. Change the target security stamp and revoke all active refresh credentials.
+13. Advance the shared account concurrency state.
+14. Commit ban history, account state, and credential changes together.
 
-[BansService.cs](../../src/Unrolld.Business/Services/BansService.cs), `BanUserAsync`, implements the operation.
+At most one moderation ban is active for a target after any committed operation.
+Concurrent replacements must each observe a valid predecessor or receive the shared defined conflict result.
+Selecting only the latest row is not a remedy for pre-existing duplicate active rows.
+Existing duplicates require reviewed data repair before the invariant can be claimed.
+No automatic history deletion or reason-text rewrite is approved by that repair requirement.
 
-1. Resolve the acting identifier through `IAuthContext`.
-2. Reject self-banning.
-3. Capture the current UTC time.
-4. Relabel a supplied `BannedUntil` with `DateTimeKind.Utc`.
-5. Reject an end time at or before the captured time.
-6. Find the actor and target through `UserManager`.
-7. Check the target rank through `EnsureCanActOnAsync`.
-8. Begin an `AppDbContext` transaction.
-9. Find the latest active target ban by `BannedAt` descending.
-10. Close that entry, when present, with the current time and actor.
-11. Set its `UnbanReason` to `StringConstants.SupersededByNewBan`.
-12. Add a new `UserBan` with a new GUID.
-13. Enable target lockout.
-14. Set lockout end to the supplied end or `DateTimeOffset.MaxValue`.
-15. Rotate the target security stamp through `UpdateSecurityStampAsync`.
-16. Revoke active refresh tokens through `RefreshTokenOps.RevokeAllActiveAsync`.
-17. Save the context and commit the transaction.
+### Coordinated lifting and independent restrictions
 
-The replacement reason is `Superseded by new ban`.
-The service closes only the latest active row, not every matching row.
-It preserves older expired and lifted records.
-It does not remove roles or the password.
+Lifting uses the same actor/target rank and deleted-target checks within the shared account operation.
+It requires an active ban at the operation's evaluation time.
+A successful lift sets `UnbannedAt`, `UnbannedByUserId`, and optional `UnbanReason`.
+It clears the ban-related lockout and resets the failed-access count.
+It must not blindly clear an independently active failed-password lockout or deletion restriction.
+Lockout, moderation ban, and deletion require distinct authoritative state, even if Identity stores effective lockout in one field.
+The exact additional state inventory must be defined before implementation; one overwritten `LockoutEnd` cannot represent every independent restriction safely.
+A lift recalculates effective access from all current restrictions.
+It neither restores old sessions nor removes roles, passwords, or deletion status.
+An expired-only history has no active ban to lift.
+Lift metadata and related account writes commit together.
 
-`DateTime.SpecifyKind` relabels the value; it does not explicitly convert an offset to UTC.
-The service imposes no maximum duration.
-The service validates Identity results through `EnsureSucceededAsync`.
-A failed Identity result becomes `BusinessValidationException` with its error descriptions.
+### Shared concurrency and atomicity
 
-### Ban lifting
+All conflicting writers use the [account-access concurrency protocol](0002-account-access.md#account-concurrency-and-atomic-writes).
+[SDD 0007](0007-user-deletion.md#shared-account-write-coordination) adds deletion and cross-account working-Admin obligations.
+Each writer must check and advance that state, including a ban operation that only adds history.
+The concurrency version is not the security stamp; changing one does not automatically change the other.
+Authorization checks must include current actor and target state and repeat after a conflict.
+Transactions cover Identity operations, ban rows, refresh records, and all related account state.
+Handwritten SQL is not approved.
 
-`BansService.UnbanUserAsync` resolves the actor, finds the target, and checks the same target hierarchy.
-It has no separate self-unban check; equal-rank rejection prevents self-unbanning.
+Identity concurrency results and EF concurrency exceptions enter the same retry discipline.
+On an optimistic conflict, roll back the whole attempt and reload current state.
+Retry only through the shared finite attempt bound, which must be fixed and tested before implementation acceptance.
+An exhausted retry returns 409 without internal details or partial writes.
+A reloaded permanent denial returns the applicable error rather than retrying indefinitely.
+The protocol covers ban, lift, deletion, role additions, login issuance, refresh rotation, logout, replay, and password operations.
+Failed-password counters, lockout transitions, and recovery eligibility also participate.
+Independent restriction checks remain mandatory after each retry.
+A retry cannot convert revoked proof into fresh authorization.
+Failed-password counters commit before authentication failure; rollback must not erase counted attempts.
 
-1. Begin a transaction.
-2. Capture the current UTC time.
-3. Find the latest active ban for the target.
-4. Reject the request when no active ban exists.
-5. Set `UnbannedAt`, `UnbannedByUserId`, and the optional `UnbanReason`.
-6. Clear Identity lockout end through `SetLockoutEndDateAsync(target, null)`.
-7. Reset the failed-access count through `ResetAccessFailedCountAsync`.
-8. Save the context and commit the transaction.
+Relevant Admin-availability changes also participate in shared cross-account coordination under SDD 0007.
+Separate per-target versions cannot protect concurrent Admin self-deletions on different accounts.
+Moderation cannot target any Admin under the unchanged rank rules.
+The shared protocol still must account for role and authentication changes affecting working-Admin eligibility.
 
-The method leaves lockout enabled. It does not rotate the security stamp or restore revoked refresh tokens.
-It does not restore roles or passwords, or clear account deletion status.
-It rejects lifting a naturally expired ban because that ban is no longer active.
+TECH-15 requires atomic account, role, and credential changes in adjacent auth operations.
+Replay handling must commit account-wide refresh revocation and a stamp change before returning authentication failure.
+The failure response must not roll back that termination.
+Post-commit cleanup failure must not withhold a successfully committed rotation response.
+Registration role assignment and concurrent email uniqueness also require atomic, provider-verified handling.
+These dependencies prevent partial auth state from bypassing moderation restrictions.
 
 ### Active status and natural expiry
 
-[UserBanQueryExtensions.cs](../../src/Unrolld.Business/Services/UserBanQueryExtensions.cs), `Active`, defines the query condition.
-`ActiveForUser` adds the target identifier filter.
+The active-ban predicate remains:
 
 ```csharp
-b.UnbannedAt == null && (b.BannedUntil == null || b.BannedUntil > utcNow)
+b.UnbannedAt == null && (b.BannedUntil == null || b.BannedUntil > evaluationTime)
 ```
 
-`UserBan.IsActive` uses the same condition with a fresh `DateTime.UtcNow` value.
-The end-time comparison is strict. Equality makes a temporary ban inactive.
-Natural expiry does not set lift metadata or modify the record through a scheduled task here.
-Identity lockout uses its end time for password-sign-in behavior.
-Old revoked sessions remain revoked after expiry or an explicit lift.
+Each list response captures one evaluation time for filtering and mapped status.
+The response mapper receives that time or the evaluated status instead of calling `DateTime.UtcNow` again.
+The end comparison is strict. Equality makes a temporary ban inactive.
+Natural expiry does not create a lift actor, lift time, or scheduled history rewrite.
+Expired history remains available.
+Expiry recalculates access without clearing failed-password lockout or deletion.
+Old credentials invalidated by the ban remain invalid after lift or expiry.
+The current service relabels `BannedUntil` with `DateTimeKind.Utc`; it does not explicitly convert an offset.
+Provider tests must verify accepted timestamp inputs and exact boundaries without claiming untested timezone normalization.
 
 ### Access invalidation and login feedback
 
-Ban creation explicitly changes the security stamp and revokes active refresh tokens.
-[RefreshTokenOps.cs](../../src/Unrolld.Business/Services/RefreshTokenOps.cs), `RevokeAllActiveAsync`, marks unrevoked, unexpired tokens as `SecurityRevocation`.
-It does not erase the token rows.
+After ban commit, subsequent login, refresh, and bearer authentication must fail while the ban applies.
+The target changes the security stamp and revokes active refresh credentials atomically.
+Authentication reads authoritative committed state; no lagging cache or replica may weaken the cutoff.
+Bearer validation must reject missing/deleted accounts, active bans, and invalidated credentials under the shared auth design.
+Login and refresh must recheck current eligibility inside the shared protocol before issuance commits.
+Concurrent refresh cannot restore usable access after restriction completion.
+Requests already authenticated and executing are not cancelled.
 
-[ProblemDetailsJwtBearerEvents.cs](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs), `TokenValidated`, checks the current stored stamp against the JWT stamp.
-It does not independently inspect active bans, lockout, or `DeletedAt`.
-The next authentication rejects an old mismatching stamp. Already executing requests do not undergo retroactive authentication.
-Ban tests assert the stamp-update call, not full JWT rejection through the pipeline.
+The current [bearer event](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) compares the stored security stamp with the token stamp.
+It does not independently read deletion or active-ban state.
+Current [AuthService](../../src/Unrolld.Business/Services/AuthService.cs), `RefreshTokenAsync`, checks token state without an independent current account-restriction gate.
+The target requires the additional coordinated checks; existing stamp-call assertions do not prove complete cutoff.
 
-[AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs), `LoginAsync`, uses Identity password sign-in.
-On a locked-out result, it separately checks the password before it loads ban details.
-A wrong password receives generic invalid-credential feedback.
-A correct password receives the active ban reason and permanent or temporary end information, without access.
-Without an active ban, that path reports ordinary account lockout.
-This feedback distinguishes correct from wrong passwords during lockout. It does not grant access.
+Login reveals ban reason and permanent or temporary end information only after correct password verification.
+A wrong password receives generic invalid-credential feedback, with no ban details.
+Correct-password feedback does not grant access. The accepted trade-off exposes password correctness during restriction.
+[AuthService.LoginAsync](../../src/Unrolld.Business/Services/AuthService.cs) already follows this feedback pattern for locked accounts.
+[RateLimitingExtensions](../../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs) configures a fixed window of ten auth requests per minute per remote IP.
+Its queue limit is zero. [AuthController](../../src/Unrolld.Api/Controllers/AuthController.cs) selects that policy.
+[Program](../../src/Unrolld.Api/Program.cs) registers the limiter and adds its middleware.
+This is verified configuration evidence, not proven complete HTTP enforcement or correct production proxy handling.
+TECH-13 targets one API instance, trusted proxies, HTTPS, protected JWT keys, and durable DataProtection keys.
 
-`AuthService.RefreshTokenAsync` checks stored-token activity, not current account lockout, ban status, or deletion status.
-Concurrent issuance and revocation need separate verification.
+Password recovery request and completion remain unavailable for banned and deleted accounts.
+A permitted successful reset clears failed-password lockout and its counter, not a moderation ban or deletion.
+Ban/lift races with recovery must recheck eligibility before commit.
+Role additions apply through new login or renewal; current access claims remain unchanged.
+Concurrency participation must not introduce a new role-assignment stamp rotation that changes that confirmed behavior.
 
-### History mapping
+### History mapping and deletion privacy
 
-[BansService.QueryAsync](../../src/Unrolld.Business/Services/BansService.cs) includes target, issuer, and lift-actor user relationships.
-[UserBanMapper.cs](../../src/Unrolld.Business/Mappers/UserBanMapper.cs), `ToResponse`, builds [UserBanResponse](../../src/Unrolld.Business/Models/Bans/UserBanResponse.cs).
+Staff history returns stable target, issuer, and lift-actor IDs with current details for non-deleted participants.
+The target must add actor IDs that the current response omits.
+No old-email snapshots are stored for attribution.
+When any participant is deleted, attribution becomes exactly `deleted user` and no former ID is returned or resolved.
+Deletion must remove underlying identity bridges, not merely hide an existing foreign key in the mapper.
+This applies to targets, issuers, lift actors, and related administrative audit participants.
+A deleted actor does not make the ban row disappear.
+Ban identifiers, reasons, action times, and state remain available under existing history access rules.
+Retained content is not inspected or changed for PII; reason text can therefore retain embedded personal information.
 
-| Field | Current value |
-|---|---|
-| `Id`, `UserId` | Ban identifier and target account identifier. |
-| `UserEmail` | Current target email; empty string when null. |
-| `BannedAt`, `BannedUntil`, `Reason` | Ban time, optional end, and reason. |
-| `BannedByEmail` | Current issuer email, or null when unavailable. |
-| `UnbannedAt`, `UnbanReason` | Optional explicit lift or replacement details. |
-| `UnbannedByEmail` | Current lift actor email, or null when unavailable. |
-| `IsActive` | Computed current state. |
-
-The response omits issuer and lift-actor identifiers, although the entity stores them.
-It uses current emails, not original snapshots.
-Account deletion therefore changes displayed history emails to the replacement values.
-An expiry between query filtering and mapping can produce an inactive response item in an active-only query.
+Former target or issuer IDs cannot resolve anonymous history through filters, response links, or totals.
+Filters retain exact-ID matching for non-deleted participants.
+Deletion storage design must define a compatible anonymous representation before implementation.
+It must not introduce an original-ID lookup map that defeats deletion privacy.
+[UserBanMapper](../../src/Unrolld.Business/Mappers/UserBanMapper.cs) currently exposes target ID and current emails without this privacy contract.
 
 ## Contracts and access control
 
 ### Endpoints and target hierarchy
 
-[BansController.cs](../../src/Unrolld.Api/Controllers/BansController.cs) applies `RequireModerator` to all actions.
-[AuthorizationExtensions.cs](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs), `AddAuthorizationPolicies`, permits Admin or Moderator.
-
-| Endpoint | Input | Success |
+| Endpoint | Target contract | Success |
 |---|---|---|
-| `POST /api/bans` | `BanUserRequest` body. | 204. |
-| `POST /api/bans/unban` | `UnbanUserRequest` body. | 204. |
-| `GET /api/bans` | `BanQueryRequest` query parameters. | 200, `PagedResponse<UserBanResponse>`. |
+| `POST /api/bans` | `BanUserRequest`; actor from authentication. | 204 after commit. |
+| `POST /api/bans/unban` | `UnbanUserRequest`; actor from authentication. | 204 after commit. |
+| `GET /api/bans` | `BanQueryRequest`; privacy-safe typed history response. | 200, `PagedResponse<UserBanResponse>` or its revised typed equivalent. |
 
-[AppRoles.cs](../../src/Unrolld.Business/Models/Auth/AppRoles.cs), `RankOf`, assigns Admin 3, Moderator 2, and all other cases 1.
-The highest recognized assigned role determines the result. Roleless or unknown-role accounts fall back to 1.
-`EnsureCanActOnAsync` rejects target rank greater than or equal to actor rank.
-
-Admin can target Moderator or User. Moderator can target User. Neither can target an equal or higher rank.
-This comparison also governs lifting. History queries have no target-rank restriction.
-The actor comes from `IAuthContext`, never from a request field.
-The service does not independently repeat the endpoint's Moderator/Admin policy gate.
-Neither write method explicitly rejects a deleted target.
+`RequireModerator` permits Moderator and Admin on all three actions.
+[AppRoles.RankOf](../../src/Unrolld.Business/Models/Auth/AppRoles.cs) uses the highest assigned role: Admin 3, Moderator 2, and User 1.
+Current unknown-role or roleless targets fall back to rank 1; this does not grant those accounts endpoint access.
+Ban and lift require actor rank greater than target rank.
+Admin can target User or Moderator. Moderator can target User. Neither can target an Admin, equal rank, or themselves.
+History reads have no target-rank restriction.
+Deleted-target denial is independent of rank and applies to both write actions.
+Future direct service callers must not bypass current actor authorization or coordinated target checks.
 
 ### Request validation
 
-[BanUserRequest.cs](../../src/Unrolld.Business/Models/Bans/BanUserRequest.cs) and [UnbanUserRequest.cs](../../src/Unrolld.Business/Models/Bans/UnbanUserRequest.cs) define write inputs.
-
-| Input | Current constraint |
-|---|---|
-| Ban `UserId` | Required string. No explicit maximum length or identifier format. |
-| Ban `Reason` | Required string. Maximum 500 characters. |
-| Ban `BannedUntil` | Optional `DateTime`; service requires a future value after UTC relabelling. |
-| Unban `UserId` | Required string. No explicit maximum length or identifier format. |
-| `UnbanReason` | Optional string. Maximum 500 characters. |
-
-These DTOs do not use `NoNullByte`.
-Required and length attributes rely on the API validation pipeline. Direct service calls do not execute those attributes.
-The service does not trim reasons.
+Ban requires `UserId` and a nonblank reason; lift requires `UserId`.
+Ban and lift reasons retain their 500-character maximum and current no-trimming behavior.
+A temporary end must be strictly later than the operation's evaluation time.
+Mapped identifiers and text require storage-aligned lengths and NUL rejection before persistence.
+History filter text and list controls require equivalent safe validation.
+Invalid enum values are rejected explicitly; unknown directions cannot silently become ascending.
+Direct service tests do not establish automatic DataAnnotations execution.
+TECH-09 requires consistent validation at the appropriate boundary without changing accepted valid-input semantics.
 
 ### History query and order
 
-[BanQueryRequest.cs](../../src/Unrolld.Business/Models/Bans/BanQueryRequest.cs) supplies three feature filters.
-
-| Input | Current behavior |
+| Input | Target behavior |
 |---|---|
-| `TargetUserId` | Optional exact target identifier. Whitespace-only values do not filter results. |
-| `IssuerUserId` | Optional exact ban-issuer identifier, not the lift actor. Whitespace-only values do not filter results. |
-| `ActiveOnly` | Defaults to false. True applies `Active(DateTime.UtcNow)`. False includes all states. |
+| `TargetUserId` | Exact non-deleted target match; whitespace-only input does not filter. No former-identity resolver for deleted targets. |
+| `IssuerUserId` | Exact non-deleted ban-issuer match, not lift actor; whitespace-only input does not filter. No deleted-issuer linkage. |
+| `ActiveOnly` | Defaults to false. True applies the captured evaluation time; false includes every ban state. |
 
-These filters combine with AND. Identifier filters have no explicit length, NUL, or format annotations.
-The endpoint has no reason search, date filter, lift-actor filter, or deleted-account filter.
-
-Sort fields are `BannedAt` and `BannedUntil`. Default order uses `BannedAt` descending, with `Id` ascending as tie-breaker.
-An explicit sort field uses request direction, whose default is ascending.
-Without a sort field, request direction alone does not override the default.
-Null end-time ordering depends on the provider.
-Shared paging bounds, offset checks, sort-name handling, and envelope fields belong to [Shared list queries](0009-shared-list-queries.md).
+Filters combine with AND. No reason search, date range, lift-actor filter, or new deleted-account filter is added.
+Sort fields remain `BannedAt` and `BannedUntil`, in either direction.
+Default order uses `BannedAt` descending and stable `Id` ascending as tie-breaker.
+Without `SortBy`, direction alone does not replace the default.
+Sort names remain case-insensitive. PostgreSQL defines null-end and UUID ordering.
+Search, spacing, and casing rules are not replaced with an assumed universal Unicode contract.
+Page defaults remain 1 and 20, with page sizes 1–100 and overflow validation.
+Beyond-range pages remain empty and retain applicable totals and page metadata.
+Count and item reads need no shared snapshot; concurrent writes can alter totals, membership, and later pages.
+Stable ordering is guaranteed for unchanged data, not frozen traversal.
+One evaluation time prevents clock disagreement but does not freeze concurrent history writes.
 
 ### Failures
 
-| Condition | HTTP status |
+| Condition | Target HTTP result |
 |---|---|
-| Invalid body/query model, required input, or reason length | 400 |
-| Self-ban or non-future end time | 400 |
-| No active ban during lifting | 400 |
-| Failed Identity operation or unsupported list controls | 400 |
-| Missing actor, invalid token, or absent authentication | 401 |
-| Endpoint role denial or equal/higher target rank, including self-unban | 403 |
-| Missing target account | 404 |
-| Unhandled failure | 500 |
+| Invalid mapped input, NUL, overlong field, invalid enum, or unsupported list controls | 400. |
+| Self-ban, non-future end, or lift without an active ban | 400. |
+| Missing actor, invalid bearer, or absent authentication | 401. |
+| Endpoint role denial or equal/higher target rank, including self-unban | 403. |
+| Missing target account | 404. |
+| Deleted target or exhausted optimistic conflict | 409 without partial changes. |
+| Unexpected failure | 500 without internal details. |
 
-An existing active ban does not cause 409. The service replaces its latest active entry instead.
-[ExceptionHandlingMiddleware.cs](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs), `InvokeAsync`, owns service exception mapping.
+An existing active ban is replaced, not rejected merely because it exists.
+TECH-10 requires one explicit Problem Details contract with `traceId` across these errors, validation, authentication, and HTTP 429.
+Expected write and Identity conflicts must not disclose constraint names or raw internal errors.
+TECH-11 limits HTTP logs to method, safe route template, status, duration, and `traceId`.
+No reason bodies, raw queries, or header values belong in HTTP logs. Administrative audit remains separate.
 
 ## Migration and rollout
 
-This documentation change needs no application rollout, data rewrite, or new migration.
-[AddUserBansTable](../../src/Unrolld.Data/Migrations/20260705151426_AddUserBansTable.cs), `Up`, creates the table, relationships, and indexes.
-It stores the ban timestamps as PostgreSQL `timestamp with time zone` values.
-The active lookup index is filtered, not unique.
-
-A later concurrency guarantee needs separate design and data review.
-Existing duplicate active rows could need repair before any unique constraint can apply.
-This Draft does not select that repair or constraint.
+This documentation task performs no data repair, migration, or application rollout.
+The existing active lookup index is filtered by `UnbannedAt IS NULL` and is not unique.
+Naturally expired rows can also satisfy that filter; it is not an active-at-current-time uniqueness rule.
+The selected invariant relies on complete shared write participation and verified provider behavior, not the existing index.
+Any additional constraint needs a compatible state representation; a clock-dependent index is not selected here.
+Review pre-existing duplicate active rows before rollout without silently discarding history.
+Coordinate anonymous participant relationships with deletion changes before hard account deletion can be considered.
+Use startup migrations under TECH-14, without rewriting deployed migration history.
 
 ## Requirements coverage and verification
 
-Each PRD criterion has exactly one row below. “Present” means the test definition exists, not that this review executed it.
-Unless another path appears, tests below belong to [BansServiceTests.cs](../../tests/Unrolld.Business.Tests/Services/BansServiceTests.cs).
+TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests under SDD 0001.
+No target tests were implemented or executed in this documentation task.
+Earlier unit results recorded in the register do not prove this revised target.
 
 | PRD criterion | Design section | Planned verification |
 |---|---|---|
-| US-0007-AC-01 | [Endpoints and target hierarchy](#endpoints-and-target-hierarchy) | Present: `BanUserAsync_AdminBanningModerator_Succeeds`; `BanUserAsync_ModeratorBanningModerator_ThrowsAuthorization`. Planned: full HTTP role matrix and all actor/target ranks for ban and lift. |
-| US-0007-AC-02 | [Endpoints and target hierarchy](#endpoints-and-target-hierarchy), [Failures](#failures) | Present: `BanUserAsync_OnSelfBan_ThrowsBusinessValidation`; `BanUserAsync_OnUnknownUserId_ThrowsNotFound`. Planned: self-unban, missing unban target, and missing actor checks. |
-| US-0007-AC-03 | [Request validation](#request-validation) | Present: `BanUserAsync_OnPastBannedUntil_ThrowsBusinessValidation`. Planned: HTTP required-field and 500/501-character checks, exact end-time equality, UTC relabelling, and malformed input. |
-| US-0007-AC-04 | [Ban creation and replacement](#ban-creation-and-replacement) | Present: `BanUserAsync_AdminBanningModerator_Succeeds`. Planned: assert persisted temporary and permanent record fields with real Identity. |
-| US-0007-AC-05 | [Ban creation and replacement](#ban-creation-and-replacement) | Present: `BanUserAsync_WhenActiveBanExists_ClosesPriorBanAsSuperseded_InsertsNewRow`. Planned: assert replacement actor and timestamp; inspect duplicate-active and overlapping requests. |
-| US-0007-AC-06 | [Access invalidation and login feedback](#access-invalidation-and-login-feedback), [Ban lifting](#ban-lifting) | Present: `BanUserAsync_AdminBanningModerator_Succeeds` asserts `UpdateSecurityStampAsync`. Planned: JWT rejection, refresh revocation, and no old-session revival after lift or expiry with real Identity. |
-| US-0007-AC-07 | [Ban lifting](#ban-lifting) | Present: `UnbanUserAsync_OnSuccess_SetsUnbannedAt_ClearsLockout_ResetsFailedCount`; `UnbanUserAsync_WhenNoActiveBan_ThrowsBusinessValidation`. Planned: real store persistence and expired-only target rejection. |
-| US-0007-AC-08 | [Active status and natural expiry](#active-status-and-natural-expiry) | Present: `QueryAsync_WithActiveOnly_ExcludesExpired_ExcludesExplicitlyUnbanned`. Also present: [AuthServiceTests.cs](../../tests/Unrolld.Business.Tests/Services/AuthServiceTests.cs), `LoginAsync_WhenTempBanExpired_Succeeds_LeavesUserBanRowWithNullUnbannedAt`. Planned: actual Identity expiry and exact-time boundaries. |
-| US-0007-AC-09 | [History mapping](#history-mapping), [History query and order](#history-query-and-order) | Present: `QueryAsync_WithActiveOnly_ExcludesExpired_ExcludesExplicitlyUnbanned`. Planned: combined target/issuer filters, all fields, nullable actors, and changed or deleted account emails. |
-| US-0007-AC-10 | [History query and order](#history-query-and-order) | Present: `QueryAsync_PaginationRespectsPageAndPageSize`. Planned: both allowed sort fields, both directions, equal keys, null ends, and page bounds. Shared helper checks belong to SDD 0009. |
-| US-0007-AC-11 | [Access invalidation and login feedback](#access-invalidation-and-login-feedback) | Present in [AuthServiceTests.cs](../../tests/Unrolld.Business.Tests/Services/AuthServiceTests.cs): `LoginAsync_WhenPermanentlyBanned_ThrowsWithReason`; `LoginAsync_WhenTemporarilyBanned_ThrowsWithReasonAndBannedUntil`; `LoginAsync_WhenLockedOutWithWrongPassword_ThrowsInvalidUsernameOrPassword`. Planned: real Identity sign-in and response checks. |
+| US-0007-AC-01 | [Endpoints and target hierarchy](#endpoints-and-target-hierarchy). | Complete HTTP role matrix and all ban/lift rank pairs; history reads across every target rank. |
+| US-0007-AC-02 | [Endpoints and target hierarchy](#endpoints-and-target-hierarchy), [Failures](#failures). | Self-ban, self-unban, missing actor, missing target, and no-write assertions. |
+| US-0007-AC-03 | [Request validation](#request-validation). | Complete HTTP required/blank, 500/501-character, NUL, mapped identifier length, invalid enum, page, and exact-end validation. |
+| US-0007-AC-04 | [Coordinated ban creation and replacement](#coordinated-ban-creation-and-replacement). | Real Identity permanent and temporary bans; PostgreSQL persisted fields and rollback after each injected multiwrite failure. |
+| US-0007-AC-05 | [Coordinated ban creation and replacement](#coordinated-ban-creation-and-replacement), [Shared concurrency and atomicity](#shared-concurrency-and-atomicity). | PostgreSQL concurrent ban/ban and ban/lift schedules; replacement attribution; at most one active ban; finite retries and exhausted 409. |
+| US-0007-AC-06 | [Access invalidation and login feedback](#access-invalidation-and-login-feedback). | HTTP login, refresh, and bearer rejection after commit; issuance races; no old-token revival after lift/expiry; already-running request boundary. |
+| US-0007-AC-07 | [Coordinated lifting and independent restrictions](#coordinated-lifting-and-independent-restrictions). | Real Identity lift metadata, counter reset, no-active rejection, and preservation of independent failed-lockout/deletion restrictions. |
+| US-0007-AC-08 | [Active status and natural expiry](#active-status-and-natural-expiry). | Fixed-clock exact-end and just-before/after cases; no lift metadata; real Identity expiry and independent restriction checks. |
+| US-0007-AC-09 | [History mapping and deletion privacy](#history-mapping-and-deletion-privacy), [History query and order](#history-query-and-order). | Combined target/issuer/active filters; complete fields; current details after edits; stable participant IDs and no old-email snapshots. |
+| US-0007-AC-10 | [History query and order](#history-query-and-order). | PostgreSQL sort fields/directions, equal keys, null ends, UUID order, page bounds, empty pages, and concurrent non-snapshot reads. |
+| US-0007-AC-11 | [Access invalidation and login feedback](#access-invalidation-and-login-feedback). | Real Identity correct/wrong-password feedback; HTTP ten-per-minute IP policy, queue zero, trusted-proxy handling, and explicit 429 Problem Details. |
+| US-0007-AC-12 | [Coordinated lifting and independent restrictions](#coordinated-lifting-and-independent-restrictions), [Failures](#failures). | Ban/lift on deleted targets before writes; concurrent deletion transitions; unchanged account and history on denial. |
+| US-0007-AC-13 | [History mapping and deletion privacy](#history-mapping-and-deletion-privacy). | Delete target, issuer, and lift actor; assert exact `deleted user`, retained rows, no former IDs or filter-resolvable identity bridges. |
+| US-0007-AC-14 | [Shared concurrency and atomicity](#shared-concurrency-and-atomicity). | PostgreSQL races with deletion, roles, login, refresh, password, failed lockout, and recovery; rollback; independent restrictions; shared Admin-availability coordination. |
+| US-0007-AC-15 | [Active status and natural expiry](#active-status-and-natural-expiry), [History query and order](#history-query-and-order). | Expiry during response construction with one captured time; PostgreSQL Unicode, null, UUID, and timestamp cases without portability claims. |
 
-[BansControllerTests.cs](../../tests/Unrolld.Api.Tests/Controllers/BansControllerTests.cs) contains these direct-action tests:
+Shared verification must cover committed replay termination before failure and successful rotation despite post-commit cleanup failure.
+Secret-safe logging checks must include ban reasons, password inputs, reset tokens, and staff history queries.
+Email-adapter eligibility tests remain approved future scope; SMTP details stay deferred under TECH-12.
+No real email is sent and no reset-link fragment mechanism is approved by this document.
 
-- `Ban_OnSuccess_ReturnsNoContent_PassesRequestToService`.
-- `Unban_OnSuccess_ReturnsNoContent_PassesRequestToService`.
-- `Query_PassesRequestThrough_ReturnsEnvelopeFromService`.
+### Existing verification evidence
 
-Service tests use EF InMemory, substitute `UserManager`, and ignore transaction warnings.
-They do not prove PostgreSQL transactions, foreign-key actions, index behavior, or real Identity access changes.
-The natural-expiry login test substitutes a successful sign-in result. It does not exercise Identity's expiry calculation.
-Controller tests do not execute authorization, body validation, or JWT events.
-No fresh execution results support this Draft.
+[BansServiceTests](../../tests/Unrolld.Business.Tests/Services/BansServiceTests.cs) contains current sequential ban, replacement, lift, active-filter, and pagination definitions.
+Examples include `BanUserAsync_WhenActiveBanExists_ClosesPriorBanAsSuperseded_InsertsNewRow` and `UnbanUserAsync_OnSuccess_SetsUnbannedAt_ClearsLockout_ResetsFailedCount`.
+Those definitions do not prove concurrent single-active-ban enforcement or independent-restriction preservation.
+[AuthServiceTests](../../tests/Unrolld.Business.Tests/Services/AuthServiceTests.cs) contains correct-password permanent/temporary feedback and wrong-password generic-failure definitions.
+Its expired-ban login definition substitutes successful Identity sign-in rather than exercising real lockout expiry.
+[BansControllerTests](../../tests/Unrolld.Api.Tests/Controllers/BansControllerTests.cs) calls actions directly and checks forwarding and results.
+Service tests use EF InMemory, substituted Identity services, and ignored transaction warnings.
+They do not prove PostgreSQL rollback, constraints, real stamp persistence, HTTP authentication, or limiter enforcement.
+No existing test proves deleted-participant unlinking or cross-account coordination.
 
 ## Open questions and risks
 
-- Product review must decide future moderation, disclosure, and history-retention policy.
-- Each ban and lift uses a transaction. The service does not explicitly lock the target or serialize requests.
-- The filtered index on `UserId` is not unique. Replacement and lifting select only the latest active row, so duplicate active rows can remain.
-- With duplicates, lifting can clear Identity lockout while another active ban row remains.
-- Ban, lift, deletion, and role changes can overlap after target and rank checks.
-- Refresh issuance can overlap token revocation. The refresh method lacks an independent account-state gate.
-- Ban status and Identity lockout can diverge after overlapping operations or separate password-lockout changes.
-- The service can target deleted accounts. A lift does not restore their password, roles, or deletion status.
-- Current account emails change history presentation. They do not provide immutable actor attribution.
-- Nullable end-time order and UTC handling need relational-provider checks.
-- An expiry boundary can separate active filtering from `IsActive` response mapping.
-- Correct-password ban feedback creates a password-correctness distinction during lockout.
-- Real Identity, rollback-on-failure, JWT rejection, and concurrent-request behavior remain verification gaps.
+- No moderation question remains open. The user approved this question-free document under REVIEW-01.
+- Deleted-target checks, actor IDs, anonymous participant handling, and one-time response evaluation remain implementation gaps.
+- Shared writer participation and its finite retry bound need implementation detail and provider verification.
+- Independent lockout, ban, and deletion state cannot safely depend on blind replacement of one Identity lockout field.
+- Existing duplicate active bans require reviewed repair before the target invariant can be claimed.
+- Raw current actor emails and original IDs remain linkable in current storage and responses.
+- Current refresh has no independent restriction gate, and issuance/revocation races remain unverified.
+- Limiter configuration exists; complete HTTP enforcement and trusted proxy behavior remain unproven.
+- PostgreSQL timestamp, null, Unicode, UUID, rollback, and concurrent-request behavior remain planned verification.
+- Appeals, broader conduct policy, and log/backup retention remain separate work without invented requirements.
 
 ## Implementation sequence
 
-This dependency order records existing components. It does not authorize application changes or test execution.
+This sequence describes future dependencies, not implementation authorization.
 
-1. Define `UserBan` and its relationships, limits, and lookup indexes.
-2. Share the active-ban predicate between directory, moderation, and login queries.
-3. Apply the Moderator endpoint policy and strict lower-rank service check.
-4. Implement transactional replacement, lockout, stamp rotation, and refresh-token revocation.
-5. Implement transactional lifting and retain natural-expiry history.
-6. Map current related emails into history responses.
-7. Expose history filters and feature sorts through shared paging.
-8. Review Identity and relational verification gaps before later changes.
+1. Complete shared account-write coordination and independent restriction-state design with the auth and deletion stories.
+2. Review duplicate active records and deletion-safe participant relationships.
+3. Add coordinated actor/rank/deletion checks to ban and lift actions.
+4. Implement atomic ban replacement, stamp revocation, and refresh revocation after separate authorization.
+5. Implement lifting and expiry without clearing independent restrictions or restoring old sessions.
+6. Add stable non-deleted participant IDs and anonymous deleted-participant mapping.
+7. Apply one evaluation time, retained list semantics, safe validation, errors, and metadata-only logging.
+8. Add approved future PostgreSQL, real Identity, HTTP, race, rollback, and logging checks after implementation authorization.
+9. Recheck the exact approved PRD binding before release work.

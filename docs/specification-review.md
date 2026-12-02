@@ -1,29 +1,33 @@
 # Specification review
 
-- Review state: In progress through gradual user answers.
+- Review state: Question-free specifications approved by the user; three SMTP-dependent documents remain Draft.
 - Branch: `docs/record-confirmed-spec-behavior`.
 - Source baseline: `dbf91dc5362c773dc949973d34cbd5185e90e68a`.
-- Scope: The eight existing PRDs and ten existing SDDs in this branch.
+- Scope: The eight PRDs and ten SDDs present at the source baseline.
+- Upstream addition: Approved SDD 0011, StyleCop enforcement, is preserved outside this review scope.
 
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
 The register contains 49 questions: 47 answered and 2 pending, including the final approval gate.
-One pending question, TECH-12, is partially answered with deferred SMTP refinements. REVIEW-01 awaits the resulting document revisions.
+Both pending questions are partially answered. TECH-12 defers SMTP refinements; REVIEW-01 records approval only for question-free documents.
 No active policy interview question remains. SMTP refinement stays deferred until the user resumes it.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
 
-The existing specification bodies remain unchanged while answers are collected.
-Confirmed answers below must replace conflicting retrospective requirements during the next coherent revision.
-Seventeen specifications remain Draft. PRD 0008 remains Approved.
+The target PRD and SDD bodies now incorporate the confirmed answers and separate implementation gaps from requirements.
+Fourteen reviewed question-free specifications are now Approved under the user's explicit conditional approval.
+PRD 0001, SDD 0002, and SDD 0010 remain Draft because TECH-12 leaves their recovery details unresolved.
+PRD 0008 and inherited StyleCop SDD 0011 remain Approved and unchanged. The inventory contains sixteen Approved and three Draft specifications.
 A confirmed individual decision is not approval of an unwritten document revision.
+The [Kanban](kanban.md) records required implementation work and dependencies. It does not mark target gaps as complete.
 This review does not authorize implementation, deployment, database changes, or changes to other branches.
 
 ## Index
 
 - [Confirmed answers](#confirmed-answers)
+- [Target revision traceability](#target-revision-traceability)
 - [Account access](#account-access)
 - [Role administration](#role-administration)
 - [Catalog management and discovery](#catalog-management-and-discovery)
@@ -114,6 +118,87 @@ DEC-03 does not independently decide ban, deletion, password-change, or password
 - [JWT defaults](../src/Unrolld.Business/Configuration/JwtSettings.cs), lines 10–12.
 - [Identity settings](../src/Unrolld.Data/ServiceCollectionExtensions.cs), lines 20–37.
 - [Registration model](../src/Unrolld.Business/Models/Auth/RegisterRequest.cs), lines 7–17; [Password-change model](../src/Unrolld.Business/Models/Auth/ChangePasswordRequest.cs), lines 7–13.
+
+## Target revision traceability
+
+These links connect each confirmed decision to revised target documents and pending alignment work.
+Task references do not claim implementation. Approval follows each document's recorded human-approval blob.
+Historical source tables below remain evidence, not current target overrides.
+
+| Decision | Revised target | Alignment tasks or disposition |
+|---|---|---|
+| DEC-01 | Reviewed PRDs and SDDs; REVIEW-01. | Global scope and conditional REVIEW-01 approval; no application task. |
+| DEC-02 | [PRD 0005](prd/0005-user-discovery.md); [SDD 0006](sdd/0006-user-discovery.md) | `IMP-08`, `IMP-25` |
+| DEC-02a | [PRD 0005](prd/0005-user-discovery.md); [SDD 0006](sdd/0006-user-discovery.md) | `IMP-08`, `IMP-25` |
+| DEC-03 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-03` |
+| DEC-03a | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-01`, `IMP-03`, `IMP-23` |
+| DEC-04 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-05`, `IMP-06`, `IMP-16`, `IMP-26` |
+| DEC-05 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-03`, `IMP-04`, `IMP-18`, `IMP-23` |
+| DEC-05a | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-05`, `IMP-23`, `IMP-26` |
+| DEC-06 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-05`, `IMP-14`, `IMP-19`, `IMP-23` |
+| DEC-07 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-02`, `IMP-05`, `IMP-23` |
+| DEC-08 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-05`, `IMP-23` |
+| DEC-09 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-05`, `IMP-23` |
+| DEC-10 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-03`, `IMP-05`, `IMP-23` |
+| DEC-11 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-02`, `IMP-23` |
+| DEC-12 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-05`, `IMP-06` |
+| DEC-13 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-03`, `IMP-23` |
+| DEC-14 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-03`, `IMP-23` |
+| DEC-15 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-04` |
+| DEC-16 | [PRD 0002](prd/0002-role-administration.md); [SDD 0003](sdd/0003-role-administration.md) | `IMP-07`, `IMP-25` |
+| DEC-17 | [PRD 0002](prd/0002-role-administration.md); [SDD 0003](sdd/0003-role-administration.md) | `IMP-07`, `IMP-23`, `IMP-25` |
+| DEC-18 | [PRD 0002](prd/0002-role-administration.md); [SDD 0003](sdd/0003-role-administration.md) | `IMP-07`, `IMP-25` |
+| DEC-19 | [PRD 0002](prd/0002-role-administration.md); [SDD 0003](sdd/0003-role-administration.md) | `IMP-07`, `IMP-25` |
+| DEC-20 | [PRD 0002](prd/0002-role-administration.md); [SDD 0003](sdd/0003-role-administration.md) | `IMP-07`, `IMP-25` |
+| DEC-21 | [PRD 0002](prd/0002-role-administration.md); [SDD 0003](sdd/0003-role-administration.md) | `IMP-07`, `IMP-09`, `IMP-25` |
+| DEC-22 | [PRD 0003](prd/0003-game-system-management.md); [PRD 0004](prd/0004-game-system-discovery.md); [SDD 0004](sdd/0004-game-system-management.md); [SDD 0005](sdd/0005-game-system-discovery.md) | `IMP-13`, `IMP-25` |
+| DEC-23 | [PRD 0003](prd/0003-game-system-management.md); [PRD 0004](prd/0004-game-system-discovery.md); [SDD 0004](sdd/0004-game-system-management.md); [SDD 0005](sdd/0005-game-system-discovery.md) | `IMP-13` |
+| DEC-24 | [PRD 0003](prd/0003-game-system-management.md); [PRD 0004](prd/0004-game-system-discovery.md); [SDD 0004](sdd/0004-game-system-management.md); [SDD 0005](sdd/0005-game-system-discovery.md) | `IMP-13` |
+| DEC-25 | [PRD 0003](prd/0003-game-system-management.md); [PRD 0004](prd/0004-game-system-discovery.md); [SDD 0004](sdd/0004-game-system-management.md); [SDD 0005](sdd/0005-game-system-discovery.md) | `IMP-13` |
+| DEC-26 | [PRD 0003](prd/0003-game-system-management.md); [PRD 0004](prd/0004-game-system-discovery.md); [SDD 0004](sdd/0004-game-system-management.md); [SDD 0005](sdd/0005-game-system-discovery.md) | `IMP-13` |
+| DEC-27 | [PRD 0006](prd/0006-user-deletion.md); [SDD 0007](sdd/0007-user-deletion.md) | `IMP-09`, `IMP-10`, `IMP-12`, `IMP-25` |
+| DEC-28 | [PRD 0006](prd/0006-user-deletion.md); [SDD 0007](sdd/0007-user-deletion.md) | `IMP-09`, `IMP-10`, `IMP-12`, `IMP-25` |
+| DEC-29 | [PRD 0006](prd/0006-user-deletion.md); [SDD 0007](sdd/0007-user-deletion.md) | `IMP-10`, `IMP-25` |
+| DEC-30 | [PRD 0006](prd/0006-user-deletion.md); [SDD 0007](sdd/0007-user-deletion.md) | `IMP-01`, `IMP-10`, `IMP-23`, `IMP-25` |
+| DEC-31 | [PRD 0005](prd/0005-user-discovery.md); [SDD 0006](sdd/0006-user-discovery.md) | `IMP-08`, `IMP-25` |
+| DEC-32 | [PRD 0007](prd/0007-user-moderation.md); [SDD 0008](sdd/0008-user-moderation.md) | `IMP-11`, `IMP-25` |
+| DEC-33 | [PRD 0007](prd/0007-user-moderation.md); [SDD 0008](sdd/0008-user-moderation.md) | `IMP-01`, `IMP-03`, `IMP-10`, `IMP-11`, `IMP-23`, `IMP-25` |
+| DEC-34 | [PRD 0007](prd/0007-user-moderation.md); [SDD 0008](sdd/0008-user-moderation.md) | `IMP-01`, `IMP-11`, `IMP-23` |
+| DEC-35 | [PRD 0007](prd/0007-user-moderation.md); [SDD 0008](sdd/0008-user-moderation.md) | `IMP-12`, `IMP-25` |
+| DEC-36 | [PRD 0007](prd/0007-user-moderation.md); [SDD 0008](sdd/0008-user-moderation.md) | `IMP-11`, `IMP-20`, `IMP-25` |
+| DEC-37 | [PRD 0007](prd/0007-user-moderation.md); [SDD 0008](sdd/0008-user-moderation.md) | `IMP-11`, `IMP-12` |
+| DEC-38 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-01`, `IMP-03`, `IMP-23` |
+| DEC-39 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-03`, `IMP-23` |
+| DEC-40 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-04`, `IMP-23` |
+| DEC-41 | [PRD 0001](prd/0001-account-access.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-03`, `IMP-19` |
+| DEC-42 | [SDD 0001](sdd/0001-project-standards.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0007](sdd/0007-user-deletion.md) | `IMP-01`, `IMP-19`, `IMP-23` |
+| DEC-43 | [PRD 0005](prd/0005-user-discovery.md); [SDD 0006](sdd/0006-user-discovery.md) | `IMP-08`, `IMP-25` |
+| DEC-44 | [PRD 0003](prd/0003-game-system-management.md); [SDD 0004](sdd/0004-game-system-management.md) | `IMP-13`, `IMP-24` |
+| DEC-45 | [SDD 0005](sdd/0005-game-system-discovery.md); [SDD 0006](sdd/0006-user-discovery.md); [SDD 0008](sdd/0008-user-moderation.md); [SDD 0009](sdd/0009-shared-list-queries.md) | `IMP-08`, `IMP-24` |
+| DEC-46 | [SDD 0005](sdd/0005-game-system-discovery.md); [SDD 0006](sdd/0006-user-discovery.md); [SDD 0008](sdd/0008-user-moderation.md); [SDD 0009](sdd/0009-shared-list-queries.md) | `IMP-08`, `IMP-12`, `IMP-24` |
+| DEC-47 | [SDD 0001](sdd/0001-project-standards.md); [SDD 0009](sdd/0009-shared-list-queries.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-14`, `IMP-18`, `IMP-24`, `IMP-26` |
+| DEC-48 | [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-15`, `IMP-26` |
+| DEC-49 | [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-16`, `IMP-17`, `IMP-26` |
+| DEC-50 | [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-06`, `IMP-26` |
+| DEC-51 | [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-18`, `IMP-20`, `IMP-26` |
+| DEC-52 | [SDD 0002](sdd/0002-account-access.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-19`, `IMP-21`, `IMP-26` |
+| DEC-53 | [SDD 0001](sdd/0001-project-standards.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0003](sdd/0003-role-administration.md); [SDD 0007](sdd/0007-user-deletion.md); [SDD 0008](sdd/0008-user-moderation.md) | `IMP-01`, `IMP-02`, `IMP-03`, `IMP-07`, `IMP-10`, `IMP-19`, `IMP-23` |
+| DEC-54 | [SDD 0001](sdd/0001-project-standards.md); [SDD 0002](sdd/0002-account-access.md); [SDD 0003](sdd/0003-role-administration.md); [SDD 0004](sdd/0004-game-system-management.md); [SDD 0005](sdd/0005-game-system-discovery.md); [SDD 0006](sdd/0006-user-discovery.md); [SDD 0007](sdd/0007-user-deletion.md); [SDD 0008](sdd/0008-user-moderation.md); [SDD 0010](sdd/0010-api-infrastructure.md) | `IMP-06`, `IMP-22`, `IMP-23`, `IMP-25`, `IMP-26` |
+
+| Baseline finding | Alignment tasks or disposition |
+|---|---|
+| FACT-01 | `IMP-13` |
+| FACT-02 | `IMP-13`, `IMP-24` |
+| FACT-03 | `IMP-14`, `IMP-24` |
+| FACT-04 | `IMP-24` |
+| FACT-05 | `IMP-09`, `IMP-10`, `IMP-19` |
+| FACT-06 | `IMP-09`, `IMP-11`, `IMP-12`, `IMP-24` |
+| FACT-07 | `IMP-07`, `IMP-25` |
+| FACT-08 | `IMP-14`, `IMP-16`, `IMP-17` |
+| FACT-09 | `IMP-14`, `IMP-18`, `IMP-20`, `IMP-23`, `IMP-26` |
+| FACT-10 | `IMP-05`, `IMP-22`, `IMP-23`, `IMP-26` |
+| FACT-11 | `IMP-15`, `IMP-16`, `IMP-19`, `IMP-20`, `IMP-21`, `IMP-22`, `IMP-23`, `IMP-24`, `IMP-25`, `IMP-26` |
+| FACT-12 | Preserve Approved PRD 0008 and its historical missing link. Future ratings SDD numbering requires separate work. |
 
 ## Account access
 
@@ -860,7 +945,10 @@ The revised feature SDDs must record the PostgreSQL-test approval required by SD
 
 ### REVIEW-01 — Approve the identified final specification revision?
 
-**State:** Blocked until the applicable choices are answered and the resulting text is presented.
+**State:** The user explicitly approved documents without open questions on December 2, 2026.
+This supplies approval for fourteen newly question-free documents, in addition to the two previously Approved documents.
+PRD 0001, SDD 0002, and SDD 0010 retain unresolved TECH-12 refinements and remain Draft.
+Known implementation and verification gaps are not unanswered product or design-policy questions. Approval does not mark implementation complete.
 
 **Choices:**
 
@@ -871,9 +959,24 @@ The revised feature SDDs must record the PostgreSQL-test approval required by SD
 Each feature SDD must bind to the exact revised PRD content.
 Target approval is separate from implementation completion, test evidence, and production-release approval.
 PRD 0008's existing approval must remain intact unless its requirements are explicitly revised.
-The planned, missing ratings SDD 0011 is not an existing document in this review scope.
+The planned ratings SDD is not an existing document in this review scope.
+Its historical proposed number, 0011, now collides with the inherited StyleCop document.
+A future ratings design needs its own numbering decision; this revision does not create or renumber that design.
 
-**Answer:** Not supplied.
+**Answer:** Partially answered. The user approved documents without unresolved questions. Approve PRDs 0002–0007 and SDDs 0001 and 0003–0009 at their recorded exact draft blobs. Keep PRD 0001, SDD 0002, and SDD 0010 Draft for deferred TECH-12 recovery details. Preserve existing approvals for PRD 0008 and StyleCop SDD 0011. Implementation and release remain separate work.
+
+### Conditional document approval
+
+The user instructed: approve documents without open questions.
+This instruction is human approval for the question-free revisions, not implementation authorization.
+Every newly Approved document records its actual stored draft Git blob.
+Feature SDDs bind to their current PRD blobs after the approval annotations.
+
+| Documents | Status | Remaining question |
+|---|---|---|
+| PRDs 0002–0007; SDD 0001; SDDs 0003–0009 | Approved | None. Implementation details and test gaps remain tracked work. |
+| PRD 0001; SDD 0002; SDD 0010 | Draft | Deferred TECH-12 SMTP and recovery handoff refinements. |
+| PRD 0008; inherited StyleCop SDD 0011 | Approved, unchanged | Existing approvals preserved. |
 
 ## Code-established facts and engineering work
 
@@ -898,8 +1001,9 @@ They remain visible even after all policy choices have answers.
 ## Verification evidence
 
 The source audit covered all eight PRDs and ten SDDs against the stated baseline.
-All seven existing feature-SDD PRD blob bindings match their current PRD files.
-The application and test source trees were not changed for this register.
+All seven revised feature SDDs bind to the exact current PRD blobs.
+The application and test source trees match the current develop base. This revision changes documentation only.
+The previously recorded tests below remain historical evidence, separate from verification of the revised documents.
 
 A real project-devenv run on December 2, 2026 executed the following commands:
 
@@ -915,7 +1019,25 @@ The devenv CLI reported version 2.4.0 and a newer version than the locked devenv
 No lock update or PostgreSQL service startup was performed.
 
 The original PRD questions and all SDD risk bullets are mapped below.
-A mapping to a confirmed decision does not imply that the corresponding old specification body has already been rewritten.
+The tables below preserve baseline questions and risk wording as historical source coverage.
+They do not override the revised target bodies or the final confirmed answers.
+Baseline line numbers must not be interpreted as current line numbers.
+### Target revision checks
+
+The revised documents have complete criterion-to-design mappings and exact PRD blob bindings.
+All original criterion IDs remain. The existing product backlog remains intact.
+The decision traceability table covers every confirmed decision and baseline engineering finding.
+The alignment tasks remain unimplemented, including explicitly deferred SMTP work.
+The user approved question-free documents. Three documents with unresolved recovery details remain Draft.
+
+A new project-devenv run on December 2, 2026 completed restore, Release build, both unit suites, and full-solution format verification.
+The build reported zero warnings and zero errors. The Business suite passed 99 tests; the API suite passed 42.
+No tests failed or were skipped. These are existing unit tests, not the planned PostgreSQL or complete HTTP suites.
+The final documentation diff adds no application, test, environment, or CI changes relative to develop.
+Approved PRD 0008 and the inherited Approved StyleCop SDD remain unchanged.
+Structural and sentence-length checks do not certify complete ASD-STE100 vocabulary or grammar compliance.
+No SMTP delivery, database migration, production inspection, or deployment was performed.
+
 ## Source-question coverage
 
 Every original product question is mapped below. Repeated questions share one answer.

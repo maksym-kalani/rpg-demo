@@ -1,24 +1,28 @@
 # Role administration — PRD 0002
 
 - Feature: `role-administration`
-- Status: Draft
-- Related PRDs/SDDs: [Role administration SDD](../sdd/0003-role-administration.md); [Account access PRD](0001-account-access.md)
+- Status: Approved
+- Approved requirements: Draft Git blob `524e4b4e6615279064f1852e69e9d245bad13530`, approved by the user under REVIEW-01.
+- Related PRDs/SDDs: [Role administration SDD](../sdd/0003-role-administration.md); [Account access](0001-account-access.md); [User deletion](0006-user-deletion.md).
 
 ## Problem and desired outcome
 
 Administrators need to add account permissions through roles.
+Each addition needs a durable administrative record without changing existing access immediately.
+These requirements define target behavior, not acceptance of current implementation gaps.
 
 ## Users and scenarios
 
 **US-0002:** As an administrator, I want to add roles to an account so that the account receives additional permissions.
 
-- An administrator identifies an account by username.
+- An administrator identifies another account by username.
 - An administrator adds a role that the account does not have.
-- A user obtains new access after a role addition.
+- The account receives new permissions after login or renewal.
+- An authorized administrator can account for each successful role addition.
 
 ## Scope
 
-This story covers additive role assignment and assignment failures.
+This story covers additive role assignment, assignment failures, and durable administrative audit.
 The available roles are Admin, Moderator, and User.
 Admin includes the permissions available through Moderator and User access checks.
 Moderator includes the permissions available through User access checks.
@@ -27,54 +31,60 @@ Moderator includes the permissions available through User access checks.
 
 - Role removal, replacement, or demotion.
 - Custom roles or changes to role definitions.
-- Immediate updates to existing access after role assignment.
-- Automatic termination of existing sessions after role assignment.
+- Immediate changes to existing access after assignment.
+- Automatic session termination after assignment.
+- User notifications about role additions.
+- An audit-discovery interface or a new retention period.
 
 ## Business rules
 
 - Only administrators can assign roles.
 - The administrator identifies the target account by username.
 - Assignment adds a role and leaves existing roles in place.
-- The product accepts only Admin, Moderator, and User with these exact names.
-- The product rejects assignment when the target account does not exist.
-- The product rejects assignment when the account already has the role.
-- A successful assignment does not immediately change existing access.
-- New login or session renewal can include the added role.
-- Assignment does not automatically end existing sessions.
+- Accept only the exact names Admin, Moderator, and User. Reject other casing and surrounding spaces.
+- Reject missing target accounts and deleted target accounts.
+- Administrators cannot assign any role to their own accounts, including a lower role.
+- Reject a role that the target already has. Do not add a duplicate membership.
+- Successful assignment leaves existing access and sessions unchanged.
+- Added permissions apply after a new login or session renewal.
+- Record the acting account, target account, added role, and change time in a durable administrative audit.
+- Commit the role addition and its audit together, or commit neither.
+- Do not send a user notification for assignment.
+- Conflicting role, access, moderation, and deletion operations must preserve account restrictions and membership integrity.
+- Deletion privacy applies to audit attribution. Deleted participants appear exactly as `deleted user`, without former-identity links.
+- The linked deletion story governs identity removal. This story does not select retention periods.
 
 ## Acceptance criteria
 
 | ID | Given / when | Expected observable result |
 |---|---|---|
-| US-0002-AC-01 | An administrator identifies an existing account and an available role that the account lacks. | The product adds the role and leaves existing roles in place. |
+| US-0002-AC-01 | An administrator identifies another existing, non-deleted account and a missing available role. | The product adds the role and leaves existing roles in place. |
 | US-0002-AC-02 | A person without administrator access requests assignment. | The product refuses assignment. |
 | US-0002-AC-03 | An administrator identifies an account that does not exist. | The product reports that the account does not exist. |
-| US-0002-AC-04 | An administrator supplies a role outside the available exact names. | The product rejects the role. |
-| US-0002-AC-05 | An administrator assigns a role that the account already has. | The product reports the existing assignment without adding another assignment. |
-| US-0002-AC-06 | Assignment fails, or the account continues with existing access after successful assignment. | Assignment failure produces an error. Successful assignment does not immediately update existing access or automatically end sessions. |
-| US-0002-AC-07 | The account logs in or renews a session after successful assignment. | New access includes the account's current roles. |
+| US-0002-AC-04 | An administrator supplies an unsupported role, other casing, or surrounding spaces. | The product rejects the role. Only Admin, Moderator, and User match. |
+| US-0002-AC-05 | An administrator assigns an existing role, including through overlapping requests. | The product reports the existing assignment without adding duplicate memberships or successful-change audit records. |
+| US-0002-AC-06 | Assignment fails, or the account continues using existing access after success. | Failure leaves no partial change. Success does not immediately update existing access or automatically end sessions. |
+| US-0002-AC-07 | The account logs in or renews after successful assignment. | New access includes current roles and their added permissions. |
+| US-0002-AC-08 | An administrator assigns any role to their own account. | The product refuses assignment, including lower roles. |
+| US-0002-AC-09 | An administrator assigns a role to a deleted account. | The product refuses assignment without changing roles or restoring access. |
+| US-0002-AC-10 | A role addition succeeds. | A durable audit records actor, target, added role, and change time. Assignment sends no user notification. |
+| US-0002-AC-11 | Role assignment overlaps account deletion or restriction changes. | The operations preserve deletion, restrictions, and valid memberships. Conflicts leave no partial role changes. |
+| US-0002-AC-12 | An audit participant is deleted. | Retained attribution uses exactly `deleted user`, without a link to the former identity. The deletion story governs identity removal. |
 
 ## Confirmed decisions and precedents
 
 | Decision | User-confirmed answer or explicitly adopted source section |
 |---|---|
-| Additive role administration has its own story. | The user confirmed this grouping for the retrospective migration. |
+| Keep a separate additive-role story. | Existing confirmed grouping; [review register](../specification-review.md), ROLE-01. |
+| Apply new permissions after login or renewal. | Register ROLE-02. |
+| Reject all self-assignment and deleted targets. | Register ROLE-03 and ROLE-04. |
+| Require exact role names. | Register ROLE-05. |
+| Require durable audit without user notifications. | Register ROLE-06. |
+| Coordinate account writes and commit related changes together. | Register TECH-04 and TECH-15. |
+| Apply deleted-participant privacy without inventing retention. | Register USER-01 and USER-02; [User deletion](0006-user-deletion.md). |
+| Define target behavior and record approval separately from implementation. | Register DEC-01 and REVIEW-01. |
 
 ## Open questions
 
-### Current behavior
-
-- Adding a role does not change access already granted. Signing in again or renewing access uses current roles.
-- An Admin can add a role to their own account or to a deleted account if the account does not already have that role.
-- Role names must match the specified letter case. The product does not remove roles, demote users, or send a notice after assignment.
-
-See the [role administration SDD](../sdd/0003-role-administration.md#contracts-and-access-control) for the source evidence.
-
-### Product decisions
-
-- Which current behavior should become approved product policy?
-- Should role assignment immediately update existing access or require new access?
-- Should administrators gain role removal or demotion capabilities?
-- Should administrators assign roles to themselves or to deleted accounts?
-- Should role names accept different letter cases?
-- Should users receive notice when an administrator adds a role?
+No role-policy question remains unanswered in the register.
+The user approved documents without unresolved questions under REVIEW-01.
