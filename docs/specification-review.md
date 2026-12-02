@@ -8,7 +8,7 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 31 answered and 18 pending, including the final approval gate.
+The register contains 49 questions: 36 answered and 13 pending, including the final approval gate.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -41,10 +41,10 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-01 | Specifications describe target behavior and identify current implementation gaps. | Existing documents mainly describe inspected behavior. Their status alone must not change the meaning of requirements. |
 | DEC-02 | Ordinary User directory results contain only account ID, username, and creation time. User search matches usernames only. | The current response also contains email, roles, ban status, and deletion status. Search also matches email. |
 | DEC-02a | Email, roles, account statuses, service filters, and deleted-account discovery are restricted to Moderator and Admin. | One shared endpoint currently allows these fields and capabilities for every recognized role. Ordinary page controls are not service filters. |
-| DEC-03 | Logout ends the current session only. Rotated-token reuse ends all account sessions within the detection window in DEC-14. | Both paths currently revoke refresh credentials without the required access-token invalidation. |
-| DEC-03a | Requests authenticated after termination completes must fail. Requests already executing are not cancelled. | The access validator checks the account stamp, but not persisted session revocation. |
+| DEC-03 | Logout ends access on all devices. Rotated-token reuse also ends account-wide access within the detection window in DEC-14. | The current logout revokes one refresh token. Logout and reuse must also change the account security stamp and revoke all active refresh credentials. |
+| DEC-03a | Requests authenticated after termination completes must fail. Requests already executing are not cancelled. | Current logout and reuse do not change the account security stamp. Concurrent refresh must not restore usable access after termination. |
 | DEC-04 | Password recovery delivers a link by email. Passwords and reset tokens must never enter logs. | Recovery currently logs the raw token instead of delivering email. Request logging can expose current and new passwords. |
-| DEC-05 | Keep five active sessions, a 15-minute access-token lifetime, and a seven-day refresh-token lifetime. | The current cap counts active refresh records. Logical session identity is absent. Rotation creates a fresh seven-day expiry. |
+| DEC-05 | Keep a 15-minute access-token lifetime and a seven-day refresh-token lifetime. No active-token or concurrent-login count limit applies. | Current settings and issuance still cap active refresh records at five. Rotation creates a fresh seven-day expiry. |
 | DEC-05a | Keep a 15-minute lockout after five failed password attempts and a one-hour recovery-token lifetime. | Real Identity and HTTP enforcement still need integration verification. |
 | DEC-06 | Use one password policy: 8–128 characters, uppercase, lowercase, digit, and special character. Never truncate passwords. | Registration and login lack the same upper bound. Password change and reset already limit their password fields to 128 characters. |
 | DEC-07 | No separate email confirmation is required. An emailed recovery link establishes mailbox control for that reset. | No separate confirmation flow exists. Email recovery delivery remains an implementation gap. |
@@ -55,7 +55,7 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-12 | Recovery email delivery is synchronous. A delivery failure produces a safe error without disclosing account existence. | The notifier only logs. The email adapter and error normalization still need a design that preserves this privacy requirement. |
 | DEC-13 | Sessions use sliding renewal without a separate absolute maximum age. Expiry and termination still apply. | Current issuance renews each refresh credential for seven days. No original-session deadline exists. |
 | DEC-14 | Rotated-token reuse triggers account-wide termination until that token's original expiry. Its detection history can then be cleaned up. | Detection currently runs before expiry validation and depends on retained rows. The explicit target boundary is not enforced. |
-| DEC-15 | A sixth session is permitted and fully terminates the oldest logical session, including access tokens. Rotation does not create another session. | The current cap selects refresh records and only ends renewal. Logical-session enforcement remains an implementation gap. |
+| DEC-15 | The earlier sixth-session and oldest-session eviction policy is superseded by DEC-40. No count-based eviction remains in the target. | Current issuance still counts active refresh records and revokes the oldest records above its configured cap. |
 | DEC-16 | Role administration remains additive. Role removal and demotion require a separate story. | The current endpoint already only adds memberships. Account deletion separately removes all roles. |
 | DEC-17 | Added permissions apply after new login or session renewal. Existing access claims remain unchanged. | Assignment already leaves issued credentials unchanged. Real Identity and HTTP behavior still need verification. |
 | DEC-18 | Admins cannot assign any role to their own accounts. | Assignment currently has no self-assignment check. The target requires an authenticated actor check. |
@@ -77,6 +77,12 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-34 | Order conflicting changes to one account and permit at most one active moderation ban. Return a defined conflict or use a defined retry. | Transactions do not explicitly serialize these transitions. The active-ban index is not unique. |
 | DEC-35 | Admin and Moderator can read moderation history across target ranks. Non-deleted actors have stable IDs and current display details, without stored old-email snapshots. | Responses currently expose actor emails but omit actor IDs. Deleted participants must use `deleted user` without former-identity links, as required by DEC-27 and DEC-28. |
 | DEC-36 | Login reveals ban reason and end information only after a correct password. Wrong passwords receive generic failure. Throttle attempts. | Correct-password-only feedback and an auth rate-limit policy already exist. The limiter permits ten requests per minute per remote IP, without a queue. Deployment assumptions and HTTP enforcement still need verification. |
+| DEC-37 | Keep moderation limited to ban, lift, expiry, access effects, and authorized history. Appeals and broader conduct policy require separate work. | No appeal workflow exists. Deletion privacy still applies to retained history. |
+| DEC-38 | Keep PostgreSQL, EF Core, Identity, JWT, and account-wide security stamps. Do not add persisted logical sessions, sid, or an external session cache. | The current bearer validator already compares the token stamp with the stored account stamp. Logout and reuse still need complete stamp-based revocation. |
+| DEC-39 | Logout uses the authenticated account and ends access on all devices. Change its security stamp and revoke all active refresh tokens; require no refresh-token body. | This explicitly replaces the earlier current-session-only logout target in DEC-03. The route remains POST api/auth/revoke. |
+| DEC-40 | Remove the active-session and active-refresh-token count limit completely. Do not reject or evict credentials because of a sixth login. Credential expiry and request rate limits remain unchanged. | This supersedes the earlier cap in DEC-05 and eviction rule in DEC-15. Current settings and issuance still implement that cap. |
+| DEC-41 | No migration to sid or logical-session bindings is required because those bindings are excluded. | This does not waive assessment of other credential or schema incompatibilities. It does not approve a password-policy exception. |
+| DEC-42 | Use EF Core optimistic concurrency state with bounded retries; do not approve a handwritten-SQL exception. Every conflicting transition must participate. | Cross-account protection for the last working Admin needs shared coordination. Real PostgreSQL tests must prove all required invariants. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -99,7 +105,8 @@ DEC-03 does not independently decide ban, deletion, password-change, or password
 
 AUTH-01 through AUTH-09 have confirmed answers.
 These questions affect PRD 0001 and SDD 0002.
-The confirmed lifetimes, session count, recovery channel, and password policy must not be asked again.
+The confirmed lifetimes, recovery channel, and password policy must not be asked again.
+AUTH-09 now removes the count limit. The earlier five-session limit and oldest-session eviction are no longer target requirements.
 
 ### AUTH-01 — When must users confirm their email?
 
@@ -223,11 +230,13 @@ Without a boundary, old stolen credentials could repeatedly terminate much later
 - A: Permit the new session and fully end the oldest logical session, using deterministic ordering when creation times match.
 - B: Reject the new session until the user ends another session.
 - C: Preserve the current renewal-only eviction behavior.
+- D: Remove the active-session and active-refresh-token count limit completely.
 
-**Recommendation:** A, consistent with the confirmed five-session limit and session-termination model.
-Rotation within one logical session must not count as another session.
+**Recommendation:** The earlier capped-session proposal is superseded. The user explicitly removed the cap while rejecting separate session records.
+The follow-up offered renewal-only eviction, rejection, account-wide replacement, or no limit; the user selected no limit.
+The user then explicitly repeated that the session limit must be removed.
 
-**Answer:** Confirmed option A. A new sixth session is permitted and fully terminates the oldest logical session, including its access tokens. Rotation is not another session.
+**Answer:** Confirmed custom answer. Remove the limit on active refresh tokens and concurrent logins completely. Do not reject a sixth login or evict an older credential because of its count. This explicitly supersedes the earlier confirmed option A and five-session limit. Credential expiry and request rate limits remain unchanged.
 
 ## Role administration
 
@@ -489,7 +498,7 @@ The user selected all-role self-deletion with the safeguard.
 
 These choices affect PRD 0007 and SDD 0008, with deletion and account-access dependencies.
 The code already establishes the current role hierarchy and ordinary sequential ban and lift behavior.
-MOD-01 through MOD-05 have confirmed answers. MOD-06 remains open.
+MOD-01 through MOD-06 have confirmed answers.
 
 ### MOD-01 — May ban or lift actions target deleted accounts?
 
@@ -580,12 +589,14 @@ B changes that journey and requires a real replacement channel, not only generic
 
 **Recommendation:** A. This closes broad future-policy questions at scope level without inventing conduct rules or retention periods.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Keep this target limited to ban, lift, expiry, access effects, and authorized history. Appeals and broader conduct policy require separate work. USER-01 and USER-02 still govern deleted-participant privacy.
 
 ## Technical design
 
 The following are material SDD choices, not requests to reproduce code facts or approve missing tests as successful.
 Existing stack and standards remain the starting point. No proposal below authorizes implementation.
+TECH-01 keeps account security stamps and rejects separate session records and sid. TECH-02 therefore specifies logout from all devices.
+TECH-03 is resolved by that scope decision. TECH-04 selects EF Core concurrency state and bounded retries.
 
 ### TECH-01 — What mechanism enforces current-session termination?
 
@@ -596,10 +607,11 @@ Existing stack and standards remain the starting point. No proposal below author
 - A: Keep PostgreSQL, EF Core, Identity, and JWT. Add persisted logical sessions and a stable sid claim; validate committed session state per request.
 - B: Use a different revocation design that meets current-session logout and account-wide reuse termination without weakening either guarantee.
 
-**Recommendation:** A without a new external cache service.
-A positive cache or lagging replica must not contradict DEC-03a.
+**Recommendation:** The original session-based proposal was not selected. The user explicitly kept account stamps without separate session records.
+The resulting logout and count-limit changes were then explicitly confirmed under TECH-02 and AUTH-09.
+Committed account state must still satisfy DEC-03a; no cache or lagging replica may weaken that boundary.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed custom answer. Keep account-wide security stamps and the current PostgreSQL, EF Core, Identity, and JWT stack. Do not add separate logical-session records, sid, or an external session cache. TECH-02 replaces current-session-only logout, and AUTH-09 removes the count limit.
 
 ### TECH-02 — What is the logout request contract?
 
@@ -607,13 +619,13 @@ A positive cache or lagging replica must not contradict DEC-03a.
 
 **Choices:**
 
-- A: Keep the route, but select the current session from the authenticated token. No refresh-token body is needed.
-- B: Keep the refresh-token body, but require it to belong to the current authenticated session.
+- A: Keep the route and log out the authenticated account everywhere through stamp change and revocation of all active refresh tokens.
+- B: Revoke only the supplied refresh token. Its issued access token can remain valid until expiry.
 
-**Recommendation:** A after TECH-01. Neither choice permits logout to select another owned session by mistake.
+**Recommendation:** A under the clarified stamp-only design. This explicitly replaces the earlier current-session-only target.
 Repeated requests with an already-invalid bearer need not become anonymous successful requests.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Keep POST api/auth/revoke and select the account from the authenticated token. Change its security stamp and revoke all active refresh tokens to log out from all devices. No refresh-token body is required. This replaces the earlier current-session-only target.
 
 ### TECH-03 — How do existing sessions migrate to the new contract?
 
@@ -624,10 +636,10 @@ Repeated requests with an already-invalid bearer need not become anonymous succe
 - A: Require one-time sign-in again when the session-aware contract ships. Reject old credentials without the new binding.
 - B: Define a time-limited compatibility window and state precisely which termination guarantees apply during that window.
 
-**Recommendation:** A. A silent legacy fallback would weaken the confirmed immediate-termination target.
+**Recommendation:** The original sid migration proposal no longer applies after TECH-01. No such compatibility window is selected.
 Any existing passwords outside DEC-06 need an explicit operational migration assessment; no truncation or hidden password-policy exception is permitted.
 
-**Answer:** Not supplied.
+**Answer:** Resolved by TECH-01. No sid or logical-session binding is introduced, so its credential migration is not applicable. No forced sign-in is required solely for a rejected sid migration. Assess other credential incompatibilities separately; DEC-06 remains unchanged.
 
 ### TECH-04 — How are concurrent account transitions coordinated?
 
@@ -641,7 +653,7 @@ Any existing passwords outside DEC-06 need an explicit operational migration ass
 **Recommendation:** A as the standards-compatible starting point, subject to actual provider tests.
 The design must commit replay revocation before returning its failure response; throwing inside a rollback boundary must not undo termination.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Use EF Core optimistic concurrency state and bounded retries for conflicting account changes. Every conflicting write must participate. No handwritten-SQL exception is approved. Protect the last working Admin through shared coordination across affected accounts. Prove the required invariants with PostgreSQL tests. Commit replay revocation and stamp changes before returning the failure response.
 
 ### TECH-05 — How are ordinary and privileged directory contracts separated?
 
@@ -709,7 +721,8 @@ Ban filtering and response mapping can evaluate expiry at different times.
 - A: Reject invalid enum values, NUL text, and overlong mapped fields with validation errors before persistence. Preserve unchanged valid-input semantics.
 - B: Retain the specific current gaps as accepted limitations; identify each exception explicitly.
 
-**Recommendation:** A, including storage-aligned email limits and positive startup validation for lifetimes and session count.
+**Recommendation:** A, including storage-aligned email limits and positive startup validation for credential lifetimes.
+AUTH-09 removes the session-count setting rather than requiring a positive value for it.
 Catalog cover-address format remains the confirmed existing non-goal unless CAT-02 explicitly adds a new content rule.
 
 **Answer:** Not supplied.
