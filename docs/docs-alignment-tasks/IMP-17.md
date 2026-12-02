@@ -4,7 +4,7 @@
 - Type: implementation.
 - Source: [0001](../sdd/0001-project-standards.md); [0002](../sdd/0002-account-access.md); [0003](../sdd/0003-role-administration.md); [0004](../sdd/0004-game-system-management.md); [0010](../sdd/0010-api-infrastructure.md).
 - Decisions: `FACT-08`, `DEC-49`, `TECH-11`, `TECH-15`.
-- Depends on: [IMP-16](https://github.com/maksym-kalani/unrolld/pull/11)
+- Depends on: [IMP-16](IMP-16.md)
 
 **Required work:**
 
