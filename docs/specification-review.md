@@ -8,7 +8,8 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 41 answered and 8 pending, including the final approval gate.
+The register contains 49 questions: 45 answered and 4 pending, including the final approval gate.
+One pending question, TECH-12, is partially answered with deferred SMTP refinements. The next active question is TECH-15.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -88,6 +89,11 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-45 | Lists need no shared data snapshot for totals and items. Concurrent writes can change totals, result membership, and later pages. | Count and item reads are separate. Stable ordering for unchanged data remains required; account-access security guarantees remain unchanged. |
 | DEC-46 | Retain current substring, casing, and spacing rules. PostgreSQL defines provider-specific ordering and matching behavior. Use one ban-evaluation time per response. | Current ban filtering and mapping can use different clock readings. Unicode, null, and UUID behavior need PostgreSQL verification, not an assumed universal contract. |
 | DEC-47 | Reject invalid enum values, NUL text, and overlong mapped fields before persistence. Validate positive credential lifetimes at startup. | Existing NUL and field-length checks are incomplete. The removed session-count setting stays removed; cover-address format validation remains outside scope. |
+| DEC-48 | Use one explicit Problem Details response for errors, validation failures, authentication failures, and HTTP 429. Include traceId and preserve meaningful HTTP statuses without internal details. | Existing response paths differ. HTTP serialization and content types require end-to-end verification. |
+| DEC-49 | HTTP logs contain only method, safe route template, status, duration, and traceId. Exclude bodies, raw queries, and header values. | Current logging includes raw queries and Debug bodies. Administrative audit remains a separate requirement; secret protection applies across all logging paths. |
+| DEC-50 | Keep INotificationService and use a configurable SMTP adapter with a configured sender and trusted external HTTPS reset page. Delivery remains synchronous under AUTH-06. | SMTP refinements are deferred. Token handoff, including the proposed fragment mechanism, is not approved; TECH-12 remains partially answered. |
+| DEC-51 | Target one API instance with ten auth requests per minute per IP and no queue. Preserve DataProtection keys across restarts; require protected JWT keys, HTTPS, and trusted proxy handling. | The local limiter already has these numerical settings. Deployment-wide persistence and correct proxy behavior have not been verified. |
+| DEC-52 | Keep startup migrations and the existing Admin seed. Require a manual Admin password change once at the first production launch. | This rejects the proposed separate migration and replacement-bootstrap design. The known seed remains a risk until the password changes; no production account was inspected or changed. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -603,6 +609,8 @@ Existing stack and standards remain the starting point. No proposal below author
 TECH-01 keeps account security stamps and rejects separate session records and sid. TECH-02 therefore specifies logout from all devices.
 TECH-03 is resolved by that scope decision. TECH-04 selects EF Core concurrency state and bounded retries.
 TECH-05 through TECH-09 now have confirmed answers. Catalog overwrite acceptance does not weaken account-security concurrency requirements.
+TECH-10, TECH-11, TECH-13, and TECH-14 have confirmed answers. TECH-12 has a confirmed SMTP direction but deferred refinements.
+Resume active questions at TECH-15; do not reopen deferred SMTP details until the user requests refinement.
 
 ### TECH-01 — What mechanism enforces current-session termination?
 
@@ -746,7 +754,7 @@ The error helper does not establish a universal problem content type.
 **Recommendation:** A if clients need one contract. Preserve the existing meaningful status distinctions.
 Actual response serialization must be verified through HTTP, not direct controller calls.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Standardize errors, validation, authentication, and HTTP 429 on an explicit Problem Details response. Include traceId, preserve meaningful statuses, and expose no internal details. Verify actual HTTP serialization and content type.
 
 ### TECH-11 — How much request and response data may logs contain?
 
@@ -761,7 +769,7 @@ DEC-04 already prohibits password and reset-token logging in every environment.
 **Recommendation:** A as the smallest safe default. This is not a request to permit secret logging.
 Both choices must protect application, proxy, notification, exception, and analytics paths.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Use metadata-only HTTP logging for all routes: method, safe route template, status, duration, and traceId. Do not log bodies, raw query parameters, or header values. Administrative audit is separate. Protect secrets across application, proxy, notification, exception, and analytics paths.
 
 ### TECH-12 — Which email and reset-page contract completes recovery?
 
@@ -769,14 +777,16 @@ Both choices must protect application, proxy, notification, exception, and analy
 
 **Choices:**
 
-- A: Keep the notification interface. Configure an email adapter and a trusted HTTPS reset page; use the delivery guarantees selected in AUTH-06.
-- B: Select a different concrete delivery architecture that still emails the link and meets DEC-04.
+- A: Keep INotificationService and add a configurable SMTP adapter, sender, and trusted external HTTPS reset-page address.
+- B: Keep the interface but use a selected email provider HTTP API.
 
-**Recommendation:** A. Specify the sender/provider, trusted reset-page origin, and token transport before approving the final design.
-These are configuration identities, not secrets to place in this register.
+**Recommendation:** A was selected for the SMTP architecture. The user then deferred further SMTP refinement.
+The configured sender, trusted origin, and safe token handoff need specification before final recovery-design approval.
+The URL-fragment proposal was not accepted; a deferral is not selection of that proposal.
+Configuration identities are not secrets to place in this register.
 The link must not trust an arbitrary request Host or leak tokens into URLs recorded by infrastructure.
 
-**Answer:** Not supplied.
+**Answer:** Partially answered. Option A is confirmed for INotificationService, a configurable SMTP adapter, a configured sender, and a trusted external HTTPS reset page. Keep synchronous delivery and safe failures under AUTH-06. Do not implement UI. The user deferred SMTP refinement. The proposed URL-fragment token handoff is not approved. Detailed transport and client-handoff requirements remain open; this is not final recovery-design approval.
 
 ### TECH-13 — What are the authentication deployment prerequisites?
 
@@ -785,13 +795,14 @@ Its auth limiter uses ten requests per minute for each remote IP address, withou
 
 **Choices:**
 
-- A: Require durable DataProtection keys, trusted HTTPS and proxy configuration, protected signing keys, and documented instance and rate-limit assumptions.
-- B: Define another explicit deployment model, including how email links, restarts, scaling, client IPs, and secret handling remain correct.
+- A: Target one API instance with ten auth requests per minute per IP and no queue, durable keys, HTTPS, and trusted proxies.
+- B: Target multiple API instances with a shared global ten-per-minute IP limit and explicit shared state and key design.
+- C: Define another deployment model or rate limit explicitly.
 
-**Recommendation:** A. Confirm whether the existing ten-per-minute IP limit remains the target and whether it is global across instances.
+**Recommendation:** A. The user confirmed one API instance and the existing ten-per-minute IP limit without a queue.
 No real deployment was inspected; this is a prerequisite decision, not a claim about current production.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Target one API instance. Keep ten auth requests per minute per IP, without a queue. Preserve DataProtection keys across restarts and require protected JWT signing keys, HTTPS, and trusted proxy configuration. This does not restore a session-count limit or approve an unverified multi-instance deployment.
 
 ### TECH-14 — How are initial Admin access and schema changes provisioned safely?
 
@@ -803,11 +814,12 @@ No credential values are reproduced in this register.
 - A: Use an explicit deployment migration step and a separate secret-backed Admin bootstrap. Assess and replace any previously seeded privileged access.
 - B: Retain startup migrations, but replace unsafe privileged seeding with an explicit safe bootstrap and define deployment access controls.
 
-**Recommendation:** A for an auditable deployment boundary.
+**Recommendation:** A was not selected. The user explicitly retained current startup migrations and privileged seeding.
+The manual first-production-launch password change is an operational requirement, not an automatically enforced bootstrap.
 Existing migrations must not simply be rewritten as though deployed databases had changed.
 Changing a live account or running a migration requires separate authorization.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed custom answer. Keep startup migrations and the existing privileged seed unchanged. At the first production launch, manually change the seeded Admin password once. Do not add a separate bootstrap or deployment migration step. The known seed remains a risk until its password changes. A fresh production database recreates the seed and needs its own first-launch password change. No production inspection, password change, or migration execution is authorized here.
 
 ### TECH-15 — Which atomicity and failure guarantees are required?
 
