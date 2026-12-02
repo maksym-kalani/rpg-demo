@@ -2,12 +2,13 @@
 
 - Feature: `account-access`
 - Status: Draft
-- Related PRDs/SDDs: [Account access SDD](../sdd/0002-account-access.md); [Role administration PRD](0002-role-administration.md)
+- Related PRDs/SDDs: [Account access SDD](../sdd/0002-account-access.md); [Role administration](0002-role-administration.md); [User deletion](0006-user-deletion.md); [User moderation](0007-user-moderation.md).
 
 ## Problem and desired outcome
 
-Users need account access and password recovery.
-User-facing recovery delivery is not complete.
+Users need secure account access and email password recovery.
+They must be able to end account access on all devices.
+These requirements define target behavior, not acceptance of current implementation gaps.
 
 ## Users and scenarios
 
@@ -15,73 +16,96 @@ User-facing recovery delivery is not complete.
 
 - A new user registers with a username, email address, and password.
 - A returning user logs in with a username and password.
-- A user renews or ends session renewal.
-- A user changes a known password or requests password recovery.
+- A user renews access or logs out on all devices.
+- A user changes a known password or recovers access through email.
 
 ## Scope
 
-Registration, login, session renewal, session renewal limits, password changes, and password recovery belong to this story.
-The requirements below record observed behavior and its limits.
+Registration, login, sliding access renewal, account-wide logout, password changes, and email password recovery belong to this story.
+Restriction effects follow the linked deletion and moderation stories.
 
 ## Non-goals
 
 - Login through external identity services.
 - Changes to usernames or email addresses.
-- User-facing recovery delivery that the product does not yet provide.
-- A guarantee that ending renewal immediately ends all existing access.
-- Role removal or role administration.
+- Separate email confirmation.
+- A recovery user interface within this product.
+- Per-device logout, session-count limits, or an absolute maximum session age.
+- Role administration or changes to moderation and deletion policy.
 
 ## Business rules
 
 - Registration requires an independent username, an email address, and a password.
-- The product checks username and email uniqueness.
-- Login uses the username, not a separate email login option.
-- Password requirements apply to registration, password changes, and password resets.
-- Repeated failed password checks can cause a temporary account lockout.
-- The product reveals lockout and ban details at login only after a correct password check.
-- Session renewal replaces the previous renewal credential.
-- Reuse of a replaced renewal credential prevents further renewal for the account's active sessions.
-- Ending renewal does not guarantee immediate termination of existing access.
-- The product limits active session renewal and ends the oldest renewal rights first.
-- A user can end renewal only for that user's own session.
+- Usernames and email addresses must be unique, including during simultaneous registration.
+- Duplicate usernames and duplicate email addresses have separate registration errors.
+- Registration creates the account, its default User role, and access credentials together, or creates none.
+- Login uses the username, without a separate email-login option.
+- Passwords contain 8–128 characters, with uppercase, lowercase, a digit, and a special character.
+- Apply this password policy consistently. Never truncate passwords.
+- Five failed password attempts cause a 15-minute failed-password lockout.
+- Reveal lockout or ban details only after a correct password check. Wrong passwords receive a generic login failure.
+- Throttle authentication attempts.
+- Access credentials last 15 minutes. Each successful renewal provides a new seven-day renewal credential.
+- Sliding renewal has no separate absolute maximum age. Expiry and account-wide termination still apply.
+- No active-credential or concurrent-login count limit applies. A sixth login does not evict earlier credentials.
+- Renewal replaces its previous credential. Reuse ends account-wide access until that credential's original expiry.
+- After the original expiry, old-credential reuse fails without terminating later account access.
+- Authenticated logout ends access on all devices for the authenticated account.
+- Logout requires no renewal credential and cannot select another account.
+- After termination completes, subsequent authentication and renewal fail for terminated credentials. Already executing requests are not cancelled.
 - Password changes require the current password.
-- Successful password changes and resets prevent further use of the account's previous active renewal credentials.
-- Recovery requests use the account's email address.
-- The ordinary recovery response does not state whether an account exists.
-- User-facing recovery delivery remains incomplete. A successful request does not confirm delivery.
-- Password reset requires valid recovery information and a new password.
+- Successful password changes and resets end all account sessions, including the current session. The user must sign in again.
+- Password changes, reset effects, and credential termination succeed together or leave no partial successful change.
+- Recovery sends a link to the account's email address. Separate email confirmation is not required.
+- Recovery requests and reset completion are unavailable for banned and deleted accounts.
+- Ordinary recovery responses do not disclose account existence or recovery eligibility.
+- Recovery delivery is synchronous. Delivery failure returns a safe error without disclosing account existence.
+- A successful request does not guarantee mailbox receipt.
+- Reset requires valid recovery information and an acceptable new password. Recovery information lasts one hour.
+- Successful reset clears failed-password lockout and its counter. It never clears a ban or deletion restriction.
+- Never record passwords or recovery credentials in logs.
+- Conflicting account operations must not restore terminated access or bypass independent restrictions.
 
 ## Acceptance criteria
 
 | ID | Given / when | Expected observable result |
 |---|---|---|
-| US-0001-AC-01 | A new user submits valid registration information. | The product creates the account and returns access credentials. The username can differ from the email address. |
-| US-0001-AC-02 | Registration information has a duplicate username, duplicate email address, or invalid password. | The product rejects registration and identifies the applicable failure. |
-| US-0001-AC-03 | A user submits login information. | Correct username and password permit login. Incorrect information produces a general login failure. |
-| US-0001-AC-04 | A locked or banned account attempts login. | The product refuses login. Only a correct password permits disclosure of lockout or ban details. |
-| US-0001-AC-05 | A user renews a session or submits an unusable renewal credential. | Valid renewal returns replacement credentials. Unusable renewal fails. Reuse of a replaced credential prevents other active renewal for the account. |
-| US-0001-AC-06 | New session renewal rights exceed the active session limit. | The oldest active renewal rights end first. Existing access does not necessarily end immediately. |
-| US-0001-AC-07 | An authenticated user ends session renewal. | The user's own active renewal credential stops working. Another user's credential cannot be ended. Unusable credentials produce a failure. |
-| US-0001-AC-08 | An authenticated user requests a password change. | A correct current password and acceptable new password permit the change. Previous active renewal credentials stop working. |
-| US-0001-AC-09 | A user requests recovery for a valid email address. | The ordinary response does not reveal account existence. The response does not promise user-facing delivery. |
-| US-0001-AC-10 | A user submits recovery information and a new password. | Valid information permits reset and ends previous active renewal rights. Invalid information or an unacceptable password prevents reset. |
-| US-0001-AC-11 | A user lacks valid authentication or repeatedly supplies a wrong current password. | Password change and session renewal termination require authentication. Wrong current passwords prevent changes and can cause temporary lockout. |
+| US-0001-AC-01 | A new user submits valid registration information. | The product creates the account, default User role, and credentials together. The username can differ from the email address. |
+| US-0001-AC-02 | Registration has a duplicate username, duplicate email address, or invalid password. | Registration fails. Duplicate username and duplicate email have separate errors, including simultaneous registrations. |
+| US-0001-AC-03 | A user submits login information. | Correct username and password permit eligible-account login. Incorrect information produces a generic failure. |
+| US-0001-AC-04 | A locked, banned, or deleted account attempts login. | The product refuses login. Only a correct password permits lockout or ban details. |
+| US-0001-AC-05 | A user renews access or submits an unusable renewal credential. | Valid renewal returns replacement credentials. Unusable renewal fails. Reuse within the original lifetime ends all account access. |
+| US-0001-AC-06 | An account starts a sixth or later concurrent login. | Valid login succeeds without count-based rejection or eviction of earlier credentials. |
+| US-0001-AC-07 | An authenticated user logs out. | All account access ends on every device. No renewal credential is required. The request cannot target another account. |
+| US-0001-AC-08 | An authenticated user requests a password change. | A correct current password and acceptable new password permit the change. All sessions end, including the current session. |
+| US-0001-AC-09 | A user requests password recovery. | Eligible accounts receive an emailed recovery link. Ordinary responses do not disclose existence or eligibility and do not guarantee mailbox receipt. |
+| US-0001-AC-10 | A user submits recovery information and a new password. | Valid information permits reset and ends all sessions. Invalid information or an unacceptable password prevents reset. |
+| US-0001-AC-11 | A user lacks authentication or repeatedly supplies a wrong password. | Password change and logout require authentication. Five failed password attempts cause a 15-minute lockout. |
+| US-0001-AC-12 | A password is supplied during registration, login, change, or reset. | The 8–128-character policy applies consistently. Passwords are never truncated. Newly set passwords require all four character categories. |
+| US-0001-AC-13 | Access is issued, renewed, or allowed to expire. | Access lasts 15 minutes. Each renewal credential lasts seven days. Sliding renewal has no separate absolute session-age limit. |
+| US-0001-AC-14 | A banned or deleted account requests recovery or completes reset. | Recovery is denied without disclosing account existence or eligibility. Neither path removes the restriction. |
+| US-0001-AC-15 | An eligible account completes reset during failed-password lockout. | Reset clears that lockout and its counter. Ban and deletion restrictions remain unchanged. The user signs in again. |
+| US-0001-AC-16 | A user registers or uses emailed recovery information. | No separate email confirmation is required. Valid recovery information establishes mailbox control for that reset and expires after one hour. |
+| US-0001-AC-17 | Termination, ban, or deletion completes during conflicting access operations. | Subsequent authentication and renewal cannot bypass the completed transition. Already executing requests are not cancelled. |
+| US-0001-AC-18 | Account operations produce logs or public errors. | Passwords and recovery credentials remain secret. Errors expose no internal details. |
+| US-0001-AC-19 | A required registration, password-change, reset, or credential write fails. | The operation leaves no partial successful change. Maintenance failure cannot hide an already completed successful renewal. |
+| US-0001-AC-20 | Synchronous recovery delivery fails. | The product returns a safe failure without disclosing account existence or eligibility. No secret enters the response or logs. |
+| US-0001-AC-21 | A replaced renewal credential is reused at or after its original expiry. | Renewal fails without ending later account access. Retained history does not extend the termination window. |
 
 ## Confirmed decisions and precedents
 
 | Decision | User-confirmed answer or explicitly adopted source section |
 |---|---|
-| One story covers registration, login, sessions, password change, and recovery. | The user confirmed this grouping for the retrospective migration. |
-| Role administration remains a separate story. | The user confirmed a separate additive-role story. |
+| Define target behavior and retain Draft status. | [Review register](../specification-review.md), DEC-01 and REVIEW-01. |
+| Keep one account-access story and separate role administration. | Existing confirmed story grouping; [Role administration](0002-role-administration.md). |
+| Use account-wide logout, sliding lifetimes, and no count limit. | Register DEC-03–DEC-05a, DEC-13–DEC-15; AUTH-07–AUTH-09; TECH-01–TECH-03. |
+| Apply consistent passwords and explicit registration conflicts. | Register DEC-06 and AUTH-05. |
+| Deliver recovery by email with independent eligibility and lockout rules. | Register DEC-04; AUTH-01–AUTH-04 and AUTH-06. |
+| Preserve atomic writes, concurrency safety, and secret protection. | Register TECH-04, TECH-09–TECH-11, TECH-15. |
+| Enforce moderation and deletion access boundaries. | Register MOD-02 and MOD-03; linked moderation and deletion PRDs. |
 
 ## Open questions
 
-- Which current behavior should become approved product policy?
-- Which recovery delivery channel and delivery failure experience should users receive?
-- Should ending a session immediately end existing access, or only prevent renewal?
-- Which session limit, renewal lifetime, lockout duration, and failed-attempt limit should become product policy?
-- Should password reset clear an account lockout?
-- Should all password operations accept the same password lengths?
-- Should recovery remain available for banned or deleted accounts?
-- Should users receive confirmation before the product accepts an email address for recovery?
-- Should the product hide duplicate registration details to reduce account discovery?
+- [TECH-12](../specification-review.md#tech-12--which-email-and-reset-page-contract-completes-recovery) retains deferred SMTP and reset-link handoff refinements.
+- Email recovery policy is confirmed. The technical handoff is not selected; no recovery interface is authorized.
+- REVIEW-01 has no final document approval. This PRD remains Draft.

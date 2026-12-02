@@ -1,200 +1,292 @@
 # User deletion — SDD 0007
 
 - Feature: `user-deletion`
-- Status: Draft
+- Status: Approved
+- Approved design: Draft Git blob `388711045fd81aaf78493443634b3a0220df1b93`, approved by the user under REVIEW-01.
 - PRD: [User deletion PRD](../prd/0006-user-deletion.md)
-- PRD source revision: Draft Git blob `622ba5d52e3ea6ccb295893c72556e4931246415`; not an approved revision.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
-- Related PRDs/SDDs: [Project standards](0001-project-standards.md); [API infrastructure](0010-api-infrastructure.md); [User discovery](0006-user-discovery.md); [User moderation](0008-user-moderation.md).
+- PRD source revision: Approved PRD Git blob `903927369d20bbf5aaa11ea6fc1c624b93e9f7a5`.
+- Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809`
+- Related PRDs/SDDs: [Project standards](0001-project-standards.md); [Account access](0002-account-access.md); [Role administration](0003-role-administration.md); [API infrastructure](0010-api-infrastructure.md); [User discovery](0006-user-discovery.md); [User moderation](0008-user-moderation.md).
 
 ## Context and constraints
 
-This retrospective Draft describes administrative deletion. The linked PRD remains Draft and has no recorded product approval.
-It records limited account scrubbing and access disabling. It does not establish GDPR compliance or total erasure.
-It does not promise immediate rejection of every issued access token.
+This document defines administrative deletion and new self-service deletion from confirmed register answers.
+[USER-01 through USER-04](../specification-review.md#user-discovery-and-deletion) replace the earlier selected-field scrub and self-deletion refusal.
+The target removes all account PII and former-identity links while retaining reviews and all created or associated resources.
+It does not inspect retained content for PII or define log and backup retention.
+The user approved this question-free document under REVIEW-01. This revision authorizes documentation only, not implementation, migrations, or tests.
 
-[API infrastructure](0010-api-infrastructure.md) owns common authentication, Identity wiring, and error handling.
-[User discovery](0006-user-discovery.md) records current email and deleted-account exposure.
-This review used source and test definitions.
-Unit tests passed. Complete HTTP and PostgreSQL behavior remains unverified.
+### Current-code evidence
+
+[UsersController](../../src/Unrolld.Api/Controllers/UsersController.cs), `Delete`, exposes `DELETE /api/users/{id}` under `RequireAdmin`.
+[UsersService](../../src/Unrolld.Business/Services/UsersService.cs), `DeleteAsync`, rejects self-deletion and permits another Admin as target.
+It checks missing and already-deleted accounts before starting its transaction.
+It removes roles and password, then replaces username and email with values derived from the unchanged account ID.
+It clears phone fields, disables two-factor authentication, sets permanent Identity lockout, and sets `DeletedAt`.
+It revokes active refresh records through [RefreshTokenOps](../../src/Unrolld.Business/Services/RefreshTokenOps.cs).
+It keeps the account ID, linked bans, claims, external logins, stored Identity tokens, and old refresh rows.
+It does not explicitly clear stored authenticator keys or recovery material.
+No self-service endpoint, last-working-Admin safeguard, or complete privacy inventory exists in this flow.
+The current transaction does not establish coordination with other account transitions or concurrent issuance.
 
 ## Decisions and alternatives
 
 | Decision | Rationale and trade-offs | User-confirmed answer or explicitly adopted source |
 |---|---|---|
-| Describe the existing retained-row deletion. | Linked records survive, but identifiers and history remain linkable. | User-confirmed retrospective scope; `UsersService.DeleteAsync`, linked below. |
-| Keep the current Admin gate and self-delete refusal visible. | The service has no lower-rank target rule for deletion. Another Admin remains a permitted target. | `UsersController.Delete`; `UsersService.DeleteAsync`. |
-| Record identifier-based replacement values exactly. | Stable values avoid retaining the original username and email in these fields. They do not provide unlinkable anonymity. | `UsersService.DeleteAsync`. |
-| Keep future retention and access guarantees open. | Current code does not prove legal erasure or immediate invalidation of every session. | User-confirmed limits for this Draft. |
+| Remove all account PII and former-identity links. | Masking a few fields cannot satisfy deletion privacy. Resources must survive without identifying account attribution. | USER-01, USER-02; DEC-27 and DEC-28. |
+| Keep content, logs, and backups outside account-field cleanup. | The selected scope excludes content inspection and specifies no log or backup retention period. | USER-02 full answer. |
+| Reject administrative deletion of any Admin target. | Additional User or Moderator memberships do not make an Admin eligible. | USER-03; DEC-29. |
+| Add authenticated self-service deletion for every recognized role. | The authenticated actor supplies the only self-service target. Restoration remains excluded. | USER-04; DEC-30. |
+| Coordinate the last working Admin across accounts. | Per-target version checks cannot prevent two Admins from deleting different accounts concurrently. | USER-04 and TECH-04. |
+| Use EF optimistic state with bounded retries. | Every conflicting writer participates. Handwritten SQL and independent session storage are not approved. | TECH-01 and TECH-04. |
+| Commit related changes atomically. | Partial Identity cleanup, revocation, or attribution rewriting would violate the target. Replacement names cannot collide. | TECH-15. |
 
 ## Components and data
 
+### Deletion inventory and invariants
+
+The exact storage representation remains an implementation design task.
+This design does not select hard deletion, an account tombstone schema, or a fixed replacement-username format.
+The design must prove the following invariants before implementation acceptance.
+
+| Data class | Required target invariant | Required inventory work |
+|---|---|---|
+| Account PII and normalized values | No former username, email, phone, or other identifying account value remains in live account data. | Inspect every inherited Identity field, normalized field, custom field, index, and copied account value. |
+| Credentials and recovery material | No usable password, authenticator key, recovery code, external login, or Identity credential remains. | Inventory claims, logins, tokens, key material, credential stores, and indirect identity references. |
+| Refresh records and security state | No usable refresh credential or retained former-identity bridge survives deletion. | Include active, expired, rotated, and previously revoked records; assess replay history without preserving a former-identity resolver. |
+| Reviews and all created or associated resources | Resources remain under their existing visibility rules; account attribution becomes exactly `deleted user`. | Inventory creator, owner, author, participant, membership, assignment, and other account relationships. |
+| Ban and administrative histories | Retain history without deleted participant IDs, old-email snapshots, or resolvable former-identity links. | Inspect target, issuer, lift actor, audit actor, audit target, and copied identity metadata. |
+| Anonymous operational records | Any retained key is non-identifying and cannot resolve to the former account ID or person. | Remove direct links, deterministic replacement identifiers, and retained mapping bridges. |
+| Retained content | Do not inspect or edit resource content for embedded PII. | Separate account-attribution metadata from review text, reasons, descriptions, and other retained content. |
+| Logs and backups | No deletion or retention promise is invented by this operation. | Record separate operational work; apply shared secret-safe logging requirements to new requests. |
+
+[AppUser](../../src/Unrolld.Data/Entities/AppUser.cs) inherits Identity fields.
+[AppDbContext](../../src/Unrolld.Data/AppDbContext.cs) includes claims, logins, tokens, roles, refresh tokens, and bans.
+These are known inventory inputs, not a complete schema inventory or proof of cleanup.
+Reviews are retained target resources even though the current context has no review entity.
+Future associated resource types must join the deletion inventory before their release.
+
+Response masking alone is insufficient. The live storage must not retain a bridge from anonymous attribution to the former account ID.
+Current `deleted-user-{user.Id}` and `deleted-{user.Id}@deleted.invalid` replacements violate that invariant.
+If storage requires replacement names, allocation must avoid former identifiers and normalized-name collisions.
+A detected collision requires a bounded safe retry or safe failure, never a partial deletion.
+The inventory must also reconcile already-deleted detection with removal of resolvable identity links.
+It must not preserve an identity-to-resource mapping merely to report repeated deletion.
+This is a storage design obligation, not approval of a particular tombstone or lookup scheme.
+
 ### Deletion flow
 
-[UsersService.cs](../../src/Unrolld.Business/Services/UsersService.cs), `DeleteAsync`, performs the deletion.
-[AuthContextExtensions.cs](../../src/Unrolld.Business/Helpers/AuthContextExtensions.cs), `GetUserIdOrThrow`, supplies the actor identifier.
+The administrative and self-service paths share one atomic deletion operation after their distinct authorization checks.
 
-The method checks the actor and target before it starts the transaction.
+1. Resolve the actor from the authenticated principal.
+2. Select the self-service target from that actor, or resolve the administrative route target.
+3. Load current actor and target state within the coordinated operation.
+4. Validate recognized roles, deletion eligibility, and administrative target restrictions.
+5. For Admin self-deletion, validate another working Admin through shared coordination.
+6. Revoke credentials and change the account security stamp within the same transaction.
+7. Remove account PII and former-identity links using the completed inventory.
+8. Rewrite retained account-attribution metadata without changing retained resource content.
+9. Remove roles, credential material, and unusable identity references.
+10. Save the account transition and any anonymous operational state atomically.
+11. Commit before returning success.
 
-1. Resolve the acting account identifier.
-2. Reject a target identifier that equals the acting identifier.
-3. Find the target with `UserManager.FindByIdAsync`.
-4. Reject a missing target or a target with `DeletedAt` already set.
-5. Begin an `AppDbContext` transaction.
-6. Remove all role assignments, when any exist.
-7. Remove the password through `RemovePasswordAsync`.
-8. Set username to `deleted-user-{user.Id}` through `SetUserNameAsync`.
-9. Set email to `deleted-{user.Id}@deleted.invalid` through `SetEmailAsync`.
-10. Enable lockout through `SetLockoutEnabledAsync`.
-11. Set the lockout end to `DateTimeOffset.MaxValue`.
-12. Clear `PhoneNumber`, `PhoneNumberConfirmed`, and `TwoFactorEnabled`.
-13. Set `DeletedAt` to the current UTC time.
-14. Save the user through `UpdateAsync`.
-15. Revoke active refresh tokens through `RefreshTokenOps.RevokeAllActiveAsync`.
-16. Commit the transaction.
+The final storage design determines whether a deleted marker or an anonymous replacement record remains.
+No design may cascade-delete reviews, ban history, or other created or associated resources.
+[UserBanConfiguration](../../src/Unrolld.Data/Configurations/UserBanConfiguration.cs) currently cascades hard deletion to target bans.
+A future account-row deletion must therefore change those relationships before relying on hard deletion.
+Deletion neither creates a new ban nor lifts an existing ban.
+Both later ban and lift actions reject the deleted target.
 
-`EnsureSucceededAsync` checks each Identity result. A failed result produces `BusinessValidationException` with the Identity error descriptions.
-The transaction groups writes through the configured EF Identity store and shared context.
-The tests do not establish actual rollback behavior.
+### Shared account-write coordination
 
-### Changed and retained data
+The [account-access protocol](0002-account-access.md#account-concurrency-and-atomic-writes) owns the shared EF concurrency policy.
+TECH-04 requires an EF concurrency state checked and advanced by every conflicting account writer.
+This state is separate from the security stamp. A concurrency version detects write conflicts; the stamp invalidates credentials.
+Role additions must not invalidate current access claims merely because they advance concurrency state.
 
-[AppUser.cs](../../src/Unrolld.Data/Entities/AppUser.cs) derives from `IdentityUser`.
-`IsDeleted` reads `DeletedAt` presence; it is not an independent deletion command.
+The shared protocol covers administrative deletion, self-deletion, ban, lift, role additions, login issuance, and refresh rotation.
+It also covers logout, replay termination, password change/reset, failed-password counters, lockout, and recovery eligibility changes.
+All Identity store writes and token writes must participate through the same context and operation transaction.
+Authorization-dependent actor and target state must be revalidated after a concurrency conflict.
+A request cannot rely only on roles or eligibility read before the transaction.
 
-| Data | Current deletion effect |
-|---|---|
-| `Id`, `CreatedAt` | Retain their existing values. |
-| `UserName`, `Email` | Replace them with the identifier-based values above. `UserManager` controls related store updates. |
-| Password | Call `RemovePasswordAsync`; no replacement password. |
-| Roles | Remove all current role assignments. |
-| `PhoneNumber` | Set to null. |
-| `PhoneNumberConfirmed`, `TwoFactorEnabled` | Set to false. |
-| `LockoutEnabled`, `LockoutEnd` | Enable lockout and use `DateTimeOffset.MaxValue`. |
-| `DeletedAt` | Set the current UTC timestamp. |
-| Active refresh tokens | Mark as revoked for `SecurityRevocation`. |
-| Account row, identifier, and ban rows | Retain them. No hard-delete call occurs. |
-| Claims, external login rows, and stored Identity tokens | This method does not remove them. |
-| Stored two-factor keys and recovery material | This method does not explicitly remove them. Disabling two-factor authentication is a separate change. |
-| Expired or previously revoked refresh tokens | This method does not erase them. |
+Identity concurrency results and EF concurrency exceptions use the same bounded retry policy.
+On a concurrency conflict, roll back the complete attempt and reload current state.
+Retry only through one shared finite attempt bound. Do not retry only the final `SaveChangesAsync`.
+The implementation must specify and test that bound before implementation acceptance.
+An exhausted optimistic retry returns HTTP 409 without internal details or partial writes.
+A reloaded permanent denial returns its applicable 401, 403, 404, or already-deleted conflict instead of another attempt.
+A retry cannot convert revoked proof into fresh authorization or select a different credential.
+Failed-password counter writes must commit before authentication failure; rollback must not erase a counted attempt.
+No unbounded retry or handwritten-SQL exception is selected.
 
-[AppDbContext.cs](../../src/Unrolld.Data/AppDbContext.cs) retains the Identity claims, login, and token entity types.
-The deletion method does not traverse other resources, free-text history, logs, or backups.
-Retention of those records does not prove that all personal data has disappeared.
+Related TECH-15 operations must retain their atomic guarantees.
+Registration must commit account, default role, and initial credentials together, with concurrency-safe email uniqueness.
+Password reset must commit password, failed-lockout clearing, stamp change, and refresh revocation together.
+Refresh rotation must not lose a committed successful response because later cleanup fails.
+Replay termination must commit stamp change and account-wide refresh revocation before returning authentication failure.
+Throwing inside a rollback boundary must not undo that termination.
+These shared requirements prevent adjacent auth changes from bypassing deletion; they do not add a logical-session model.
 
-Current ban history resolves emails from related user rows.
-[UserBanMapper.cs](../../src/Unrolld.Business/Mappers/UserBanMapper.cs), `ToResponse`, therefore shows replacement emails after account deletion.
-Deletion does not close an existing ban or insert a deletion ban.
+### Last working Admin coordination
+
+Admin self-deletion requires shared EF coordination across affected accounts, not only a version on each deletion target.
+The operation must check and advance shared administrative-availability state in the same transaction.
+Every operation that can change working-Admin eligibility must participate in that shared coordination.
+This includes relevant role, password, failed-lockout, recovery, deletion, and restriction changes.
+Time-based expiry must be evaluated from current committed state at the operation's evaluation time.
+
+A working Admin has current Admin membership, no deletion or active ban, and no current lockout preventing sign-in.
+It also has a usable configured authentication path; a role row or an existing access token alone is insufficient.
+Self-deletion requires another working Admin after the planned transition.
+Two Admins deleting different accounts must conflict on the shared coordination state.
+After a conflict, the losing attempt reloads the remaining Admin set and repeats the safeguard.
+If no other working Admin remains, reject with 409 before any deletion commits.
+Independent failed-password lockout and recovery rules remain unchanged; the safeguard cannot disable them to create a nominal working Admin.
+The shared state's exact entity and field inventory remain implementation details.
+Its storage must also satisfy deletion's no-former-identity-link requirement.
 
 ### Refresh tokens and access limits
 
-[RefreshTokenOps.cs](../../src/Unrolld.Business/Services/RefreshTokenOps.cs), `RevokeAllActiveAsync`, selects tokens for the target account.
-Its predicate requires `RevokedAt == null` and `ExpiresAt > DateTime.UtcNow`.
-It sets `RevokedAt` and `RevokeReason.SecurityRevocation`, then saves when it found tokens.
-It does not delete those rows or revoke tokens that another request creates after the selection.
+The target changes the security stamp and revokes all active refresh credentials atomically with deletion.
+Subsequent login, renewal, and bearer authentication after commit must fail for the deleted account.
+If storage removes the account row, a missing-account result must also reject old bearer credentials.
+Any retained anonymous operational record must not become an authenticatable replacement account.
+Authentication reads authoritative committed account state, without a lagging cache or replica that weakens the boundary.
+Login and refresh recheck deletion and active-ban state inside the shared account-write protocol before issuance commits.
+Concurrent issuance cannot create usable credentials after a completed deletion.
+Requests already authenticated and executing are not cancelled.
 
-Deletion does not explicitly call `UpdateSecurityStampAsync`.
-It relies on Identity mutations for any security-stamp changes.
-This audit did not verify real Identity store effects or security-stamp rotation.
+The current [bearer event](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) compares stored and token security stamps.
+It does not independently check deletion or active-ban state.
+Current deletion calls `RemovePasswordAsync`, but has no explicit stamp-change call.
+Substituted Identity tests cannot establish real stamp persistence or complete access cutoff.
+Current [AuthService](../../src/Unrolld.Business/Services/AuthService.cs) refresh does not independently gate deletion, lockout, or bans.
+These are current-code gaps, not accepted target exceptions.
+Ban expiry and lifting cannot reverse deletion or restore revoked credentials.
+Recovery request and completion are unavailable for deleted or banned accounts.
+Successful permitted reset clears failed-password lockout only; it cannot clear deletion or an active ban.
 
-[ProblemDetailsJwtBearerEvents.cs](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs), `TokenValidated`, checks the account and token security stamp.
-It does not independently check `DeletedAt` or Identity lockout.
-A changed stamp rejects a previously issued JWT at later validation. The deletion tests do not prove that end-to-end result.
-An already executing request does not undergo retroactive authentication.
+### Attribution across retained histories
 
-[AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs), `RefreshTokenAsync`, checks the stored token state.
-It does not independently reject a deleted, locked, or banned user before issuing replacement tokens.
-Concurrent token issuance and deletion therefore need separate verification.
+Retained resources identify the former account exactly as `deleted user`.
+They must expose no original account ID, original account details, or resolvable former-identity link.
+This rule covers deleted targets and deleted actors in moderation and administrative histories.
+Non-deleted actors keep stable IDs and current display details, without old-email snapshots for attribution.
+History filters cannot use a former participant ID to reattach anonymous history to that person.
+Resource identifiers may remain stable if they do not retain a resolvable former-account link.
+Retained text can still contain PII because content inspection and rewriting are excluded.
+The operation makes no claim that copies already held by clients, logs, or backups disappear.
 
 ## Contracts and access control
 
 ### Deletion endpoint
 
-[UsersController.cs](../../src/Unrolld.Api/Controllers/UsersController.cs), `Delete`, exposes `DELETE /api/users/{id}`.
-`id` is a string route parameter without a GUID constraint or explicit length annotation.
-The action returns 204 after service completion and does not return account details.
+Administrative deletion retains `DELETE /api/users/{id}` and returns 204 after commit.
+It requires an authenticated current Admin and rejects any target with Admin membership.
+The service repeats target eligibility checks; controller policy alone cannot protect future direct service callers.
+Self-targets use the separate self-service contract, not administrative deletion of an Admin target.
 
-The controller requires `RequireUser` and the action adds `RequireAdmin`.
-[AuthorizationExtensions.cs](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs), `AddAuthorizationPolicies`, gives `RequireAdmin` only to Admin.
-The service does not independently verify an Admin role.
-
-Only self-targeting limits deletion targets in this service. It does not compare actor and target ranks.
-Another Admin is a permitted target. There is no last-Admin safeguard.
-There is no account-restore action in this controller.
+The new self-service action accepts no client-selected target identifier.
+It derives the target from the authenticated principal and permits current User, Moderator, or Admin membership.
+Its route name must be recorded before implementation; this design defines the identity and response contract without selecting that spelling.
+Success returns 204 only after commit, even though the operation invalidates the credential used by that request.
+No extra password-confirmation requirement is invented by this design.
+Invalid or restricted authentication follows the shared auth contract; self-service deletion has no restriction-bypass exemption.
+No restoration action is added.
 
 ### Failures and transaction limits
 
-| Condition | Current result |
+| Condition | Target HTTP result |
 |---|---|
-| Successful deletion | 204. |
-| Missing actor identifier or invalid authentication | 401. |
-| Caller lacks the Admin policy | 403. |
-| Self-deletion | 400, `CannotDeleteSelf`. |
-| Missing target | 404, `UserNotFound`. |
-| Target already has `DeletedAt` | 409, `UserAlreadyDeleted`. |
-| Identity operation returns failure | 400 with its error descriptions. |
-| Unhandled database or other failure | 500 through common handling. |
+| Successful authorized deletion | 204 after atomic commit. |
+| Invalid mapped input, NUL, or overlong identifier | 400 before writes. |
+| Missing actor, invalid bearer, or blocked authentication | 401. |
+| Administrative caller lacks Admin, or administrative target has Admin membership | 403. |
+| Self-service caller lacks a recognized role or tries to substitute a target | 403 without changing another account. |
+| Missing target | 404. |
+| Already-deleted target, last-working-Admin safeguard, or exhausted write conflict | 409 without partial changes. |
+| Ban or lift against deleted target | 409 through the moderation contract. |
+| Unexpected failure | 500 without internal details. |
 
-[ExceptionHandlingMiddleware.cs](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs), `InvokeAsync`, maps these service exception types.
-The actor/target checks occur before the transaction. They do not lock the target against later changes.
-No explicit serialization, row lock, or retry coordinates deletion with login, role assignment, ban changes, or token issuance.
-Identity concurrency handling can cause a write failure. The current tests do not verify that provider behavior.
-Identifier-based replacement values can collide with existing account details. Identity validation can then reject deletion.
-The service does not retry with a different replacement identifier.
+Expected Identity and database conflicts must map to safe public errors, not raw Identity descriptions or constraint details.
+TECH-10 requires explicit Problem Details with `traceId` for all failure paths.
+TECH-11 restricts HTTP logs to method, safe route template, status, duration, and `traceId`.
+Raw route identifiers, bodies, queries, credentials, and header values must not enter HTTP logs.
+Administrative audit remains separate and must follow deleted-participant privacy.
+No new deletion-audit product requirement or retention period is inferred from the old missing-actor finding.
 
 ## Migration and rollout
 
-This documentation change needs no application rollout, data purge, or new migration.
-[AddAppUserDeletedAt](../../src/Unrolld.Data/Migrations/20260713173327_AddAppUserDeletedAt.cs), `Up`, adds nullable `DeletedAt` to `AspNetUsers`.
-The current deletion method preserves account identifiers and relationships.
-It does not trigger hard-delete foreign-key actions.
-
-A future erasure or disclosure change needs separate product review, data review, and compatibility review.
-No current schema or test result establishes a complete erasure process.
+This documentation task performs no purge, migration, schema change, or production operation.
+The existing nullable `DeletedAt` migration supports only the current retained-row implementation.
+It does not establish full account-PII removal or anonymous relationships.
+Before implementation, complete the field/reference inventory and select a compliant storage transformation.
+Assess existing deterministically renamed accounts, historical Identity records, and foreign-key delete behavior.
+Any existing deleted records need the same privacy invariants as new deletions.
+Avoid deleting retained resources or introducing collision-prone replacement names during migration.
+Use startup migrations under TECH-14; do not rewrite deployed migrations as if deployed data had changed.
+Log and backup work remains separate, without a selected retention schedule.
 
 ## Requirements coverage and verification
 
-Each PRD criterion has exactly one row below. “Present” identifies an existing test definition, not a fresh execution result.
-Service tests below belong to [UsersServiceTests.cs](../../tests/Unrolld.Business.Tests/Services/UsersServiceTests.cs).
+TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests under SDD 0001.
+No target tests were implemented or executed in this documentation task. No real email delivery is authorized.
+The register's earlier unit results are not proof of these revised deletion guarantees.
 
 | PRD criterion | Design section | Planned verification |
 |---|---|---|
-| US-0006-AC-01 | [Deletion endpoint](#deletion-endpoint) | Present: [UsersControllerTests.cs](../../tests/Unrolld.Api.Tests/Controllers/UsersControllerTests.cs), `Delete_IsRestrictedToAdminPolicy`. Planned: HTTP role matrix and deletion of another Admin with real Identity. |
-| US-0006-AC-02 | [Deletion flow](#deletion-flow) | Present: `DeleteAsync_SelfDelete_ThrowsBusinessValidationException`. Planned: confirm no store write occurs before self-delete rejection. |
-| US-0006-AC-03 | [Failures and transaction limits](#failures-and-transaction-limits) | Present: `DeleteAsync_UnknownUserId_ThrowsNotFoundException`; `DeleteAsync_AlreadyDeleted_ThrowsConflictException`. Planned: verify distinct HTTP statuses through the full pipeline. |
-| US-0006-AC-04 | [Changed and retained data](#changed-and-retained-data) | Present: `DeleteAsync_ValidTarget_ScrubsPiiAndSetsDeletedAt`. Planned: assert exact replacement values, phone flags, and persisted deleted status with real Identity. |
-| US-0006-AC-05 | [Deletion flow](#deletion-flow), [Refresh tokens and access limits](#refresh-tokens-and-access-limits) | Present: `DeleteAsync_ValidTarget_RemovesRoleAssignments`; `DeleteAsync_ValidTarget_ScrubsPiiAndSetsDeletedAt`. Planned: real password removal, empty roles, two-factor disablement, and password-sign-in rejection. |
-| US-0006-AC-06 | [Refresh tokens and access limits](#refresh-tokens-and-access-limits) | Present: `DeleteAsync_ValidTarget_RevokesActiveRefreshTokens`. Planned: assert revoke reason, refresh rejection, real stamp effects, and issuance races. No immediate-JWT guarantee follows from the existing test. |
-| US-0006-AC-07 | [Changed and retained data](#changed-and-retained-data) | Source evidence: `DeleteAsync` has no hard-delete or related-resource removal. Planned: relational checks for retained user identifiers, ban rows, claims, login rows, and stored Identity tokens. |
+| US-0006-AC-01 | [Deletion endpoint](#deletion-endpoint). | HTTP caller/target matrix with real Identity; reject every Admin target, including mixed memberships. |
+| US-0006-AC-02 | [Deletion endpoint](#deletion-endpoint), [Deletion flow](#deletion-flow). | HTTP self-deletion for User, Moderator, and Admin; forged identity and target-substitution attempts; no anonymous success. |
+| US-0006-AC-03 | [Deletion inventory and invariants](#deletion-inventory-and-invariants), [Failures and transaction limits](#failures-and-transaction-limits). | Missing and repeated deletion HTTP results; PostgreSQL check that repeated-deletion detection retains no identity-to-resource bridge. |
+| US-0006-AC-04 | [Deletion inventory and invariants](#deletion-inventory-and-invariants). | Seed every inventoried PII field and relationship; inspect persisted data for original/normalized values, deterministic names, and former-ID bridges. |
+| US-0006-AC-05 | [Deletion inventory and invariants](#deletion-inventory-and-invariants), [Deletion flow](#deletion-flow). | Real Identity password, roles, claims, login, token, authenticator, recovery, and historical refresh checks. Assert no usable credential remains. |
+| US-0006-AC-06 | [Refresh tokens and access limits](#refresh-tokens-and-access-limits). | Complete HTTP login, refresh, and bearer rejection after commit; concurrent issuance barriers; distinguish already-running requests. |
+| US-0006-AC-07 | [Attribution across retained histories](#attribution-across-retained-histories). | PostgreSQL count and content checks for all inventoried resources; no cascades; exact `deleted user`; unchanged existing visibility. |
+| US-0006-AC-08 | [Attribution across retained histories](#attribution-across-retained-histories). | Deleted target/issuer/lift/audit actors; no former ID or email snapshots; unchanged embedded PII text; current non-deleted actor details. |
+| US-0006-AC-09 | [Last working Admin coordination](#last-working-admin-coordination). | PostgreSQL concurrent self-deletions on different accounts; last Admin, role-only unusable Admin, locked Admin, and relevant eligibility races. |
+| US-0006-AC-10 | [Shared account-write coordination](#shared-account-write-coordination). | Deterministic PostgreSQL races with role, ban, lift, login, refresh, password, lockout, and recovery; verify finite retries and final 409. |
+| US-0006-AC-11 | [Deletion flow](#deletion-flow), [Deletion inventory and invariants](#deletion-inventory-and-invariants). | Inject failure at each Identity, attribution, and credential write; prove rollback. Force normalized replacement collisions and assert safe outcomes. |
+| US-0006-AC-12 | [Deletion flow](#deletion-flow), [Refresh tokens and access limits](#refresh-tokens-and-access-limits). | HTTP ban/lift on deleted targets; no state changes, no restoration action, and no reset/lift/expiry path that revives the account. |
 
-[UsersControllerTests.cs](../../tests/Unrolld.Api.Tests/Controllers/UsersControllerTests.cs) also contains `Delete_PassesIdThrough_ReturnsNoContent`.
-That direct action test does not prove authentication or data persistence.
+Shared tests must also cover stamp/revocation commit before replay failure and cleanup failure after successful rotation.
+Email-adapter eligibility and secret-safe logging checks remain approved future scope under TECH-16.
+Detailed SMTP cases depend on deferred TECH-12 refinements; no token-handoff proposal is selected here.
 
-`DeleteAsync_ValidTarget_ScrubsPiiAndSetsDeletedAt` checks the deletion marker, null phone, and selected Identity calls.
-It does not assert exact replacement username/email values or real password and security-stamp persistence.
-Service tests use EF InMemory, substitute `UserManager`, and ignore transaction warnings.
-They cannot prove rollback, PostgreSQL constraints, normalized Identity fields, or authenticated JWT rejection.
-The solution unit tests passed. Complete HTTP and PostgreSQL behavior remains unverified.
+### Existing verification evidence
+
+[UsersServiceTests](../../tests/Unrolld.Business.Tests/Services/UsersServiceTests.cs) tests the old selected-field scrub and self-deletion refusal.
+`DeleteAsync_ValidTarget_ScrubsPiiAndSetsDeletedAt` checks the deletion marker, null phone, and selected substituted Identity calls.
+It does not verify complete PII removal, exact replacement values, real password removal, or security-stamp persistence.
+Existing role-removal and refresh-revocation tests use EF InMemory and substituted `UserManager`.
+Transaction warnings are ignored, so those tests cannot prove rollback or relational constraints.
+[UsersControllerTests](../../tests/Unrolld.Api.Tests/Controllers/UsersControllerTests.cs) checks the Admin attribute and direct action forwarding.
+Those tests do not prove the full HTTP authorization or authentication pipeline.
+No existing test proves self-service deletion, cross-account Admin coordination, complete unlinking, or concurrent access cutoff.
 
 ## Open questions and risks
 
-- Product review must define future disclosure, retention periods, and any complete erasure process.
-- Identifier-based replacement preserves linkage. It is not a claim of irreversible anonymity.
-- Original personal data can remain in history text, Identity records, issued token contents, logs, and backups.
-- Existing directory access permits every recognized role to request deleted accounts.
-- The current operation lacks a last-Admin safeguard and a deletion-actor audit field.
-- Real Identity stamp changes and JWT rejection remain integration-test gaps.
-- Overlapping login, refresh, role, ban, and deletion requests can affect access or retained state.
-- A ban or lift action can still target a deleted account. Neither action restores the removed password or deletion status.
-- Restoration, self-service deletion, and legal compliance remain outside the implemented operation.
+- No deletion question remains open. The user approved this question-free document under REVIEW-01.
+- The field/reference inventory and exact anonymous storage representation remain unfinished implementation design.
+- Repeated-deletion detection must not preserve a former identity-to-resource bridge.
+- Current deletion still rejects self-service and permits peer-Admin deletion.
+- Per-account and cross-account administrative coordination are missing from the current operation.
+- The shared finite retry bound and complete writer participation require specification before implementation acceptance.
+- Current deterministic replacement values preserve linkage and can collide with existing normalized names.
+- Claims, login rows, Identity tokens, recovery material, and historic refresh rows need inventory-driven cleanup.
+- Existing hard-delete cascades can erase ban history if used without relationship changes.
+- Real Identity, PostgreSQL rollback, HTTP cutoff, and race guarantees remain unverified target behavior.
+- Logs, backups, and embedded content remain separate scope limits, not promises of complete historical erasure.
 
 ## Implementation sequence
 
-This dependency order records the existing design. It does not authorize application changes or test execution.
+This sequence describes future dependencies, not authorization to implement them now.
 
-1. Keep the nullable account deletion marker and existing relationships.
-2. Apply the Admin endpoint policy and self-target check.
-3. Find the target and reject missing or previously deleted accounts.
-4. Group Identity changes and refresh-token revocation in the shared-context transaction.
-5. Set the deletion marker and commit all completed writes.
-6. Review real Identity, rollback, retention, and access checks before later changes.
+1. Inventory every account field, credential store, copied identity value, and resource relationship.
+2. Define compliant anonymous attribution and privacy-safe repeated-deletion detection.
+3. Specify the shared finite retry policy and cross-account working-Admin coordination.
+4. Add participating account, role, auth, lockout, and recovery transitions to that protocol.
+5. Define administrative and actor-derived self-service contracts without restoration.
+6. Implement atomic cleanup, stamp revocation, resource preservation, and attribution rewriting after separate authorization.
+7. Add approved future PostgreSQL, real Identity, HTTP, failure-injection, and secret-safe logging checks.
+8. Review migration safety, exact PRD binding, and final approval before release work.

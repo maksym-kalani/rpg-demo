@@ -4,49 +4,69 @@
 - Status: Draft
 - PRD: Not applicable. This document groups shared API components.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `5c1571f7a6f8d2275789db14e27aa74f1e1e247e`
+- Codebase inspected at: `4e76979`
 - Related PRDs/SDDs: [Standards](0001-project-standards.md), [Account access](0002-account-access.md), [Shared list queries](0009-shared-list-queries.md).
 
 ## Context and constraints
 
-This document groups API composition, authentication, errors, logging, and development tools.
-Story SDDs keep their own routes and business behavior.
-No endpoint or security change forms part of this documentation work.
+This document defines the target API composition, authentication, errors, logging, and deployment prerequisites.
+Story SDDs define their own routes and business behavior.
+The [review register](../specification-review.md#technical-design) records the confirmed choices and current-code evidence.
+Target contracts below do not claim that the current application implements them.
+
+The target uses one API instance, PostgreSQL, EF Core, Identity, and JWT.
+It uses account-wide security stamps, not separate logical-session records, `sid`, or an external session cache.
+SMTP refinement remains deferred under TECH-12. No reset-page UI forms part of this API work.
 
 ## Decisions and alternatives
 
 | Decision | Rationale and trade-offs | User-confirmed answer or explicitly adopted source |
 |---|---|---|
-| Compose services through extension methods. | The entry point stays short. | Existing `Program.cs` and registration helpers. |
-| Use bearer authentication and named role policies. | The API shares authentication and endpoint role checks. | Existing auth helpers. |
-| Convert typed business exceptions in middleware. | Services do not select HTTP status codes. | Existing exception middleware. |
-| Apply an IP-based auth rate limit. | The policy limits auth requests before authentication. Shared IPs share a limit. | Existing rate-limit helper. |
-| Keep development UI and API tools conditional. | Static test UI and Swagger do not run through their development branch in production. | Existing development helpers. |
-
-No new infrastructure package or alternative deployment design is selected here.
+| Compose services through extension methods. | The entry point stays short. | Existing composition and SDD 0001. |
+| Keep bearer authentication and named role policies. | Account state controls access validity. Existing role claims change only after login or renewal. | TECH-01; ROLE-02. |
+| Use one Problem Details contract for all error paths. | Clients retain meaningful statuses without different public error envelopes. | TECH-10. |
+| Log HTTP metadata only on every route. | Request and response payloads cannot expose secrets through HTTP logging. | TECH-11; DEC-04. |
+| Keep the fixed-window auth limiter. | Shared client IP addresses share ten requests per minute, with no queue. | TECH-13. |
+| Keep one API instance with persistent keys and trusted proxy handling. | Local rate-limit state does not provide a global multi-instance limit. | TECH-13. |
+| Keep startup migrations and the existing privileged seed. | Each fresh production database needs a manual first-launch Admin password change. | TECH-14. |
+| Plan automated PostgreSQL, real Identity, and complete HTTP verification. | Direct controller and InMemory tests do not prove the target contracts. | TECH-16; future test scope explicitly approved. |
 
 ## Components and data
 
 - `AddData()` registers PostgreSQL and Identity stores.
-- `AddBusiness()` registers scoped feature services and binds `JwtSettings`.
-- API helpers register JWT authentication, named policies, the auth rate limit, controllers, OpenAPI, and Swagger.
-- Startup applies existing database migrations before requests reach controllers.
-- The HTTP pipeline uses request logging, exception handling, development tools, rate limiting, authentication, authorization, and controllers.
-- Development static files include an OAuth test UI. They do not establish implemented external-login support.
+- `AddBusiness()` registers scoped feature services and binds configuration.
+- API helpers register authentication, named policies, rate limiting, controllers, OpenAPI, and development tools.
+- Startup continues to apply database migrations before requests reach controllers.
+- Trusted proxy processing must establish the client IP and scheme before IP-based rate limiting uses them.
+- Routing must supply safe route templates for metadata logging. Unmatched requests must not log their raw paths.
+- Exception handling, automatic validation, bearer events, authorization, and rate-limit rejection share the public error contract.
+- Metadata logging must not read or buffer request or response bodies.
+- Development Swagger and static test tools remain conditional. Their existence does not establish implemented external-provider login.
+
+### Configuration and key protection
+
+Credential lifetimes require positive startup validation, as specified in [account access](0002-account-access.md).
+The removed session-count option must not remain as a validated setting.
+JWT signing material must come from protected configuration, not documentation or logs.
+DataProtection keys must survive API restarts. Access to signing and DataProtection keys must be restricted.
+HTTPS and trusted proxy configuration are deployment prerequisites, not verified production facts.
+No specific production proxy addresses, key-store paths, or credentials are selected here.
 
 ## Contracts and access control
 
 ### Authentication and role policies
 
-JWT validation checks issuer, audience, lifetime, signing key, and HMAC-SHA256.
-Inbound claim mapping is disabled. Clock skew is zero.
-Production startup rejects short keys and the development-key marker.
-The guard measures at least 32 characters, not 32 UTF-8 bytes.
+JWT validation retains issuer, audience, lifetime, signing-key, and HMAC-SHA256 checks.
+Inbound claim mapping remains disabled. Clock skew remains zero.
+The bearer validator requires `sub` and `stamp` and compares the stamp with committed account state.
+A stale stamp must fail authentication after the terminating operation completes.
+Ban and deletion restrictions must also prevent subsequent authentication while applicable.
+Requests already executing are not cancelled.
 
-`ProblemDetailsJwtBearerEvents` requires `sub` and `stamp` claims.
-It loads the account and compares the current security stamp.
-It does not directly check deletion, lockout, bans, or current role membership.
-Related operations must change the stamp or cancel refresh credentials where their contracts require that behavior.
+[Account access](0002-account-access.md) defines logout, replay, password changes, and renewal.
+[Moderation](0008-user-moderation.md) and [deletion](0007-user-deletion.md) define independent restrictions.
+[Standards](0001-project-standards.md#account-write-coordination) defines shared concurrency requirements.
+No lagging cache or replica may weaken the next-authentication boundary.
 
 | Policy | Accepted roles |
 |---|---|
@@ -54,101 +74,137 @@ Related operations must change the stamp or cancel refresh credentials where the
 | `RequireModerator` | `Admin`, `Moderator`. |
 | `RequireUser` | `Admin`, `Moderator`, `User`. |
 
+Policies retain additive role semantics. They do not update claims inside already-issued JWTs.
+Feature services must enforce actor-sensitive rules when an endpoint policy alone cannot enforce them.
+
 ### Auth rate limit
 
-The auth controller uses the named `auth` policy.
-The policy permits ten requests per one-minute fixed window for each remote IP address.
-There is no queue. A missing IP address uses the `unknown` partition.
-Rejected requests receive HTTP 429.
-There is no custom problem response handler for this rejection.
+The named `auth` policy permits ten requests per one-minute fixed window for each remote IP address.
+There is no queue. Rejection returns HTTP 429 through the common error contract.
+The existing missing-address partition is `unknown`.
+Only configured trusted proxies may supply forwarded client addresses or schemes.
+Untrusted forwarded values must not bypass the client-IP limit.
+No global multi-instance rate limit is specified.
+This HTTP throttle is not a session-count limit.
 
 ### Errors and validation
 
 | Failure | HTTP status |
 |---|---|
-| Password validation or business validation. | 400. |
-| Authentication failure. | 401. |
-| Authorization failure. | 403. |
+| Invalid model, enum, text, password, or business input. | 400. |
+| Missing or invalid authentication. | 401. |
+| Forbidden operation or protected ordinary-directory input. | 403. |
 | Missing resource. | 404. |
-| Conflict. | 409. |
-| Unexpected exception. | 500 with a generic message. |
+| Expected state conflict or exhausted bounded concurrency retry. | 409. |
+| Auth rate limit. | 429. |
+| Unexpected failure. | 500 with a safe generic message. |
 
-`ProblemDetailsHelper` builds `status`, `title`, `type`, and `traceId`.
-Password validation adds an `errors` list.
-JWT challenge and forbidden responses also use the helper.
-Automatic model validation and controller results can use different framework paths.
+All error responses use an explicit Problem Details body and `application/problem+json`.
+The body includes `status`, `title`, `type`, and `traceId`.
+Validation responses can add safe field errors without echoing secret values.
+The HTTP status and body status must agree.
+Error paths include automatic model validation, binding failures, bearer challenges, forbidden responses, controller errors, rate-limit rejection, and middleware exceptions.
+HTTP routing errors also follow this contract where the application produces them.
+No response exposes stack traces, SQL details, credentials, tokens, or internal exception messages.
+Recovery failures must also preserve the account-existence privacy requirement in AUTH-06.
 
-The helper sets a problem content type, then calls `WriteAsJsonAsync` without a content-type argument.
-Existing middleware tests expect `application/json`.
-The code does not establish one uniform content type or body shape for every error path.
+Invalid enums, NUL text, and overlong mapped fields fail before persistence.
+[Shared lists](0009-shared-list-queries.md) and story SDDs define field-specific limits and unchanged valid-input semantics.
 
 ### Request logging
 
-Information logs contain request method, path, query string, status, and elapsed time.
-Debug logs include selected headers and body text.
-The middleware masks `Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, and `X-Auth-Token`.
-Its body pattern matches `password`, `token`, `secret`, `apiKey`, `accessToken`, and `refreshToken`.
-The match ignores letter case but requires those field names.
+HTTP logs allow only method, safe route template, status, duration, and `traceId`.
+They exclude bodies, raw paths with identifiers, raw queries, and header values at every log level.
+Unmatched routes need a safe fixed description, not a copy of the request target.
+The logger must not buffer bodies solely for logging.
+Errors and cancelled requests must not cause secret-bearing fallback logs.
 
-It does not mask `currentPassword` or `newPassword`.
-It does not sanitize query-string values.
-The separate recovery notifier logs the email address and raw reset token at Information level.
-The HTTP masking code does not protect that logger.
-The middleware buffers the response body in memory before it copies the body to the original stream.
+This policy covers all routes, not only authentication.
+Passwords and reset or session credentials must also stay out of application, notification, exception, proxy, and analytics logs.
+Removing a field from HTTP logs does not sanitize another logging path.
+A role-change audit remains separate from HTTP logging under [role administration](0003-role-administration.md).
+Deletion privacy also applies to retained audit attribution.
+No log or backup retention period is selected by this design.
+
+### Current implementation evidence
+
+- Bearer events load the account and compare its security stamp. They do not independently check ban or deletion state.
+- The production JWT guard checks 32 characters and a development-key marker. It does not establish key entropy or protected storage.
+- The configured limiter already permits ten requests per minute per IP, without a queue.
+- Limiter rejection has no custom common problem response.
+- `ProblemDetailsHelper` and framework error paths do not establish a uniform envelope or content type.
+- HTTP logging records raw queries, selected headers, and Debug bodies. It buffers responses even without Debug logging.
+- The separate recovery notifier logs the reset token. HTTP field masking does not protect that logger.
+- Source inspection does not establish trusted proxy configuration or DataProtection key persistence.
+
+These are implementation gaps or verification limits, not accepted exceptions to the target.
 
 ## Migration and rollout
 
-This record adds no application, configuration, or database changes.
-Development enables the static test UI and Swagger branches.
-Production key checks remain in the authentication helper.
-This document contains no real secret values or production connection strings.
+The future implementation must assess client changes for uniform errors, typed directory contracts, and bodyless account-wide logout.
+Existing clients must not assume that logout preserves access on another device.
+No migration to logical-session bindings or `sid` is required.
+Other schema or credential incompatibilities still need assessment.
+
+Keep startup migrations and the existing Admin seed unchanged.
+At the first production launch, manually change the seeded Admin password once.
+Every fresh production database recreates that seed and needs its own first-launch password change.
+The known seed remains a security risk until the change completes.
+Do not replace this policy with an automatic gate, separate bootstrap, or separate migration deployment step.
+
+Before release, verify single-instance operation, HTTPS, trusted proxy handling, protected JWT keys, and DataProtection key persistence.
+These are planned checks. This documentation change performs no production inspection, password change, migration, or deployment.
+SMTP release work remains blocked on TECH-12 refinement.
 
 ## Requirements coverage and verification
 
 No standalone business PRD applies to this shared technical topic.
-Story SDDs keep their own criteria and endpoint checks.
+TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests for this target.
+The approval does not claim implementation or test execution.
 
 | PRD criterion | Design section | Planned verification |
 |---|---|---|
-| Not applicable: exception conversion. | Errors and validation. | Check `InvokeAsync_OnException_ReturnsExpectedStatusCode`. |
-| Not applicable: request logging. | Request logging. | Check header and body masking tests; add checks for the recorded gaps. |
-| Not applicable: account identity. | Authentication and role policies. | Check `AuthContextTests`; add complete bearer and policy HTTP tests. |
-| Not applicable: auth rate limit. | Auth rate limit. | Run HTTP checks for the window, IP grouping, and rejection. |
-| Not applicable: startup composition. | Components and data. | Build the solution and check migrations with PostgreSQL. |
+| Not applicable: account-wide access cutoff. | Authentication and role policies. | Use real Identity and PostgreSQL. Send old JWTs after each terminating operation and race renewal against termination. |
+| Not applicable: common errors. | Errors and validation. | Exercise validation, binding, 401, 403, 404, 409, 429, and 500 through HTTP. Check content type, body, status, and trace ID. |
+| Not applicable: protected directory inputs. | Errors and validation. | Send ordinary-user protected filters and sorts. Confirm 403 without data or count disclosure. |
+| Not applicable: secret-safe HTTP logs. | Request logging. | Capture every enabled log level with secret canaries in bodies, queries, headers, identifiers, and exception paths. |
+| Not applicable: independent logging paths. | Request logging. | Capture notification, application, proxy, and exception output. Confirm that no password or token canary appears. |
+| Not applicable: auth throttle. | Auth rate limit. | Exercise the fixed window, shared-IP partition, no-queue rejection, and trusted versus untrusted forwarded headers. |
+| Not applicable: keys and startup. | Configuration and key protection. | Restart a test host with persisted keys. Check reset-token validity, invalid lifetime rejection, and protected configuration. |
+| Not applicable: retained provisioning policy. | Migration and rollout. | Verify startup migration behavior and the manual first-launch checklist without changing the seed migration. |
+
+SMTP adapter tests require the deferred refinement. They must use a controlled test transport, not real mailbox delivery.
+Provider tests do not replace separate deployment checks.
 
 ### Sources
 
 - [Entry point](../../src/Unrolld.Api/Program.cs) and [pipeline helpers](../../src/Unrolld.Api/Helpers/WebApplicationExtensions.cs).
 - [Authentication](../../src/Unrolld.Api/Helpers/AuthenticationExtensions.cs) and [policies](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs).
-- [Bearer events](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs).
-- [Rate limit](../../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs).
+- [Bearer events](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) and [rate limit](../../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs).
 - [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs) and [error helper](../../src/Unrolld.Api/Helpers/ProblemDetailsHelper.cs).
 - [Request logging](../../src/Unrolld.Api/Middleware/RequestLoggingMiddleware.cs) and [recovery notifier](../../src/Unrolld.Business/Services/ConsoleNotificationService.cs).
-- [Exception tests](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs).
-- [Logging tests](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs).
-- [Auth-context tests](../../tests/Unrolld.Api.Tests/Helpers/AuthContextTests.cs).
+- [Exception tests](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs), [logging tests](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs), and [auth-context tests](../../tests/Unrolld.Api.Tests/Helpers/AuthContextTests.cs).
 
-These references identify existing tests. They do not assert new execution results.
+These references identify existing code and tests, not successful execution of the planned checks.
+The previous audit recorded an OpenAPI dependency update. It was not a fresh dependency-security scan.
 
 ## Open questions and risks
 
-- Password fields and recovery tokens can enter logs through the paths above.
-- Query strings can contain sensitive data. Response buffering has no explicit size limit here.
-- Reverse-proxy address handling can affect the rate-limit partition. This code does not establish a trusted proxy configuration.
-- Existing JWT role claims can remain unchanged after role assignment.
-- Direct controller tests do not exercise middleware, model binding, or authentication.
-- Identity-backed stamp behavior, rate limiting, and all error paths need complete HTTP tests.
-- The application has no explicit positive-range validation for the JWT lifetime and session-limit settings.
-- The solution test run reports NU1903 for `Microsoft.OpenApi` 2.4.1. This documentation change does not update dependencies.
+- TECH-12 still defers SMTP transport and client token-handoff details. No URL-fragment handoff is approved.
+- REVIEW-01 has not approved this exact document revision.
+- Existing raw-query, body, and notifier logging violates the target secret-protection policy.
+- Existing error paths, proxy handling, and key persistence do not establish the target HTTP or deployment guarantees.
+- Character-count validation alone does not establish signing-key entropy or safe operational handling.
+- The fixed privileged seed remains a known risk before the required manual password change.
+- Planned PostgreSQL, real Identity, complete HTTP, and deployment checks remain distinct from existing unit-test evidence.
 
 ## Implementation sequence
 
-1. The application registers data, business, and API services.
-2. Startup applies migrations.
-3. Request logging wraps the request and response.
-4. Exception middleware converts downstream business failures.
-5. Development-only UI and API tools run when enabled by the environment.
-6. The rate limiter runs before authentication and authorization.
-7. Controllers call their feature services.
-
-These steps describe existing composition. They do not authorize deployment or code changes.
+1. Implement the shared account-state coordination and access checks from the feature SDDs.
+2. Standardize every application error path on explicit Problem Details responses.
+3. Replace HTTP payload logging with metadata-only logging and remove secret-bearing notification logs.
+4. Validate credential options at startup without restoring the removed count setting.
+5. Configure trusted proxy handling, HTTPS, protected signing material, and persistent DataProtection keys.
+6. Preserve startup migrations and record the manual first-production-launch Admin password change requirement.
+7. Add the approved PostgreSQL, real Identity, and complete HTTP checks.
+8. Refine TECH-12 before implementing its remaining SMTP and token-handoff details.

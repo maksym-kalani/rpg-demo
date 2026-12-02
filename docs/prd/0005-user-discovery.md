@@ -1,12 +1,14 @@
 # User discovery — PRD 0005
 
 - Feature: `user-discovery`
-- Status: Draft
-- Related PRDs/SDDs: [User discovery SDD](../sdd/0006-user-discovery.md), all sections; [User deletion PRD](0006-user-deletion.md), Business rules; [User moderation PRD](0007-user-moderation.md), Business rules.
+- Status: Approved
+- Approved requirements: Draft Git blob `c5dddf819630d6cb6bdfa5c1532552af1aa5f5d2`, approved by the user under REVIEW-01.
+- Related PRDs/SDDs: [User discovery SDD](../sdd/0006-user-discovery.md); [User deletion PRD](0006-user-deletion.md#business-rules); [User moderation PRD](0007-user-moderation.md#business-rules).
 
 ## Problem and desired outcome
 
-Users need to find other people to play with.
+Users need to find other people to play with without exposing private account details.
+Staff need additional account information for administration and moderation.
 
 ## Users and scenarios
 
@@ -14,67 +16,80 @@ Users need to find other people to play with.
 
 As a user, I want to find other users so that I can find people to play with.
 
-- A User searches for another account by username or email.
-- A Moderator or Admin finds accounts by role or ban status.
-- Any recognized authenticated role can request the deleted-account view.
+- A User searches for another account by username.
+- A Moderator or Admin searches usernames or email addresses and applies staff filters.
+- Staff inspect deleted-account entries without links to the former identity.
 
-Here, recognized roles are User, Moderator, and Admin.
+Here, recognized roles are User, Moderator, and Admin. Staff means Moderator or Admin.
 
 ## Scope
 
-- Account search and filtered lists.
-- Current account details and status in search results.
-- Result order and pages.
-- Access rules and input limits for this list.
+- Separate ordinary and staff account discovery.
+- Audience-specific account details, search, filters, and result order.
+- Paged results, access rules, and input limits.
+- Deleted-account privacy within staff discovery.
 
 ## Non-goals
 
-- A public profile or a single-account detail view.
-- Changes to disclosure or retention policy.
+- Anonymous discovery, public profiles, or a single-account detail view.
+- Profile editing, avatars, links, or other profile features.
 - Account deletion, role changes, or moderation actions.
 - A combined view of deleted and non-deleted accounts.
+- Frozen results across concurrent changes.
 
 ## Business rules
 
-1. User, Moderator, and Admin can use the directory after authentication.
-2. Each result shows the account identifier, username, email, creation time, assigned roles, ban status, and deletion status.
-3. The same details appear for each recognized role. The product does not hide email or roles from ordinary Users.
-4. Search matches part of a username or email without case sensitivity.
-5. The role filter matches an exact role name. Multiple filters apply together.
-6. Ban status refers to a current moderation ban. An expired or lifted ban does not count as current.
-7. The normal view excludes deleted accounts. An explicit deleted-account filter returns only deleted accounts.
-8. Each recognized role can use that filter. This current exposure does not establish an approved future privacy policy.
-9. Default order uses username, ascending. Callers can also order by email or creation time, ascending or descending.
-10. Pages contain up to 100 accounts. The default page contains up to 20 accounts.
-11. Search text and role text each permit up to 256 characters. Neither permits a null character.
-12. The product ignores blank search and role filters. It does not remove surrounding spaces from other filter text.
+1. User, Moderator, and Admin can use ordinary discovery after authentication.
+2. Ordinary results contain only account identifier, username, and creation time.
+3. Ordinary search matches username substrings only. It does not match email.
+4. Ordinary callers cannot use email, role, account-status, service, or deleted-account filters.
+5. Ordinary sorting uses visible fields only. Ordinary page controls are not service filters.
+6. Protected filter or sort attempts by ordinary Users receive HTTP 403, even when their values would otherwise be ignored.
+7. Protected inputs cannot silently change ordinary results or totals.
+8. Staff use a separate contract for email, roles, account statuses, service filters, and deleted-account discovery.
+9. Staff search matches username or email substrings without case sensitivity.
+10. Staff role filters match exact role names. All supplied filters apply together.
+11. Ban status refers to a current moderation ban, not failed-password lockout. Expired and lifted bans are not current.
+12. Ordinary discovery always excludes deleted accounts. Staff discovery excludes them unless the deleted-only view is selected.
+13. Deleted entries disclose no former account identifier, personal details, or resolvable former-identity link. Their account attribution is exactly `deleted user`.
+14. Default order uses username, ascending. Both audiences can sort username and creation time in either direction.
+15. Staff can also sort email in either direction. Unchanged data has stable result order.
+16. Pages contain up to 100 accounts. The default page starts at one and contains up to 20 accounts.
+17. Search and staff role text each permit up to 256 characters. Neither permits NUL.
+18. Blank search and staff role filters do not filter results. Other filter text retains surrounding spaces.
+19. Substring, casing, and spacing behavior remains unchanged. Database-specific matching and ordering have one authoritative implementation.
+20. Each response uses one ban-evaluation time for filtering and displayed status.
+21. Totals and items need not share a snapshot. Concurrent changes can alter totals, membership, and later pages.
 
 ## Acceptance criteria
 
 | ID | Given / when | Expected observable result |
 |---|---|---|
-| US-0005-AC-01 | A caller requests the directory. | User, Moderator, and Admin can access it after authentication. Other callers cannot access it. |
-| US-0005-AC-02 | A recognized role receives an account result. | The result includes identifier, username, email, creation time, all roles, ban status, and deletion status. The role does not change these fields. |
-| US-0005-AC-03 | A caller searches by part of a username or email. | The list includes matching accounts without case sensitivity. A blank search does not filter the list. |
-| US-0005-AC-04 | A caller supplies a role filter with other filters. | Each result has that exact role and meets the other filters. A blank role does not filter the list. |
-| US-0005-AC-05 | A caller selects banned or non-banned accounts. | The list uses current moderation bans. Expired and lifted bans do not count as current. |
-| US-0005-AC-06 | A caller selects deleted accounts or uses the normal view. | Each recognized role can select deleted accounts only. Without that selection, the list excludes deleted accounts. |
-| US-0005-AC-07 | A caller selects an allowed result order or leaves it unspecified. | The product supports username, email, and creation time in either direction. The default order uses username, ascending. |
-| US-0005-AC-08 | A caller requests a valid page. | The product returns that page and result totals. A page beyond the results contains no accounts. |
-| US-0005-AC-09 | A caller exceeds text limits, includes a null character, or supplies invalid list controls. | The product rejects the request. Pages start at one, and page size must stay between one and 100. |
+| US-0005-AC-01 | A caller requests ordinary or staff discovery. | Recognized authenticated roles can use ordinary discovery. Only Moderator and Admin can use staff discovery. Other callers cannot access either contract. |
+| US-0005-AC-02 | A caller receives account results. | Ordinary results contain only identifier, username, and creation time. Non-deleted staff results also include email, roles, ban status, and deletion status. |
+| US-0005-AC-03 | A caller searches by part of a username or email. | Ordinary search matches usernames only. Staff search also matches email. Matching ignores case; blank search does not filter. Other spaces remain significant. |
+| US-0005-AC-04 | Staff supply a role filter with other filters. | Each result has that exact role and meets all other filters. A blank staff role filter has no effect. |
+| US-0005-AC-05 | Staff select banned or non-banned accounts. | Results use current moderation bans. Expired and lifted bans do not count. Filtering and displayed status use one evaluation time. |
+| US-0005-AC-06 | A caller requests deleted-account discovery. | Ordinary Users receive HTTP 403. Staff can select deleted accounts only. Both normal contracts exclude deleted accounts. |
+| US-0005-AC-07 | A caller selects result order or leaves it unspecified. | Ordinary sorts use visible fields only. Staff also support email. Username ascending is the default; unchanged data has stable ordering. |
+| US-0005-AC-08 | A caller requests a valid page. | Results include that page and totals. Beyond-range pages are empty. Concurrent changes can alter totals, membership, and subsequent pages. |
+| US-0005-AC-09 | A permitted caller supplies invalid text or list controls. | The product rejects overlong text, NUL, invalid sort directions, and unsupported sorts. Pages start at one; sizes range from one through 100. |
+| US-0005-AC-10 | An ordinary User supplies protected filters or sorts. | The product returns HTTP 403, including blank, false, malformed, or otherwise ignored protected inputs. They cannot change results or totals. |
+| US-0005-AC-11 | Staff discover deleted accounts. | Account attribution is exactly `deleted user`. Results contain no former personal details, original identifier, or resolvable former-identity link. |
 
 ## Confirmed decisions and precedents
 
 | Decision | User-confirmed answer or explicitly adopted source section |
 |---|---|
-| Signed-in Users, Moderators, and Admins can search accounts. | Current business behavior. |
-| Each role sees the same account details. | Current business behavior; future disclosure policy remains open. |
-| Deleted accounts require an explicit filter. | Current business behavior. |
+| Restrict ordinary fields and search; reserve protected capabilities for staff. | [Review register](../specification-review.md#confirmed-answers), DEC-02, DEC-02a, and DEC-43; TECH-05 full answer. |
+| Keep separate profiles outside this story. | [USER-05](../specification-review.md#user-05--are-separate-public-profiles-included). |
+| Preserve deletion privacy in staff results. | [USER-01](../specification-review.md#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process) and USER-02. |
+| Permit non-snapshot lists with stable unchanged-data order. | [TECH-07](../specification-review.md#tech-07--must-list-totals-and-page-items-share-a-snapshot). |
+| Preserve matching semantics and use one ban time per response. | [TECH-08](../specification-review.md#tech-08--what-search-sort-and-time-semantics-are-portable-guarantees). |
+| Reject invalid inputs without changing valid-input behavior. | [TECH-09](../specification-review.md#tech-09--what-uniform-input-validation-contract-is-required). |
 
 ## Open questions
 
-- Should ordinary Users continue to see email, roles, and account status?
-- Should ordinary Users continue to search by email?
-- Should deleted-account discovery remain available to every recognized role?
-- What future disclosure and retention policy should govern these fields?
-- Should discovery later use separate public profile details?
+No discovery policy question remains in the register.
+The user approved this question-free document under [REVIEW-01](../specification-review.md#review-01--approve-the-identified-final-specification-revision).
+Current-code differences and verification limits belong to the linked SDD.

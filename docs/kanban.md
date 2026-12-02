@@ -1,34 +1,43 @@
 # Kanban
 
-This board records implementation status, not document approval.
-All migrated PRDs and SDDs are Draft documents.
-Existing tests are evidence sources, not proof that every complete user journey works.
+This board records implementation status against the revised target, not document approval.
+Seven target stories remain partially implemented. Their earlier completion labels described narrower baseline behavior.
+Question-free specifications are Approved under REVIEW-01. PRD 0001, SDD 0002, and SDD 0010 remain Draft for deferred SMTP details.
+Inherited Approved SDD 0011, StyleCop enforcement, remains unchanged.
+Existing unit tests do not prove complete HTTP, PostgreSQL, email, or production behavior.
 
-## Done
-
-| Story | Product requirements | Technical design | Evidence and limits |
-|---|---|---|---|
-| An admin adds account roles. | [PRD 0002](prd/0002-role-administration.md). | [SDD 0003](sdd/0003-role-administration.md). | Role assignment adds membership. It does not remove roles. |
-| A signed-in user manages game-system entries. | [PRD 0003](prd/0003-game-system-management.md). | [SDD 0004](sdd/0004-game-system-management.md). | All recognized roles can create and replace entries. Only Admins can permanently delete them. |
-| A signed-in user finds and views game systems. | [PRD 0004](prd/0004-game-system-discovery.md). | [SDD 0005](sdd/0005-game-system-discovery.md). | Name search, detail lookup, sort, and pages exist. |
-| A signed-in user finds other accounts. | [PRD 0005](prd/0005-user-discovery.md). | [SDD 0006](sdd/0006-user-discovery.md). | Results expose email, roles, and account status to all recognized roles. |
-| An admin disables and scrubs another account. | [PRD 0006](prd/0006-user-deletion.md). | [SDD 0007](sdd/0007-user-deletion.md). | The account and linked records remain. This is not complete erasure. |
-| A moderator manages bans and reads their history. | [PRD 0007](prd/0007-user-moderation.md). | [SDD 0008](sdd/0008-user-moderation.md). | Actions require a lower-ranked target. Admins can also use these actions. |
+[Specification review](specification-review.md) records confirmed choices, current evidence, and the pending exact-revision approval.
+The alignment tickets contain 26 pending tasks: 17 implementation, five verification, three operations, and one deferred SMTP task.
+No alignment task is complete or started. Implementation must use approved linked contracts; unresolved SMTP details still require TECH-12 refinement.
+No alignment task is implemented by this documentation revision.
 
 ## Partially implemented
 
-| Story | Product requirements | Technical design | Remaining limit |
+| Story | Product requirements | Technical design | Target gap tasks |
 |---|---|---|---|
-| A user registers, signs in, and manages account access. | [PRD 0001](prd/0001-account-access.md). | [SDD 0002](sdd/0002-account-access.md). | Account and session paths exist. Password recovery has no user-facing delivery channel. |
+| Account access and email recovery. | [PRD 0001](prd/0001-account-access.md). | [SDD 0002](sdd/0002-account-access.md). | IMP-01–06, IMP-14–20, IMP-22–23, IMP-26. SMTP remains deferred. |
+| Additive role administration. | [PRD 0002](prd/0002-role-administration.md). | [SDD 0003](sdd/0003-role-administration.md). | IMP-01, IMP-07, IMP-09, IMP-14–17, IMP-22–23, IMP-25. |
+| Staff manage catalog entries. | [PRD 0003](prd/0003-game-system-management.md). | [SDD 0004](sdd/0004-game-system-management.md). | IMP-13–16, IMP-22, IMP-24–26. Reads remain available to all recognized roles. |
+| Signed-in catalog discovery. | [PRD 0004](prd/0004-game-system-discovery.md). | [SDD 0005](sdd/0005-game-system-discovery.md). | IMP-14–16, IMP-22, IMP-24–26. Existing query behavior remains subject to shared target checks. |
+| Ordinary and staff account discovery. | [PRD 0005](prd/0005-user-discovery.md). | [SDD 0006](sdd/0006-user-discovery.md). | IMP-08–10, IMP-12, IMP-14–16, IMP-22, IMP-24–26. |
+| Administrative and self-service account deletion. | [PRD 0006](prd/0006-user-deletion.md). | [SDD 0007](sdd/0007-user-deletion.md). | IMP-01, IMP-03, IMP-09–10, IMP-14–16, IMP-19, IMP-22–23, IMP-25–26. |
+| Moderation actions and history. | [PRD 0007](prd/0007-user-moderation.md). | [SDD 0008](sdd/0008-user-moderation.md). | IMP-01, IMP-03, IMP-09–12, IMP-14–16, IMP-19, IMP-22–26. |
 
 ## Technical foundations
 
 | Topic | Technical design | Status |
 |---|---|---|
-| Shared project standards. | [SDD 0001](sdd/0001-project-standards.md). | Existing conventions, with recorded differences in current code. |
-| Shared list requests and results. | [SDD 0009](sdd/0009-shared-list-queries.md). | Catalog, users, and bans use the shared query helper. |
-| API composition, access, errors, and logging. | [SDD 0010](sdd/0010-api-infrastructure.md). | Existing components, with recorded security and test limits. |
-| C# code style checks. | [SDD 0011](sdd/0011-stylecop-enforcement.md). | Builds enforce selected rules in handwritten application and test code. Generated files are out of scope. |
+| Project standards and coordinated account writes. | [SDD 0001](sdd/0001-project-standards.md). | Existing conventions; target alignment remains pending. |
+| Shared lists and provider semantics. | [SDD 0009](sdd/0009-shared-list-queries.md). | Existing helper; validation, shared time, and provider checks remain pending. |
+| API errors, logging, authentication, and deployment prerequisites. | [SDD 0010](sdd/0010-api-infrastructure.md). | Existing components do not yet satisfy all revised contracts. |
+| C# code style checks. | [SDD 0011](sdd/0011-stylecop-enforcement.md). | Implemented upstream. Selected rules cover handwritten application and test code, not generated files. |
+
+## Target alignment tasks
+
+[26 alignment tickets](docs-alignment-tasks/) contain the detailed work, acceptance checks, evidence, and dependencies.
+Dependencies name prerequisite work, not completed work. Acceptance checks are future requirements, not executed results.
+Operational tasks require separate authorization before production access or changes.
+The existing limiter and stamp validator must be retained and completed, not recreated as absent features.
 
 ## Backlog
 

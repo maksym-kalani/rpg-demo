@@ -1,77 +1,100 @@
 # User deletion — PRD 0006
 
 - Feature: `user-deletion`
-- Status: Draft
-- Related PRDs/SDDs: [User deletion SDD](../sdd/0007-user-deletion.md), all sections; [User discovery PRD](0005-user-discovery.md), Business rules; [User moderation PRD](0007-user-moderation.md), Business rules.
+- Status: Approved
+- Approved requirements: Draft Git blob `10bf524015d634ac508622e48b12524c19d08ede`, approved by the user under REVIEW-01.
+- Related PRDs/SDDs: [User deletion SDD](../sdd/0007-user-deletion.md); [User discovery PRD](0005-user-discovery.md#business-rules); [User moderation PRD](0007-user-moderation.md#business-rules).
 
 ## Problem and desired outcome
 
-Admins need to stop normal account use while keeping linked records.
+Account owners need irreversible account deletion without losing resources that other users still need.
+Admins need administrative deletion of User and Moderator accounts under the same privacy guarantees.
 
 ## Users and scenarios
 
 **US-0006**
 
-As an Admin, I want to delete another account so that I can stop its normal use while keeping linked records.
+As an account owner or permitted Admin, I want to delete an account while preserving its resources without former-identity links.
 
-- An Admin deletes a User or Moderator account.
-- An Admin deletes another Admin account.
-- An Admin receives a rejection for self-deletion or an account that cannot be deleted again.
+- An Admin administratively deletes a User or Moderator account.
+- A User, Moderator, or Admin deletes their own account.
+- An Admin receives a rejection when self-deletion would remove the last working administrative access.
+- Readers keep access to retained resources under their existing visibility rules.
 
 ## Scope
 
-- Administrative account deletion.
-- Replacement or removal of selected account details.
-- Removal of account permissions and password access.
-- Withdrawal of active session renewal.
-- Retention of the account record and linked history.
+- Administrative deletion and authenticated self-service deletion.
+- Removal of all account PII and references to the former identity.
+- Removal of credentials, permissions, and subsequent account access.
+- Preservation of reviews and all created or associated resources.
+- Non-identifying attribution in retained resources, moderation history, and administrative audit.
+- Safe outcomes under conflicting account changes and concurrent Admin self-deletions.
 
 ## Non-goals
 
-- Self-service deletion or account restoration.
-- Total erasure of account data, linked records, or backups.
+- Account restoration.
+- Inspection or editing of retained content for embedded PII.
+- Log or backup cleanup and invented retention periods.
 - A legal compliance claim.
-- A new retention or disclosure policy.
-- A promise that every existing session stops immediately.
+- Cancellation of requests already executing.
+- New resource visibility rights or moderation powers.
 
 ## Business rules
 
-1. Only an Admin can delete an account through this operation.
-2. An Admin cannot delete their own account. An Admin can delete another Admin.
-3. The product distinguishes a missing account from an account that already has deleted status.
-4. The product replaces username and email with values based on the account identifier. It removes the phone number.
-5. The product removes the password and all assigned roles. It disables two-factor authentication and blocks normal password sign-in.
-6. The product withdraws active session renewal. Existing access has further limits that this Draft does not treat as an immediate-stop guarantee.
-7. The product marks the retained account as deleted. The account identifier and linked records remain.
-8. Existing moderation history remains. Account deletion does not itself create or lift a moderation ban.
-9. Normal directory results exclude deleted accounts. The current directory still permits an explicit deleted-account search by every recognized authenticated role.
-10. A completed deletion does not establish total erasure. The future treatment of retained data remains open.
+1. Only Admin can administratively delete another account.
+2. Administrative deletion can target User or Moderator accounts, but never an account with any Admin membership.
+3. All recognized roles, including Admin, can delete their own accounts through authenticated self-service deletion.
+4. Self-service deletion uses the authenticated account identity. A caller cannot substitute another target.
+5. Admin self-deletion must preserve another working Admin, including under concurrent deletions across different accounts.
+6. A remaining Admin role alone is insufficient. The remaining account must have usable administrative access, without a current restriction preventing sign-in.
+7. Missing accounts and already-deleted accounts receive distinct failures. Deletion does not run twice or restore an account.
+8. Deletion removes all account PII and links to the former identity, not only username, email, and phone.
+9. The deleted account loses passwords, roles, two-factor credentials, recovery material, and other usable credentials.
+10. Deletion blocks subsequent login, renewal, and authentication after completion. Requests already executing are not cancelled.
+11. Conflicting account changes cannot restore credentials, permissions, identifying links, or usable access after deletion commits.
+12. Reviews and all resources created by or associated with the account remain under their existing visibility rules.
+13. Retained account attribution is exactly `deleted user`, without a resolvable former identifier or identity link.
+14. Retained moderation and administrative histories follow the same deleted-participant privacy rule.
+15. Non-deleted history actors retain stable identifiers and current display details. History stores no old-email snapshots for attribution.
+16. Deletion does not inspect or change retained review or resource content for PII. Embedded personal text can remain.
+17. Logs and backups require separate treatment. No retention period is selected by this story.
+18. Deletion does not create, lift, or erase a moderation ban. Deleted accounts cannot receive ban or lift actions.
+19. Ordinary discovery excludes deleted accounts. Staff discovery must not reveal the former identity.
+20. Related deletion changes succeed together or leave the prior state unchanged. Expected conflicts produce safe errors.
+21. Replacement account values, if needed, must not collide with existing accounts or encode former identity.
 
 ## Acceptance criteria
 
 | ID | Given / when | Expected observable result |
 |---|---|---|
-| US-0006-AC-01 | A caller tries to delete another account. | Only an Admin can perform deletion. Another Admin is an allowed target. |
-| US-0006-AC-02 | An Admin tries to delete their own account. | The product rejects self-deletion before it changes the account. |
-| US-0006-AC-03 | An Admin selects a missing or already-deleted account. | The product reports a missing account or an already-deleted account, as applicable. It does not perform deletion again. |
-| US-0006-AC-04 | An Admin completes deletion of a valid target. | The product replaces username and email with identifier-based values. It removes the phone number and marks the account as deleted. |
-| US-0006-AC-05 | Deletion completes for a valid target. | The account has no password or assigned roles. The product disables two-factor authentication and blocks normal password sign-in. |
-| US-0006-AC-06 | The target has active session renewal when deletion occurs. | The product withdraws that renewal. This criterion does not promise immediate rejection of every existing access session. |
-| US-0006-AC-07 | Deletion completes for an account with linked records. | The account identifier, account record, and linked history remain. The product does not erase or restore those records. |
+| US-0006-AC-01 | A caller requests administrative deletion. | Only Admin can delete User or Moderator accounts. Any Admin target is forbidden, including accounts with additional lower roles. |
+| US-0006-AC-02 | A recognized authenticated role requests self-service deletion. | User, Moderator, and Admin can delete their own accounts. The authenticated identity determines the target; another target cannot be substituted. |
+| US-0006-AC-03 | A permitted caller selects a missing or already-deleted account. | The product distinguishes missing from already deleted. It does not repeat deletion or restore the account. |
+| US-0006-AC-04 | Deletion completes. | All account PII and former-identity links are removed. Selected-field replacement alone does not satisfy this criterion. |
+| US-0006-AC-05 | Deletion completes for an account with credentials and roles. | No password, role membership, two-factor key, recovery material, or other usable account credential remains. |
+| US-0006-AC-06 | A deleted account attempts login, renewal, or another authentication after completion. | The product rejects access, including after concurrent issuance attempts. Requests already executing need not be cancelled. |
+| US-0006-AC-07 | An account with reviews or created or associated resources is deleted. | All such resources remain. Attribution is exactly `deleted user`, without former identifiers or resolvable identity links. Existing visibility rules still apply. |
+| US-0006-AC-08 | Deletion affects retained content, moderation history, or administrative audit. | Content remains unchanged, including embedded PII. Deleted participants lose identity links; non-deleted actors retain stable IDs and current details. |
+| US-0006-AC-09 | Admin self-deletion leaves no other working Admin, including during concurrent deletions. | The product rejects that deletion without partial changes. Concurrent attempts cannot both remove the remaining working administrative access. |
+| US-0006-AC-10 | Deletion overlaps role, ban, lift, password, lockout, recovery, or credential changes. | Changes have a defined order or conflict result. No completed deletion is reversed; no independent restriction is bypassed. |
+| US-0006-AC-11 | A deletion write fails or replacement data conflicts with another account. | No partial deletion commits. Replacement values cannot collide or reveal former identity. Expected conflicts disclose no internal details. |
+| US-0006-AC-12 | A caller attempts restoration or ban/lift on a deleted account. | Restoration is unavailable. Both ban and lift are rejected without changing the deleted account. |
 
 ## Confirmed decisions and precedents
 
 | Decision | User-confirmed answer or explicitly adopted source section |
 |---|---|
-| Only Admins can delete another account. | Current business behavior. |
-| Deletion retains identifiers and linked records. | Current business behavior; retention policy remains open. |
-| Deletion does not establish complete erasure or immediate termination of every access session. | Known limits of the current operation. |
+| Remove account PII and identity links; retain all created or associated resources. | [USER-01](../specification-review.md#user-01--is-deletion-an-access-disabling-scrub-or-a-broader-erasure-process), confirmed custom answer. |
+| Exclude content inspection; treat logs and backups separately without selected retention periods. | [USER-02](../specification-review.md#user-02--which-retention-periods-or-additional-removals-are-required). |
+| Forbid administrative deletion of any Admin; add all-role self-deletion without restoration. | [USER-03](../specification-review.md#user-03--may-an-admin-delete-another-admin) and USER-04. |
+| Preserve working Admin access during concurrent self-deletions. | [USER-04](../specification-review.md#user-04--are-self-service-deletion-or-restoration-included) and TECH-04. |
+| Reject deleted-account moderation and enforce the next-authentication access boundary. | [MOD-01](../specification-review.md#mod-01--may-ban-or-lift-actions-target-deleted-accounts), MOD-02, and MOD-03. |
+| Apply deleted-participant privacy to staff history. | [MOD-04](../specification-review.md#mod-04--what-attribution-and-access-should-moderation-history-provide), USER-01, and USER-02. |
+| Require atomic changes and collision-safe replacement values. | [TECH-15](../specification-review.md#tech-15--which-atomicity-and-failure-guarantees-are-required). |
 
 ## Open questions
 
-- Which retained records need removal, replacement, or a retention period?
-- What should a future legal and operational erasure process cover?
-- Should an Admin continue to have permission to delete another Admin?
-- Should deleted accounts remain discoverable by ordinary Users?
-- What access-stop guarantee should a future deletion process provide?
-- Should the product later support self-service deletion or restoration?
+No deletion policy question remains in the register.
+The implementation inventory and storage design must establish the required privacy guarantees before release.
+Log and backup treatment remains separate work, without an implied retention period.
+The user approved this question-free document under [REVIEW-01](../specification-review.md#review-01--approve-the-identified-final-specification-revision). Document approval is separate from implementation completion.
