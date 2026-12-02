@@ -7,6 +7,9 @@ Inherited Approved SDD 0011, StyleCop enforcement, remains unchanged.
 Existing unit tests do not prove complete HTTP, PostgreSQL, email, or production behavior.
 
 [Specification review](specification-review.md) records confirmed choices, current evidence, and the pending exact-revision approval.
+The alignment tickets contain 26 pending tasks: 17 implementation, five verification, three operations, and one deferred SMTP task.
+No alignment task is complete or started. Implementation must use approved linked contracts; unresolved SMTP details still require TECH-12 refinement.
+No alignment task is implemented by this documentation revision.
 
 ## Partially implemented
 
@@ -31,7 +34,7 @@ Existing unit tests do not prove complete HTTP, PostgreSQL, email, or production
 
 ## Target alignment tasks
 
-[Pending alignment tickets](docs-alignment-tasks/) contain the detailed work, acceptance checks, evidence, and dependencies.
+[26 alignment tickets](docs-alignment-tasks/) contain the detailed work, acceptance checks, evidence, and dependencies.
 Dependencies name prerequisite work, not completed work. Acceptance checks are future requirements, not executed results.
 Operational tasks require separate authorization before production access or changes.
 The existing limiter and stamp validator must be retained and completed, not recreated as absent features.
