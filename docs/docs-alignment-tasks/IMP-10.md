@@ -4,7 +4,7 @@
 - Type: implementation.
 - Source: [0007](../sdd/0007-user-deletion.md); [0006](../sdd/0006-user-discovery.md); [0008](../sdd/0008-user-moderation.md); [0003](../sdd/0003-role-administration.md); [0006](../prd/0006-user-deletion.md).
 - Decisions: `DEC-27`, `DEC-28`, `DEC-29`, `DEC-30`, `DEC-33`, `DEC-53`, `USER-01`, `USER-02`, `USER-03`, `USER-04`, `MOD-02`, `FACT-05`, `TECH-04`, `TECH-15`.
-- Depends on: [IMP-01](IMP-01.md), [IMP-03](IMP-03.md), [IMP-09](IMP-09.md), [IMP-19](IMP-19.md)
+- Depends on: [IMP-01](IMP-01.md), [IMP-03](IMP-03.md), [IMP-09](https://github.com/maksym-kalani/unrolld/pull/9), [IMP-19](IMP-19.md)
 
 **Required work:**
 

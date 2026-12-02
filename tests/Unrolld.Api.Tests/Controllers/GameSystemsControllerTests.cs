@@ -127,13 +127,10 @@ public class GameSystemsControllerTests
     [InlineData(nameof(GameSystemsController.Update))]
     public void WriteAction_OnAuthorizationMetadata_RequiresModeratorPolicy(string action)
     {
-        // Arrange
         var method = typeof(GameSystemsController).GetMethod(action)!;
 
-        // Act
         var authorize = method.GetCustomAttribute<AuthorizeAttribute>();
 
-        // Assert
         Assert.NotNull(authorize);
         Assert.Equal(AppPolicies.RequireModerator, authorize.Policy);
     }
@@ -149,7 +146,6 @@ public class GameSystemsControllerTests
     [InlineData(nameof(GameSystemsController.Update), null, false)]
     public async Task WriteAction_OnCallerRole_UsesStaffOnlyPolicy(string action, string? role, bool expected)
     {
-        // Arrange
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAuthorizationPolicies();
@@ -162,11 +158,9 @@ public class GameSystemsControllerTests
         Claim[] claims = role is null ? [] : [new Claim(ClaimTypes.Role, role)];
         var caller = new ClaimsPrincipal(new ClaimsIdentity(claims, "unit-test"));
 
-        // Act
         var result = await provider.GetRequiredService<IAuthorizationService>()
             .AuthorizeAsync(caller, resource: null, policy);
 
-        // Assert
         Assert.Equal(expected, result.Succeeded);
     }
 
