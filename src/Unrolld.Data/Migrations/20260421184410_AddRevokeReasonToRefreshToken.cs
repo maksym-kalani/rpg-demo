@@ -2,28 +2,27 @@
 
 #nullable disable
 
-namespace Unrolld.Data.Migrations
+namespace Unrolld.Data.Migrations;
+
+/// <inheritdoc />
+public partial class AddRevokeReasonToRefreshToken : Migration
 {
     /// <inheritdoc />
-    public partial class AddRevokeReasonToRefreshToken : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.AddColumn<string>(
-                name: "RevokeReason",
-                table: "RefreshTokens",
-                type: "character varying(32)",
-                maxLength: 32,
-                nullable: true);
-        }
+        migrationBuilder.AddColumn<string>(
+            name: "RevokeReason",
+            table: "RefreshTokens",
+            type: "character varying(32)",
+            maxLength: 32,
+            nullable: true);
+    }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DropColumn(
-                name: "RevokeReason",
-                table: "RefreshTokens");
-        }
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropColumn(
+            name: "RevokeReason",
+            table: "RefreshTokens");
     }
 }

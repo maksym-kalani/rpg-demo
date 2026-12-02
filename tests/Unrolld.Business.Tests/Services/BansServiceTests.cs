@@ -281,14 +281,14 @@ public class BansServiceTests : IDisposable
         DateTime bannedAt,
         DateTime? bannedUntil = null,
         DateTime? unbannedAt = null) => new()
-    {
-        Id = Guid.NewGuid(),
-        UserId = userId,
-        BannedAt = bannedAt,
-        BannedUntil = bannedUntil,
-        Reason = reason,
-        UnbannedAt = unbannedAt,
-    };
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            BannedAt = bannedAt,
+            BannedUntil = bannedUntil,
+            Reason = reason,
+            UnbannedAt = unbannedAt,
+        };
 
     private void SetActingUser(string? userId)
     {
