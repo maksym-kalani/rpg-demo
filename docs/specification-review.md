@@ -8,7 +8,7 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 21 answered and 28 pending, including the final approval gate.
+The register contains 49 questions: 26 answered and 23 pending, including the final approval gate.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -67,6 +67,11 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-24 | Admins and Moderators maintain entries and avoid accidental duplicates. No separate reporting, resolution, or automatic merge mechanism is required. | Duplicate names remain technically accepted. No new uniqueness constraint is required. |
 | DEC-25 | Catalog success uses observable creation, correction, lookup, and discovery acceptance criteria. Product-usage analytics is outside this release. | No product analytics exists in these contracts. |
 | DEC-26 | Catalog management and discovery remain API-only. User-interface development, terminology, and empty-result presentation are outside these stories. | API responses remain in scope. No catalog interface exists; CAT-05 therefore resolves CAT-06 without another interface decision. |
+| DEC-27 | Deletion removes account PII and links to the former identity while preserving reviews and all created or associated resources. Retained resources identify the former account only as `deleted user`, without a resolvable link to its former identity. | Current deletion replaces selected fields but retains the account ID and linked records. Complete account-PII removal and non-identifying resource attribution are not established. |
+| DEC-28 | Clean account data and identity references, but do not inspect or change resource content for PII. Logs and backups require separate treatment. | Identity-linked data needs a complete inventory. No retention period was selected. The target does not promise removal of PII written inside preserved content. |
+| DEC-29 | Administrative deletion can target User or Moderator accounts, but not another account with the Admin role. | Current deletion allows another Admin as a target. Self-service deletion is governed separately by DEC-30. |
+| DEC-30 | Self-service deletion is included for all recognized roles; restoration is excluded. Admin self-deletion must preserve working administrative access, including under concurrent deletion attempts. | The current service rejects all self-deletion. The revised design must define the self-service contract and its identity checks. |
+| DEC-31 | Separate profile features remain in their backlog story. The current directory keeps the field and access restrictions in DEC-02 and DEC-02a. | Profile editing, avatars, links, and a separate profile detail API are not implemented. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -398,6 +403,8 @@ Technical identifiers remain unchanged under either choice.
 
 Directory fields, ordinary search, privileged filters, and deleted-account visibility are already answered by DEC-02 and DEC-02a.
 These questions affect PRDs 0005–0006 and SDDs 0006–0007.
+USER-01 through USER-05 now have confirmed answers.
+The target includes self-service deletion and excludes restoration. The earlier administrative-only scope no longer applies.
 
 ### USER-01 — Is deletion an access-disabling scrub or a broader erasure process?
 
@@ -411,7 +418,7 @@ These questions affect PRDs 0005–0006 and SDDs 0006–0007.
 **Recommendation:** A as a bounded operation, without a claim of anonymity or legal compliance.
 Staff-only discovery does not independently establish retention rights or periods.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed custom answer. Remove all account PII and links to the former identity. Preserve reviews and all resources created by or associated with the account. Their account attribution must use `deleted user`, without a resolvable link to the former identity. USER-02 defines the content, log, and backup exclusions.
 
 ### USER-02 — Which retention periods or additional removals are required?
 
@@ -419,13 +426,14 @@ Staff-only discovery does not independently establish retention rights or period
 
 **Choices:**
 
-- A: No new retention schedule in this release. Record retained data accurately and require a separate retention and erasure specification.
-- B: Define periods and treatment for each retained data class, including history, Identity material, logs, backups, and later reviews.
+- A: Clean account data and identity references without inspecting resource content. Treat logs and backups separately.
+- B: Also remove PII inside live resource content while preserving the resources. Treat logs and backups separately.
+- C: Include logs, historical copies, and backups. Define their cleanup or retention before approval.
 
-**Recommendation:** A if USER-01 selects a bounded scrub.
-B requires actual periods and responsible owners; no default period can be inferred from code.
+**Recommendation:** B in the clarified live-data choices. The user selected A, excluding resource-content inspection.
+No log or backup retention period can be inferred from code.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed custom answer. Remove account data and references that identify the former person. Do not inspect or change review or resource content for PII. Logs and backups require separate treatment. No retention period was selected. This is not a promise to remove PII written inside preserved content.
 
 ### USER-03 — May an Admin delete another Admin?
 
@@ -440,7 +448,7 @@ B requires actual periods and responsible owners; no default period can be infer
 **Recommendation:** A if peer administration is needed; otherwise B.
 The moderation hierarchy must not silently become the deletion policy.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. Admins can administratively delete User or Moderator accounts, but not another account with the Admin role. Self-service deletion follows USER-04.
 
 ### USER-04 — Are self-service deletion or restoration included?
 
@@ -448,12 +456,16 @@ The moderation hierarchy must not silently become the deletion policy.
 
 **Choices:**
 
-- A: Keep both outside this administrative-deletion story.
-- B: Add one or both, then define identity checks, data treatment, access effects, and restored capabilities.
+- A: Keep self-service deletion and restoration outside this story.
+- B: Add self-service deletion, but not restoration.
+- C: Add restoration and define what can be restored after PII removal.
+- D: Add both self-service deletion and restoration, with separate rules.
 
-**Recommendation:** A. The absence of a restore endpoint does not prove that other current operations cannot weaken deletion restrictions.
+**Recommendation:** A was not selected. Self-service deletion is now in scope.
+The follow-up offered all-role self-deletion with an Admin safeguard, or self-deletion restricted to User and Moderator.
+The user selected all-role self-deletion with the safeguard.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. Include self-service deletion, but not restoration. All recognized roles can delete their own accounts. Admin self-deletion must preserve working administrative access, including under concurrent deletion attempts. The separate clarification explicitly selected this Admin safeguard.
 
 ### USER-05 — Are separate public profiles included?
 
@@ -466,7 +478,7 @@ The moderation hierarchy must not silently become the deletion policy.
 
 **Recommendation:** A. No anonymous access follows from the word “public”.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Keep profile fields, editing, avatars, links, and separate profile details in their backlog story. This directory uses DEC-02 and DEC-02a without adding profile features.
 
 ## Moderation
 
