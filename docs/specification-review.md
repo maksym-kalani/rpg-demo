@@ -8,7 +8,7 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 15 answered and 34 pending, including the final approval gate.
+The register contains 49 questions: 21 answered and 28 pending, including the final approval gate.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -62,6 +62,11 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-19 | Role assignment to deleted accounts is forbidden. | Assignment currently has no DeletedAt check. |
 | DEC-20 | Role names must exactly match Admin, Moderator, or User. Other casing and surrounding spaces are rejected. | The current allowlist already requires these exact names. |
 | DEC-21 | Role additions require a durable administrative audit with actor ID, target account ID, added role, and change time. User notifications remain outside this story. | No dedicated durable role-change audit exists. Audit access protection and retention need definition in the revised design. |
+| DEC-22 | Only Admin and Moderator can create or edit catalog entries. This replaces the earlier permission for ordinary User accounts. | The controller currently permits all recognized roles. Read access and Admin-only permanent deletion remain unchanged. |
+| DEC-23 | The catalog accepts published systems and their editions only. Variants and homebrew are excluded. | The current model has no publication classification. This is a content rule, not approval of an automatic classification mechanism. |
+| DEC-24 | Admins and Moderators maintain entries and avoid accidental duplicates. No separate reporting, resolution, or automatic merge mechanism is required. | Duplicate names remain technically accepted. No new uniqueness constraint is required. |
+| DEC-25 | Catalog success uses observable creation, correction, lookup, and discovery acceptance criteria. Product-usage analytics is outside this release. | No product analytics exists in these contracts. |
+| DEC-26 | Catalog management and discovery remain API-only. User-interface development, terminology, and empty-result presentation are outside these stories. | API responses remain in scope. No catalog interface exists; CAT-05 therefore resolves CAT-06 without another interface decision. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -303,7 +308,9 @@ The questions below concern remaining target details, not discovery of the curre
 ## Catalog management and discovery
 
 These choices affect PRDs 0003–0004 and SDDs 0004–0005.
-Recognized-role create, edit, and read permissions and Admin-only permanent deletion were already confirmed.
+CAT-01 now restricts creation and editing to Admin and Moderator, replacing the earlier all-role permission.
+Recognized-role read access and Admin-only permanent deletion remain unchanged.
+CAT-01 through CAT-05 have confirmed answers. CAT-05 also resolves CAT-06 because these stories exclude user-interface development.
 The separate soft-deletion story must precede reviews. This register does not merge that story or change its approval state.
 
 ### CAT-01 — What outcome and editorial model should the catalog support?
@@ -316,9 +323,9 @@ The separate soft-deletion story must precede reviews. This register does not me
 - B: A reference with staff approval before publication. This changes previously confirmed immediate-edit behavior and needs explicit approval of that change.
 
 **Recommendation:** A, retaining the confirmed create and edit permissions.
-Responsibility for disputes does not silently restrict ordinary users' editing rights.
+This recommendation was not selected. The confirmed custom answer explicitly restricts creation and editing to staff.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed custom answer. Only Admin and Moderator can create or edit catalog entries. Ordinary User accounts cannot perform these operations. This replaces the earlier all-role permission. Read access and Admin-only permanent deletion remain unchanged.
 
 ### CAT-02 — Which systems and variants belong in the catalog?
 
@@ -332,7 +339,7 @@ Responsibility for disputes does not silently restrict ordinary users' editing r
 
 **Recommendation:** A for a community reference, subject to CAT-01. More detailed content restrictions require the user's exact rule.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. Include published systems and their editions only. Exclude variants and homebrew.
 
 ### CAT-03 — Who handles incorrect or duplicate entries?
 
@@ -345,7 +352,7 @@ Responsibility for disputes does not silently restrict ordinary users' editing r
 
 **Recommendation:** A. Preserve the already confirmed duplicate-name acceptance unless the user explicitly replaces that rule.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed custom answer. Admins and Moderators maintain entries and avoid accidental duplicates. No separate reporting, resolution, or automatic merge mechanism is required. Duplicate-name acceptance remains unchanged; no new uniqueness constraint is required.
 
 ### CAT-04 — How is catalog success measured?
 
@@ -358,7 +365,7 @@ Responsibility for disputes does not silently restrict ordinary users' editing r
 
 **Recommendation:** A without invented numerical KPIs. This answers the repeated management and discovery measure questions together.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Use observable creation, correction, lookup, and discovery acceptance criteria. Product-usage analytics is outside this release.
 
 ### CAT-05 — What terminology is required for users?
 
@@ -372,7 +379,7 @@ Responsibility for disputes does not silently restrict ordinary users' editing r
 **Recommendation:** A if interface behavior belongs in the target; otherwise B.
 Technical identifiers remain unchanged under either choice.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. These stories are API-only. User-interface development and terminology are outside their scope.
 
 ### CAT-06 — What should the empty-result interface show?
 
@@ -385,7 +392,7 @@ Technical identifiers remain unchanged under either choice.
 
 **Recommendation:** A if CAT-05 selects interface scope. No empty-state text or screen is implied to exist already.
 
-**Answer:** Not supplied.
+**Answer:** Resolved by CAT-05. Option B applies. The existing API result remains specified; empty-result interface presentation is outside these API-only stories.
 
 ## User discovery and deletion
 
