@@ -1,6 +1,6 @@
 # Live-data deletion inventory
 
-This inventory supplies the data scope for [IMP-09](docs-alignment-tasks/IMP-09.md) and the later [IMP-10 implementation](docs-alignment-tasks/IMP-10.md).
+This inventory supplies the data scope for [IMP-09](https://github.com/maksym-kalani/unrolld/pull/9) and the later [IMP-10 implementation](docs-alignment-tasks/IMP-10.md).
 It is not a purge, a migration, or proof that current deletion is safe.
 
 ## Authority and revision

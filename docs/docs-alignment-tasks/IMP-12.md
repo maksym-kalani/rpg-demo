@@ -4,7 +4,7 @@
 - Type: implementation.
 - Source: [0008](../sdd/0008-user-moderation.md); [0006](../sdd/0006-user-discovery.md); [0007](../sdd/0007-user-deletion.md); [0009](../sdd/0009-shared-list-queries.md); [0007](../prd/0007-user-moderation.md).
 - Decisions: `DEC-27`, `DEC-28`, `DEC-35`, `DEC-37`, `DEC-46`, `MOD-04`, `MOD-06`, `TECH-08`, `FACT-06`.
-- Depends on: [IMP-09](IMP-09.md), [IMP-10](IMP-10.md), [IMP-11](IMP-11.md)
+- Depends on: [IMP-09](https://github.com/maksym-kalani/unrolld/pull/9), [IMP-10](IMP-10.md), [IMP-11](IMP-11.md)
 
 **Required work:**
 
