@@ -1,7 +1,10 @@
 using System.Reflection;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using Unrolld.Api.Helpers;
 using Unrolld.Business.Interfaces;
 using Unrolld.Business.Models.Auth;
 using Unrolld.Business.Models.Common;
@@ -117,6 +120,48 @@ public class GameSystemsControllerTests
 
         // Assert
         Assert.IsType<NotFoundResult>(result.Result);
+    }
+
+    [Theory]
+    [InlineData(nameof(GameSystemsController.Create))]
+    [InlineData(nameof(GameSystemsController.Update))]
+    public void WriteAction_OnAuthorizationMetadata_RequiresModeratorPolicy(string action)
+    {
+        var method = typeof(GameSystemsController).GetMethod(action)!;
+
+        var authorize = method.GetCustomAttribute<AuthorizeAttribute>();
+
+        Assert.NotNull(authorize);
+        Assert.Equal(AppPolicies.RequireModerator, authorize.Policy);
+    }
+
+    [Theory]
+    [InlineData(nameof(GameSystemsController.Create), AppRoles.User, false)]
+    [InlineData(nameof(GameSystemsController.Create), AppRoles.Moderator, true)]
+    [InlineData(nameof(GameSystemsController.Create), AppRoles.Admin, true)]
+    [InlineData(nameof(GameSystemsController.Create), null, false)]
+    [InlineData(nameof(GameSystemsController.Update), AppRoles.User, false)]
+    [InlineData(nameof(GameSystemsController.Update), AppRoles.Moderator, true)]
+    [InlineData(nameof(GameSystemsController.Update), AppRoles.Admin, true)]
+    [InlineData(nameof(GameSystemsController.Update), null, false)]
+    public async Task WriteAction_OnCallerRole_UsesStaffOnlyPolicy(string action, string? role, bool expected)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAuthorizationPolicies();
+        using var provider = services.BuildServiceProvider();
+        var policies = provider.GetRequiredService<IAuthorizationPolicyProvider>();
+        var attributes = typeof(GameSystemsController).GetCustomAttributes<AuthorizeAttribute>()
+            .Concat(typeof(GameSystemsController).GetMethod(action)!.GetCustomAttributes<AuthorizeAttribute>());
+        var policy = await AuthorizationPolicy.CombineAsync(policies, attributes);
+        Assert.NotNull(policy);
+        Claim[] claims = role is null ? [] : [new Claim(ClaimTypes.Role, role)];
+        var caller = new ClaimsPrincipal(new ClaimsIdentity(claims, "unit-test"));
+
+        var result = await provider.GetRequiredService<IAuthorizationService>()
+            .AuthorizeAsync(caller, resource: null, policy);
+
+        Assert.Equal(expected, result.Succeeded);
     }
 
     [Fact]

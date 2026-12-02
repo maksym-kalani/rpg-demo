@@ -26,6 +26,7 @@ public class GameSystemsController(IGameSystemService service) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = AppPolicies.RequireModerator)]
     public async Task<ActionResult<GameSystemResponse>> Create(CreateGameSystemRequest request, CancellationToken ct)
     {
         var created = await service.CreateAsync(request, ct);
@@ -33,6 +34,7 @@ public class GameSystemsController(IGameSystemService service) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = AppPolicies.RequireModerator)]
     public async Task<ActionResult<GameSystemResponse>> Update(Guid id, UpdateGameSystemRequest request, CancellationToken ct)
     {
         var result = await service.UpdateAsync(id, request, ct);
