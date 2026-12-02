@@ -8,8 +8,9 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 45 answered and 4 pending, including the final approval gate.
-One pending question, TECH-12, is partially answered with deferred SMTP refinements. The next active question is TECH-15.
+The register contains 49 questions: 47 answered and 2 pending, including the final approval gate.
+One pending question, TECH-12, is partially answered with deferred SMTP refinements. REVIEW-01 awaits the resulting document revisions.
+No active policy interview question remains. SMTP refinement stays deferred until the user resumes it.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -94,6 +95,8 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-50 | Keep INotificationService and use a configurable SMTP adapter with a configured sender and trusted external HTTPS reset page. Delivery remains synchronous under AUTH-06. | SMTP refinements are deferred. Token handoff, including the proposed fragment mechanism, is not approved; TECH-12 remains partially answered. |
 | DEC-51 | Target one API instance with ten auth requests per minute per IP and no queue. Preserve DataProtection keys across restarts; require protected JWT keys, HTTPS, and trusted proxy handling. | The local limiter already has these numerical settings. Deployment-wide persistence and correct proxy behavior have not been verified. |
 | DEC-52 | Keep startup migrations and the existing Admin seed. Require a manual Admin password change once at the first production launch. | This rejects the proposed separate migration and replacement-bootstrap design. The known seed remains a risk until the password changes; no production account was inspected or changed. |
+| DEC-53 | Commit related account, role, and credential writes atomically within each business operation. Enforce email uniqueness under concurrent registration. Cleanup must not withhold a committed successful token-rotation response. | Registration ignores the default-role result. Reset has no encompassing transaction, and cleanup runs after rotation commits. Failure and race guarantees need implementation and provider tests. |
+| DEC-54 | Approve planned automated PostgreSQL, real Identity, and complete HTTP tests for the selected target. Include email-adapter and secret-safe logging verification. | This approves future verification scope, not implementation during the documentation task. SMTP cases require the deferred refinement; no real email delivery is authorized. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -610,7 +613,8 @@ TECH-01 keeps account security stamps and rejects separate session records and s
 TECH-03 is resolved by that scope decision. TECH-04 selects EF Core concurrency state and bounded retries.
 TECH-05 through TECH-09 now have confirmed answers. Catalog overwrite acceptance does not weaken account-security concurrency requirements.
 TECH-10, TECH-11, TECH-13, and TECH-14 have confirmed answers. TECH-12 has a confirmed SMTP direction but deferred refinements.
-Resume active questions at TECH-15; do not reopen deferred SMTP details until the user requests refinement.
+TECH-15 and TECH-16 now have confirmed answers. Revise the specifications before presenting REVIEW-01.
+Do not reopen deferred SMTP details until the user requests refinement.
 
 ### TECH-01 — What mechanism enforces current-session termination?
 
@@ -834,7 +838,7 @@ Changing a live account or running a migration requires separate authorization.
 The design must also avoid replacement-username collisions during deletion and map expected write conflicts without exposing internal details.
 This requirement does not claim those failure cases have been reproduced.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Commit related account, role, and credential changes atomically within each business operation. Enforce email uniqueness under concurrent registration. Cleanup must not withhold an already committed successful rotation response. Avoid replacement-username collisions during deletion and map expected write conflicts without internal details. These are target requirements, not reproduced or verified failure outcomes.
 
 ### TECH-16 — Which future verification scope is approved?
 
@@ -847,9 +851,10 @@ SDD 0001 requires explicit approval before automated PostgreSQL integration test
 - B: Keep the existing test scope and define separate manual/provider gates. Record all unverified target guarantees accurately.
 
 **Recommendation:** A for concurrency, transaction, revocation, directory isolation, and recovery contracts.
-This is approval of a planned verification scope, not authorization to implement it during this documentation pause.
+The user approved this planned verification scope, not implementation during this documentation task.
+The revised feature SDDs must record the PostgreSQL-test approval required by SDD 0001.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Approve planned automated PostgreSQL, real Identity, and complete HTTP verification of the selected target. Include concurrency, transactions, stamp revocation, directory isolation, email-adapter behavior, and secret-safe logging checks. SMTP details remain deferred under TECH-12. This approves a future test scope only; do not implement tests or send real email during this documentation task.
 
 ## Final approval
 
