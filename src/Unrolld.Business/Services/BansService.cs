@@ -29,8 +29,7 @@ public class BansService(
     /// <inheritdoc />
     public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
-        if (logger.IsEnabled(LogLevel.Debug))
-            logger.LogDebug("Banning user {UserId}", request.UserId);
+        logger.LogDebug("Banning user");
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (request.UserId == actingUserId)
@@ -83,15 +82,13 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        if (logger.IsEnabled(LogLevel.Debug))
-            logger.LogDebug("Banned user {UserId}", request.UserId);
+        logger.LogDebug("Banned user");
     }
 
     /// <inheritdoc />
     public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
-        if (logger.IsEnabled(LogLevel.Debug))
-            logger.LogDebug("Unbanning user {UserId}", request.UserId);
+        logger.LogDebug("Unbanning user");
         var actingUserId = authContext.GetUserIdOrThrow();
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
@@ -116,8 +113,7 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        if (logger.IsEnabled(LogLevel.Debug))
-            logger.LogDebug("Unbanned user {UserId}", request.UserId);
+        logger.LogDebug("Unbanned user");
     }
 
     /// <inheritdoc />

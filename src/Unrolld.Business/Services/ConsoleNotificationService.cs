@@ -8,8 +8,8 @@ public class ConsoleNotificationService(ILogger<ConsoleNotificationService> logg
     /// <inheritdoc />
     public Task SendPasswordResetTokenAsync(string email, string token)
     {
-        if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Password reset token for {Email}: {Token}", email, token);
+        // This stub does not send email. Never log recovery credentials or recipient values.
+        logger.LogWarning("Password reset notification not delivered: transport is not configured");
         return Task.CompletedTask;
     }
 }

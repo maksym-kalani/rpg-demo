@@ -83,8 +83,7 @@ public class UsersService(
     /// <inheritdoc />
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
-        if (logger.IsEnabled(LogLevel.Debug))
-            logger.LogDebug("Deleting user {UserId}", id);
+        logger.LogDebug("Deleting user");
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (id == actingUserId)
@@ -117,8 +116,7 @@ public class UsersService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id, ct);
 
         await transaction.CommitAsync(ct);
-        if (logger.IsEnabled(LogLevel.Debug))
-            logger.LogDebug("Deleted user {UserId}", id);
+        logger.LogDebug("Deleted user");
     }
 
     private static Task EnsureSucceededAsync(IdentityResult result)
