@@ -4,7 +4,7 @@
 - Type: implementation.
 - Source: [0003](../sdd/0003-role-administration.md); [0002](../sdd/0002-account-access.md); [0007](../sdd/0007-user-deletion.md); [0002](../prd/0002-role-administration.md).
 - Decisions: `DEC-16`, `DEC-17`, `DEC-18`, `DEC-19`, `DEC-20`, `DEC-21`, `DEC-53`, `ROLE-01`, `ROLE-02`, `ROLE-03`, `ROLE-04`, `ROLE-05`, `ROLE-06`, `FACT-07`, `TECH-04`, `TECH-15`.
-- Depends on: [IMP-01](IMP-01.md), [IMP-09](IMP-09.md)
+- Depends on: [IMP-01](IMP-01.md), [IMP-09](https://github.com/maksym-kalani/unrolld/pull/9)
 
 **Required work:**
 

@@ -20,7 +20,6 @@ public static class WebApplicationExtensions
         {
             app.UseMiddleware<RequestLoggingMiddleware>();
             app.UseMiddleware<ExceptionHandlingMiddleware>();
-            // Keep routing failures inside the safe exception and completion logging boundary.
             app.UseRouting();
             return app;
         }

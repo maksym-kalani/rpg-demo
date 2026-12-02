@@ -4,7 +4,7 @@
 - Type: deferred.
 - Source: [0002](../sdd/0002-account-access.md); [0010](../sdd/0010-api-infrastructure.md); [0001](../prd/0001-account-access.md).
 - Decisions: `DEC-04`, `DEC-12`, `DEC-50`, `DEC-54`, `AUTH-06`, `TECH-12`, `TECH-16`.
-- Depends on: [IMP-05](IMP-05.md), [IMP-16](IMP-16.md), [IMP-18](IMP-18.md)
+- Depends on: [IMP-05](IMP-05.md), [IMP-16](https://github.com/maksym-kalani/unrolld/pull/11), [IMP-18](IMP-18.md)
 
 **Required work:**
 

@@ -15,7 +15,6 @@ public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggi
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            // 499 records a disconnected client; do not write a response to an aborted request.
             failureStatus = 499;
             throw;
         }
@@ -26,7 +25,6 @@ public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggi
         }
         finally
         {
-            // Endpoint metadata is application-defined. Request paths, queries, headers and bodies are not.
             var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "<unmatched>";
             logger.LogInformation("HTTP {Method} {Route} responded {StatusCode} in {DurationMs}ms [{TraceId}]",
                 SafeMethod(context.Request.Method), route, failureStatus ?? context.Response.StatusCode,
@@ -34,7 +32,6 @@ public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggi
         }
     }
 
-    // Extension methods are client-controlled strings, not trusted operation names.
     private static string SafeMethod(string method) => method switch
     {
         "GET" or "POST" or "PUT" or "PATCH" or "DELETE" or "HEAD" or "OPTIONS" or "TRACE" or "CONNECT" => method,
