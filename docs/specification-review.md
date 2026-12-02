@@ -8,7 +8,7 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 36 answered and 13 pending, including the final approval gate.
+The register contains 49 questions: 41 answered and 8 pending, including the final approval gate.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -83,6 +83,11 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-40 | Remove the active-session and active-refresh-token count limit completely. Do not reject or evict credentials because of a sixth login. Credential expiry and request rate limits remain unchanged. | This supersedes the earlier cap in DEC-05 and eviction rule in DEC-15. Current settings and issuance still implement that cap. |
 | DEC-41 | No migration to sid or logical-session bindings is required because those bindings are excluded. | This does not waive assessment of other credential or schema incompatibilities. It does not approve a password-policy exception. |
 | DEC-42 | Use EF Core optimistic concurrency state with bounded retries; do not approve a handwritten-SQL exception. Every conflicting transition must participate. | Cross-account protection for the last working Admin needs shared coordination. Real PostgreSQL tests must prove all required invariants. |
+| DEC-43 | Use separate typed API contracts for ordinary account discovery and Moderator/Admin discovery. Reject protected filters and sorts from ordinary Users with HTTP 403. | The current route and shared request and response models expose all capabilities together. Privileged search can retain email search; ordinary search remains username-only. |
+| DEC-44 | Do not add catalog version checks or stale-write rejection. Later writes can overwrite earlier edits; retain full replacement of editable details. | GameSystem has no version contract. This catalog choice does not weaken TECH-04 coordination for account security operations. |
+| DEC-45 | Lists need no shared data snapshot for totals and items. Concurrent writes can change totals, result membership, and later pages. | Count and item reads are separate. Stable ordering for unchanged data remains required; account-access security guarantees remain unchanged. |
+| DEC-46 | Retain current substring, casing, and spacing rules. PostgreSQL defines provider-specific ordering and matching behavior. Use one ban-evaluation time per response. | Current ban filtering and mapping can use different clock readings. Unicode, null, and UUID behavior need PostgreSQL verification, not an assumed universal contract. |
+| DEC-47 | Reject invalid enum values, NUL text, and overlong mapped fields before persistence. Validate positive credential lifetimes at startup. | Existing NUL and field-length checks are incomplete. The removed session-count setting stays removed; cover-address format validation remains outside scope. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -597,6 +602,7 @@ The following are material SDD choices, not requests to reproduce code facts or 
 Existing stack and standards remain the starting point. No proposal below authorizes implementation.
 TECH-01 keeps account security stamps and rejects separate session records and sid. TECH-02 therefore specifies logout from all devices.
 TECH-03 is resolved by that scope decision. TECH-04 selects EF Core concurrency state and bounded retries.
+TECH-05 through TECH-09 now have confirmed answers. Catalog overwrite acceptance does not weaken account-security concurrency requirements.
 
 ### TECH-01 — What mechanism enforces current-session termination?
 
@@ -668,7 +674,7 @@ The design must commit replay revocation before returning its failure response; 
 **Recommendation:** A. Ordinary sorting must use visible fields, not email.
 The privileged search capabilities can retain existing email search; the username-only restriction applies to ordinary User search.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Use separate typed contracts for ordinary account discovery and Moderator/Admin discovery. Reject ordinary-User attempts to use protected filters or sorts with HTTP 403. Protected inputs must not silently affect ordinary results or totals. Keep ordinary sorting limited to visible fields. Privileged search can retain email search; ordinary search remains username-only.
 
 ### TECH-06 — Do catalog writes detect conflicting edits?
 
@@ -679,10 +685,10 @@ The privileged search capabilities can retain existing email search; the usernam
 - A: Reject stale edits and deletes with an explicit version-conflict result. Preserve the confirmed full-replacement meaning for successful updates.
 - B: Accept overwrites without a version contract and document the provider-dependent conflict limits.
 
-**Recommendation:** A for collaborative editing, subject to CAT-01.
-A chosen version contract is an implementation gap, not a description of an existing version field.
+**Recommendation:** A was proposed for collaborative editing. The user selected B, accepting overwrites without a catalog version contract.
+Only Admin and Moderator can write catalog entries under CAT-01. TECH-04 still governs account-security concurrency.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option B. Do not add a catalog version contract or reject stale catalog edits and deletes on version grounds. Later writes can overwrite earlier changes. Successful updates still replace all editable details. Provider-dependent conflict limits must remain explicit. TECH-04 account-security concurrency requirements are unchanged.
 
 ### TECH-07 — Must list totals and page items share a snapshot?
 
@@ -696,7 +702,7 @@ A chosen version contract is an implementation gap, not a description of an exis
 **Recommendation:** A unless stable traversal is a real requirement. This does not weaken session or account-state security barriers.
 A stable ID tie-breaker alone does not provide snapshot pagination.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Do not require a shared snapshot for list totals and items. Concurrent writes may change totals and page membership. Define stable ordering for unchanged data without promising frozen traversal. This does not weaken account-access or restriction enforcement.
 
 ### TECH-08 — What search, sort, and time semantics are portable guarantees?
 
@@ -710,7 +716,7 @@ Ban filtering and response mapping can evaluate expiry at different times.
 
 **Recommendation:** A, with real PostgreSQL checks. Do not claim universal Unicode equivalence from ASCII InMemory tests.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Retain current substring, casing, and spacing semantics. PostgreSQL is authoritative for provider-specific matching and ordering. Use one evaluation time per response for ban filtering and displayed status. Verify Unicode, null, and UUID behavior with PostgreSQL tests without claiming universal equivalence.
 
 ### TECH-09 — What uniform input-validation contract is required?
 
@@ -725,7 +731,7 @@ Ban filtering and response mapping can evaluate expiry at different times.
 AUTH-09 removes the session-count setting rather than requiring a positive value for it.
 Catalog cover-address format remains the confirmed existing non-goal unless CAT-02 explicitly adds a new content rule.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Reject invalid enum values, NUL text, and overlong mapped fields before persistence. Align request limits with storage and validate positive credential lifetimes at startup. Preserve valid-input semantics. Remove the session-count setting rather than validating it. Do not add cover-address format validation.
 
 ### TECH-10 — Do all errors use one public envelope?
 
