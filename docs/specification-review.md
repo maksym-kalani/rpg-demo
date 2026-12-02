@@ -8,7 +8,7 @@
 This register records confirmed answers, remaining choices, source evidence, and verification limits.
 The specifications will define target behavior. Current code is evidence, not automatic approval of that behavior.
 The interview proceeds in user-requested batches. Unanswered choices remain open.
-The register contains 49 questions: 26 answered and 23 pending, including the final approval gate.
+The register contains 49 questions: 31 answered and 18 pending, including the final approval gate.
 Each question has a stable ID. Answers can arrive separately and in any order, subject to the stated dependencies.
 Every question also accepts a different answer in the user's own words.
 Recommendations are proposals, not selected answers. Recorded recommendations do not override confirmed answers.
@@ -72,6 +72,11 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-29 | Administrative deletion can target User or Moderator accounts, but not another account with the Admin role. | Current deletion allows another Admin as a target. Self-service deletion is governed separately by DEC-30. |
 | DEC-30 | Self-service deletion is included for all recognized roles; restoration is excluded. Admin self-deletion must preserve working administrative access, including under concurrent deletion attempts. | The current service rejects all self-deletion. The revised design must define the self-service contract and its identity checks. |
 | DEC-31 | Separate profile features remain in their backlog story. The current directory keeps the field and access restrictions in DEC-02 and DEC-02a. | Profile editing, avatars, links, and a separate profile detail API are not implemented. |
+| DEC-32 | Reject both ban and lift actions for deleted accounts. | Neither action currently checks DeletedAt. A lift can clear deletion lockout, and a temporary ban can replace its permanent end. |
+| DEC-33 | After ban or deletion completes, reject subsequent login, renewal, and authentication while the restriction applies. Do not cancel requests already executing. | Refresh issuance is not independently gated by current ban or deletion state. Complete cutoff under concurrent operations still needs implementation and verification. |
+| DEC-34 | Order conflicting changes to one account and permit at most one active moderation ban. Return a defined conflict or use a defined retry. | Transactions do not explicitly serialize these transitions. The active-ban index is not unique. |
+| DEC-35 | Admin and Moderator can read moderation history across target ranks. Non-deleted actors have stable IDs and current display details, without stored old-email snapshots. | Responses currently expose actor emails but omit actor IDs. Deleted participants must use `deleted user` without former-identity links, as required by DEC-27 and DEC-28. |
+| DEC-36 | Login reveals ban reason and end information only after a correct password. Wrong passwords receive generic failure. Throttle attempts. | Correct-password-only feedback and an auth rate-limit policy already exist. The limiter permits ten requests per minute per remote IP, without a queue. Deployment assumptions and HTTP enforcement still need verification. |
 
 AUTH-01 is now answered: separate email confirmation is not required.
 The emailed recovery link establishes mailbox control for that reset.
@@ -484,6 +489,7 @@ The user selected all-role self-deletion with the safeguard.
 
 These choices affect PRD 0007 and SDD 0008, with deletion and account-access dependencies.
 The code already establishes the current role hierarchy and ordinary sequential ban and lift behavior.
+MOD-01 through MOD-05 have confirmed answers. MOD-06 remains open.
 
 ### MOD-01 — May ban or lift actions target deleted accounts?
 
@@ -497,7 +503,7 @@ See BansService, lines 44–80 and 90–110.
 
 **Recommendation:** A. This is a sequential state problem, not only a possible concurrency problem.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Reject both ban and lift actions for deleted accounts.
 
 ### MOD-02 — What access cutoff must bans and deletion provide?
 
@@ -510,9 +516,9 @@ Concurrent issuance is not independently gated by ban or deletion in the refresh
 - B: Require a different explicit cutoff or delay; specify its boundary.
 
 **Recommendation:** A, using the boundary already selected for logout and reuse.
-This recommendation is not a confirmed extension of DEC-03.
+The confirmed answer extends the DEC-03a authentication boundary to bans and deletion.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. After ban or deletion completes, reject subsequent login, renewal, and authentication while the restriction applies. Do not cancel requests already executing. A temporary ban can expire or be lifted; neither action reverses account deletion.
 
 ### MOD-03 — What result must overlapping restriction changes guarantee?
 
@@ -526,7 +532,7 @@ This recommendation is not a confirmed extension of DEC-03.
 **Recommendation:** A. The design must include ban, lift, deletion, role changes, issuance, and failed-password lockout interactions.
 Actual provider race outcomes remain a verification task, not something the user must guess.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Order conflicting transitions for one account and permit at most one active moderation ban. Conflicts require a defined error or a defined retry. Cover interactions with deletion, role changes, issuance, and failed-password lockout without bypassing independent restrictions.
 
 ### MOD-04 — What attribution and access should moderation history provide?
 
@@ -535,18 +541,23 @@ See UserBan, lines 14–19, and UserBanMapper, lines 8–20.
 
 **Choices:**
 
-- A: Staff can read history across target ranks. Return stable actor IDs and current display details; do not preserve old email snapshots automatically.
+- A: Staff can read history across target ranks. Return stable IDs and current details for non-deleted actors, without old-email snapshots.
 - B: Keep current-email-only presentation and the current staff-wide history access.
-- C: Require immutable personal-detail snapshots or restrict history by rank. Specify fields, access, and retention.
+- C: Restrict history reads by target rank. Specify the permitted ranks before approval.
 
 **Recommendation:** A. Stable internal attribution does not require indefinite copies of old personal data.
-USER-02 separately governs retention.
+USER-01 and USER-02 govern deleted-participant attribution under every choice.
+Deleted participants must appear as `deleted user` without a link to their former identity.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Admin and Moderator can read history across target ranks. Return stable IDs and current display details for non-deleted actors, without old-email snapshots. Deleted participants use `deleted user` without links to their former identities, under USER-01 and USER-02.
 
 ### MOD-05 — What feedback should a banned user receive during login?
 
 **Current evidence:** A correct password permits ban or lockout details. A wrong password gets generic failure. See AuthService, lines 62–88.
+The auth controller already has a per-IP limiter: ten requests per minute, without a queue.
+See [rate-limit policy](../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs), lines 9–23; [controller policy](../src/Unrolld.Api/Controllers/AuthController.cs), line 12.
+[Program](../src/Unrolld.Api/Program.cs), lines 13 and 24, registers the policy and adds its middleware.
+These source facts do not establish correct client-IP handling behind a proxy or successful HTTP enforcement.
 
 **Choices:**
 
@@ -556,7 +567,7 @@ USER-02 separately governs retention.
 **Recommendation:** A for the existing owner-feedback journey unless hiding password correctness is the higher product priority.
 B changes that journey and requires a real replacement channel, not only generic text.
 
-**Answer:** Not supplied.
+**Answer:** Confirmed option A. Reveal ban reason and end information only after correct password verification. Wrong passwords receive generic login failure. Apply explicit attempt throttling. The password-correctness distinction is an accepted trade-off. No new numerical limit was selected. TECH-13 and TECH-16 cover deployment assumptions and HTTP verification.
 
 ### MOD-06 — Are appeals or broader moderation policy included?
 
