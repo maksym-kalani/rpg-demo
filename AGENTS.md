@@ -14,7 +14,6 @@
 
 - Do not use ordinary line, block, trailing, or section-label comments in tracked code, tests, scripts, or code-like configuration.
 - Apply this rule to tracked generated code. Keep functional directives and string literals unchanged.
-- Preserve only the existing seeded Admin password comment in `src/Unrolld.Data/Migrations/20260421184522_SeedAdminUser.cs`. Do not copy or expand this exception.
 - Put descriptive XML API documentation only on interfaces and their declared members.
 - Document every interface and its declared members. Describe current behavior, not planned behavior.
 - Document each implemented interface member and each overriding member with only `/// <inheritdoc />`.
