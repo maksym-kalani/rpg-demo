@@ -12,7 +12,7 @@
 
 ## Git conventions
 
-- Before each commit, run `dotnet format Unrolld.sln` from the repository root. Check its changes. Stage relevant formatting changes. Do not commit if the command fails.
+- Before each commit, run `dotnet format Unrolld.sln --severity error` from the repository root. Check its changes. Stage relevant formatting changes. Do not commit if the command fails.
 
 ### Commit and PR titles
 

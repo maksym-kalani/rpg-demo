@@ -49,7 +49,7 @@ jobs:
       - name: Restore
         run: dotnet restore Unrolld.sln
       - name: Check formatting
-        run: dotnet format Unrolld.sln --verify-no-changes --no-restore
+        run: dotnet format Unrolld.sln --verify-no-changes --no-restore --severity error
 
   docker-build:
     runs-on: [self-hosted, linux, x64]

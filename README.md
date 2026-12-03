@@ -46,6 +46,20 @@ The API starts at `http://localhost:8080`. Database migrations run automatically
 dotnet test Unrolld.sln
 ```
 
+## Code analysis
+
+`dotnet build Unrolld.sln` runs StyleCop and SonarAnalyzer.CSharp in all projects.
+The CI build uses the same rules. The error rules in `.editorconfig` include
+compiler null-dereference detection (CS8602) and Sonar checks for infinite
+recursion (S2190) and identical operands (S1764).
+Advisory Sonar findings remain build warnings.
+No SonarQube server or token is required.
+
+Before each commit, run `dotnet format Unrolld.sln --severity error`.
+CI runs `dotnet format Unrolld.sln --verify-no-changes --no-restore --severity error`.
+The format gate checks error-level rules, including all required style rules.
+It does not apply fixes for advisory Sonar warnings.
+
 ## EF Core migrations
 
 Create a new migration:

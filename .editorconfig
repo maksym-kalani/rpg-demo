@@ -21,6 +21,11 @@ dotnet_diagnostic.SA1300.severity = error
 dotnet_diagnostic.SA1302.severity = error
 dotnet_diagnostic.SA1500.severity = error
 
+# Null dereference: compiler. Infinite recursion and identical operands: Sonar.
+dotnet_diagnostic.CS8602.severity = error
+dotnet_diagnostic.S2190.severity = error
+dotnet_diagnostic.S1764.severity = error
+
 csharp_using_directive_placement = outside_namespace
 dotnet_diagnostic.IDE0065.severity = error
 csharp_style_namespace_declarations = file_scoped
