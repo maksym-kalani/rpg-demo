@@ -39,14 +39,11 @@ public class RequestLoggingMiddlewareTests
     [MemberData(nameof(SensitiveFieldCases))]
     public async Task InvokeAsync_OnSensitiveField_SanitizesValue(string fieldName, string fieldValue)
     {
-        // Arrange
         var json = $@"{{""email"":""user@test.com"",""{fieldName}"":""{fieldValue}""}}";
         SetRequestBody(json);
 
-        // Act
         await _middleware.InvokeAsync(_httpContext);
 
-        // Assert
         var bodyLog = GetLoggedBody();
         Assert.NotNull(bodyLog);
         Assert.DoesNotContain(fieldValue, bodyLog);
@@ -56,14 +53,11 @@ public class RequestLoggingMiddlewareTests
     [Fact]
     public async Task InvokeAsync_OnNonSensitiveField_PreservesValue()
     {
-        // Arrange
         var json = @"{""email"":""user@test.com"",""name"":""John""}";
         SetRequestBody(json);
 
-        // Act
         await _middleware.InvokeAsync(_httpContext);
 
-        // Assert
         var bodyLog = GetLoggedBody();
         Assert.NotNull(bodyLog);
         Assert.Contains("user@test.com", bodyLog);
@@ -73,14 +67,11 @@ public class RequestLoggingMiddlewareTests
     [Fact]
     public async Task InvokeAsync_OnSensitiveFieldCaseInsensitive_SanitizesValue()
     {
-        // Arrange
         var json = @"{""Password"":""Secret123!""}";
         SetRequestBody(json);
 
-        // Act
         await _middleware.InvokeAsync(_httpContext);
 
-        // Assert
         var bodyLog = GetLoggedBody();
         Assert.NotNull(bodyLog);
         Assert.DoesNotContain("Secret123!", bodyLog);
@@ -90,7 +81,6 @@ public class RequestLoggingMiddlewareTests
     [Fact]
     public async Task InvokeAsync_OnSensitiveResponseBody_SanitizesValue()
     {
-        // Arrange
         var responseJson = @"{""accessToken"":""eyJhbGci..."",""refreshToken"":""O4LYZZ..."",""expiresAt"":""2026-04-22T21:38:47Z""}";
         RequestDelegate next = ctx =>
         {
@@ -100,10 +90,8 @@ public class RequestLoggingMiddlewareTests
         };
         var middleware = new RequestLoggingMiddleware(next, _logger);
 
-        // Act
         await middleware.InvokeAsync(_httpContext);
 
-        // Assert
         var bodyLog = GetLoggedBody("Response body:");
         Assert.NotNull(bodyLog);
         Assert.DoesNotContain("eyJhbGci", bodyLog);

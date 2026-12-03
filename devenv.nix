@@ -19,19 +19,16 @@ let
   '';
 in
 {
-  # https://devenv.sh/packages/
   packages = [ 
     new-migration
     pkgs.nodejs
   ];
 
-  # https://devenv.sh/languages/
   languages.dotnet = {
     enable = true;
     package = pkgs.dotnet-sdk_10;
   };
 
-  # https://devenv.sh/services/
   services.postgres = {
     enable = true;
     package = pkgs.postgresql_16;
@@ -60,5 +57,4 @@ in
     dotnet tool restore
   '';
 
-  # See full reference at https://devenv.sh/reference/options/
 }

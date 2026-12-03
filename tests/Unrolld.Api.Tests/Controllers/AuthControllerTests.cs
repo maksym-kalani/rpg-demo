@@ -27,15 +27,12 @@ public class AuthControllerTests
     [Fact]
     public async Task Register_OnSuccess_Returns201WithResponse()
     {
-        // Arrange
         var request = new RegisterRequest { UserName = "testuser", Email = "test@example.com", Password = "Password1!" };
         var expected = MakeAuthResponse();
         _authService.RegisterAsync(request).Returns(expected);
 
-        // Act
         var result = await _controller.Register(request);
 
-        // Assert
         var objectResult = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status201Created, objectResult.StatusCode);
         Assert.Same(expected, objectResult.Value);
@@ -44,15 +41,12 @@ public class AuthControllerTests
     [Fact]
     public async Task Login_OnSuccess_Returns200WithResponse()
     {
-        // Arrange
         var request = new LoginRequest { UserName = "testuser", Password = "Password1!" };
         var expected = MakeAuthResponse();
         _authService.LoginAsync(request).Returns(expected);
 
-        // Act
         var result = await _controller.Login(request);
 
-        // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         Assert.Same(expected, okResult.Value);
     }
@@ -60,15 +54,12 @@ public class AuthControllerTests
     [Fact]
     public async Task Refresh_OnSuccess_Returns200WithResponse()
     {
-        // Arrange
         var request = new RefreshTokenRequest { RefreshToken = "some-token" };
         var expected = MakeAuthResponse();
         _authService.RefreshTokenAsync(request).Returns(expected);
 
-        // Act
         var result = await _controller.Refresh(request);
 
-        // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         Assert.Same(expected, okResult.Value);
     }
@@ -76,13 +67,10 @@ public class AuthControllerTests
     [Fact]
     public async Task Revoke_OnSuccess_ReturnsNoContentAndPassesRequestToService()
     {
-        // Arrange
         var request = new RefreshTokenRequest { RefreshToken = "some-token" };
 
-        // Act
         var result = await _controller.Revoke(request);
 
-        // Assert
         Assert.IsType<NoContentResult>(result);
         await _authService.Received(1).RevokeRefreshTokenAsync(request);
     }
@@ -90,13 +78,10 @@ public class AuthControllerTests
     [Fact]
     public async Task ChangePassword_OnSuccess_ReturnsNoContentAndPassesRequestToService()
     {
-        // Arrange
         var request = new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" };
 
-        // Act
         var result = await _controller.ChangePassword(request);
 
-        // Assert
         Assert.IsType<NoContentResult>(result);
         await _authService.Received(1).ChangePasswordAsync(request);
     }

@@ -23,6 +23,7 @@ public class GameSystemServiceTests : IDisposable
         _service = new GameSystemService(_context, NullLogger<GameSystemService>.Instance);
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _context.Dispose();

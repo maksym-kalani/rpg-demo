@@ -135,7 +135,7 @@ These requirements do not introduce a session table, `sid`, external session cac
 - Business failures use typed exceptions. Normal absent-result cases can return null or false where the contract defines that behavior.
 - Structured operation messages use placeholders, not string interpolation. They must not include passwords, tokens, or prohibited HTTP payload data.
 - HTTP logs allow only method, safe route template, status, duration, and `traceId`. Administrative audit remains separate.
-- Comments explain security reasons and non-obvious constraints. They do not repeat routine CRUD operations.
+- Follow the code comment and interface documentation rules in `AGENTS.md`.
 - Transactions cover writes that must succeed together. Password change, refresh rotation, bans, and account deletion have transaction code.
 
 ### Models and mapping

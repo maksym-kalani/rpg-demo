@@ -10,6 +10,21 @@
 
 - Use ASD-STE100 Simplified Technical English for documents. Keep technical names, identifiers, commands, and code unchanged.
 
+## Code comments and API documentation
+
+- Do not use ordinary line, block, trailing, or section-label comments in tracked code, tests, scripts, or code-like configuration.
+- Apply this rule to tracked generated code. Keep functional directives and string literals unchanged.
+- Preserve only the existing seeded Admin password comment in `src/Unrolld.Data/Migrations/20260421184522_SeedAdminUser.cs`. Do not copy or expand this exception.
+- Put descriptive XML API documentation only on interfaces and their declared members.
+- Document every interface and its declared members. Describe current behavior, not planned behavior.
+- Document each implemented interface member and each overriding member with only `/// <inheritdoc />`.
+- Use `inheritdoc` only when the member implements an interface contract or overrides an inherited member.
+- Do not put XML documentation on implementation classes, constructors, helpers, or other members without an inherited contract.
+- Limit each method summary to three nonempty text-bearing lines. Do not count separate XML wrapper lines.
+- Put each `param`, `typeparam`, `returns`, `value`, `exception`, or other tag on one physical line, except `summary`.
+- Limit XML documentation to 100 physical columns, including indentation and `///`. Shorten text instead of exceeding this limit.
+- Keep Arrange, Act, and Assert test sections as blank-line-separated groups, without comment labels.
+
 ## Git conventions
 
 - Before each commit, run `dotnet format Unrolld.sln` from the repository root. Check its changes. Stage relevant formatting changes. Do not commit if the command fails.

@@ -25,6 +25,7 @@ public class UsersService(
             .Add(nameof(AppUser.Email), u => u.Email!)
             .Add(nameof(AppUser.CreatedAt), u => u.CreatedAt);
 
+    /// <inheritdoc />
     public async Task<PagedResponse<UserResponse>> QueryAsync(UserQueryRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Querying users");
@@ -80,6 +81,7 @@ public class UsersService(
         return result;
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
         logger.LogDebug("Deleting user {UserId}", id);

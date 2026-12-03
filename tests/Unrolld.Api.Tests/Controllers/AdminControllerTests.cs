@@ -19,13 +19,10 @@ public class AdminControllerTests
     [Fact]
     public async Task AssignRole_OnSuccess_ReturnsNoContent()
     {
-        // Arrange
         var request = new AssignRoleRequest { UserName = "testuser", Role = AppRoles.Admin };
 
-        // Act
         var result = await _controller.AssignRole(request);
 
-        // Assert
         Assert.IsType<NoContentResult>(result);
         await _authService.Received(1).AssignRoleAsync(request);
     }

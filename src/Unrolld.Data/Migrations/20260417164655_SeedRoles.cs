@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Unrolld.Data.Migrations;
 
-/// <inheritdoc />
 public partial class SeedRoles : Migration
 {
     /// <inheritdoc />

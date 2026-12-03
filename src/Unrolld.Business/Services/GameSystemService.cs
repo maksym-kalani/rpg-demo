@@ -15,6 +15,7 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
             .Add(nameof(GameSystem.Name), g => g.Name)
             .Add(nameof(GameSystem.CreatedAt), g => g.CreatedAt);
 
+    /// <inheritdoc />
     public async Task<PagedResponse<GameSystemResponse>> GetAllAsync(GameSystemQueryRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Retrieving game systems page {Page} size {PageSize}", request.Page, request.PageSize);
@@ -28,6 +29,7 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
         return result;
     }
 
+    /// <inheritdoc />
     public async Task<GameSystemResponse?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         logger.LogDebug("Retrieving game system {Id}", id);
@@ -37,6 +39,7 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
         return entity?.ToResponse();
     }
 
+    /// <inheritdoc />
     public async Task<GameSystemResponse> CreateAsync(CreateGameSystemRequest request, CancellationToken ct = default)
     {
         var entity = new GameSystem
@@ -53,6 +56,7 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
         return entity.ToResponse();
     }
 
+    /// <inheritdoc />
     public async Task<GameSystemResponse?> UpdateAsync(Guid id, UpdateGameSystemRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Updating game system {Id}", id);
@@ -72,6 +76,7 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
         return existing.ToResponse();
     }
 
+    /// <inheritdoc />
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
         logger.LogDebug("Deleting game system {Id}", id);

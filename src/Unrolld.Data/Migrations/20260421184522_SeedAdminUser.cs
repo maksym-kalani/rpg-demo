@@ -4,11 +4,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Unrolld.Data.Migrations;
 
-/// <inheritdoc />
 public partial class SeedAdminUser : Migration
 {
     private const string AdminUserId = "00000000-0000-0000-0000-000000000001";
-    private const string AdminRoleId = "1"; // Matches SeedRoles migration
+    private const string AdminRoleId = "1";
 
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

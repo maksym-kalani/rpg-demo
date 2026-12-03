@@ -6,6 +6,7 @@ namespace Unrolld.Data.Configurations;
 
 public class AppUserRoleConfiguration : IEntityTypeConfiguration<AppUserRole>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AppUserRole> builder)
     {
         builder.HasOne(ur => ur.User)

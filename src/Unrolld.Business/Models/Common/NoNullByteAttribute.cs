@@ -6,6 +6,7 @@ public class NoNullByteAttribute : ValidationAttribute
 {
     public NoNullByteAttribute() : base("The {0} field must not contain a null character.") { }
 
+    /// <inheritdoc />
     public override bool IsValid(object? value) =>
         value is not string s || !s.Contains('\0');
 }
