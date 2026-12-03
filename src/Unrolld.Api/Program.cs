@@ -12,7 +12,7 @@ builder.Services
 builder.Services.AddJwtAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddAuthorizationPolicies();
 builder.Services.AddAuthRateLimiting();
-builder.Services.AddControllers();
+builder.Services.AddApiControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddSwaggerWithJwt();
 
