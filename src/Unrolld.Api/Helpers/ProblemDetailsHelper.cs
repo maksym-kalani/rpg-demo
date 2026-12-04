@@ -28,7 +28,7 @@ public static class ProblemDetailsHelper
             }
         }
 
-        await context.Response.WriteAsJsonAsync(problem);
+        await context.Response.WriteAsJsonAsync(problem, CancellationToken.None);
     }
 
     private static string GetTraceId(HttpContext context)

@@ -5,7 +5,6 @@ indent_style = space
 indent_size = 4
 dotnet_diagnostic.IDE0055.severity = error
 
-# Opt in to selected StyleCop rules without changing other analyzer categories.
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.LayoutRules.severity = none
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.MaintainabilityRules.severity = none
@@ -15,21 +14,26 @@ dotnet_analyzer_diagnostic.category-StyleCop.CSharp.ReadabilityRules.severity = 
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpacingRules.severity = none
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpecialRules.severity = none
 
-# No tabs; uppercase element names; I prefix for interfaces; Allman braces.
 dotnet_diagnostic.SA1027.severity = error
 dotnet_diagnostic.SA1300.severity = error
 dotnet_diagnostic.SA1302.severity = error
 dotnet_diagnostic.SA1500.severity = error
 
-# Null dereference: compiler. Infinite recursion and identical operands: Sonar.
-dotnet_diagnostic.CS8602.severity = error
-dotnet_diagnostic.S2190.severity = error
-dotnet_diagnostic.S1764.severity = error
-
 csharp_using_directive_placement = outside_namespace
 dotnet_diagnostic.IDE0065.severity = error
 csharp_style_namespace_declarations = file_scoped
 dotnet_diagnostic.IDE0161.severity = error
+
+[tests/**/*.cs]
+dotnet_diagnostic.CA1707.severity = none
+
+[src/Unrolld.Business/Services/{GameSystemService,UsersService}.cs]
+dotnet_diagnostic.CA1304.severity = none
+dotnet_diagnostic.CA1311.severity = none
+dotnet_diagnostic.CA1862.severity = none
+
+[src/Unrolld.Data/Migrations/20260713164247_AddAppUserRoleNavigation.cs]
+dotnet_diagnostic.S1186.severity = none
 
 [src/Unrolld.Data/Migrations/{*.Designer.cs,*ModelSnapshot.cs}]
 generated_code = true

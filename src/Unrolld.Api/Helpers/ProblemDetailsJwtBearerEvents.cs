@@ -9,6 +9,7 @@ namespace Unrolld.Api.Helpers;
 
 public class ProblemDetailsJwtBearerEvents(UserManager<AppUser> userManager) : JwtBearerEvents
 {
+    /// <inheritdoc />
     public override async Task TokenValidated(TokenValidatedContext context)
     {
         var principal = context.Principal;
@@ -25,10 +26,10 @@ public class ProblemDetailsJwtBearerEvents(UserManager<AppUser> userManager) : J
         if (user is null || user.SecurityStamp != stampInToken)
         {
             context.Fail("Security stamp mismatch.");
-            return;
         }
     }
 
+    /// <inheritdoc />
     public override async Task Challenge(JwtBearerChallengeContext context)
     {
         context.HandleResponse();
@@ -36,6 +37,7 @@ public class ProblemDetailsJwtBearerEvents(UserManager<AppUser> userManager) : J
             StatusCodes.Status401Unauthorized, StringConstants.AuthenticationRequired);
     }
 
+    /// <inheritdoc />
     public override async Task Forbidden(ForbiddenContext context)
     {
         await ProblemDetailsHelper.WriteAsync(context.HttpContext,

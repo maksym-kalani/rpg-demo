@@ -6,6 +6,7 @@ namespace Unrolld.Api.Helpers;
 
 public class AuthContext(IHttpContextAccessor httpContextAccessor) : IAuthContext
 {
+    /// <inheritdoc />
     public string? UserId =>
         httpContextAccessor.HttpContext?.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
 }

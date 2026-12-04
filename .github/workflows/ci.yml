@@ -26,7 +26,7 @@ jobs:
       run:
         shell: devenv --no-tui shell -- bash --noprofile --norc -e -o pipefail {0}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
       - name: Restore
@@ -43,7 +43,7 @@ jobs:
       run:
         shell: devenv --no-tui shell -- bash --noprofile --norc -e -o pipefail {0}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
       - name: Restore
@@ -57,7 +57,7 @@ jobs:
     env:
       IMAGE_TAG: unrolld-api:ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
       - name: Build image

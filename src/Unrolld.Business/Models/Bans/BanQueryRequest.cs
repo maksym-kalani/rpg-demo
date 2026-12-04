@@ -8,5 +8,5 @@ public class BanQueryRequest : PagedRequest
 
     public string? IssuerUserId { get; set; }
 
-    public bool ActiveOnly { get; set; } = false;
+    public bool ActiveOnly { get; set; }
 }

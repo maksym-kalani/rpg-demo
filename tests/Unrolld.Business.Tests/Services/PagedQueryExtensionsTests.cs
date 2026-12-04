@@ -8,8 +8,12 @@ using Unrolld.Data.Entities;
 
 namespace Unrolld.Business.Tests.Services;
 
-public class PagedQueryExtensionsTests : IDisposable
+public sealed class PagedQueryExtensionsTests : IDisposable
 {
+    private static readonly string[] MiddleNames = ["D", "E", "F"];
+    private static readonly string[] DescendingNames = ["C", "B", "A"];
+    private static readonly string[] CreationOrderNames = ["Z-older", "A-newer"];
+
     private static readonly SortMap<GameSystem> NameAscSortMap =
         new SortMap<GameSystem>(nameof(GameSystem.Name), SortDirection.Asc, g => g.Id)
             .Add(nameof(GameSystem.Name), g => g.Name)
@@ -26,9 +30,11 @@ public class PagedQueryExtensionsTests : IDisposable
         _context = new AppDbContext(options);
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     [Fact]
@@ -43,7 +49,7 @@ public class PagedQueryExtensionsTests : IDisposable
             .ToPagedResponseAsync(request, NameAscSortMap, g => g.Name, CancellationToken.None);
 
         // Assert
-        Assert.Equal(new[] { "D", "E", "F" }, result.Items);
+        Assert.Equal(MiddleNames, result.Items);
         Assert.Equal(2, result.Page);
         Assert.Equal(3, result.PageSize);
         Assert.Equal(7, result.TotalCount);
@@ -84,7 +90,7 @@ public class PagedQueryExtensionsTests : IDisposable
             .ToPagedResponseAsync(request, nameDescSortMap, g => g.Name, CancellationToken.None);
 
         // Assert
-        Assert.Equal(new[] { "C", "B", "A" }, result.Items);
+        Assert.Equal(DescendingNames, result.Items);
     }
 
     [Fact]
@@ -99,7 +105,7 @@ public class PagedQueryExtensionsTests : IDisposable
             .ToPagedResponseAsync(request, NameAscSortMap, g => g.Name, CancellationToken.None);
 
         // Assert
-        Assert.Equal(new[] { "C", "B", "A" }, result.Items);
+        Assert.Equal(DescendingNames, result.Items);
     }
 
     [Fact]
@@ -117,7 +123,7 @@ public class PagedQueryExtensionsTests : IDisposable
             .ToPagedResponseAsync(request, NameAscSortMap, g => g.Name, CancellationToken.None);
 
         // Assert
-        Assert.Equal(new[] { "Z-older", "A-newer" }, result.Items);
+        Assert.Equal(CreationOrderNames, result.Items);
     }
 
     [Fact]

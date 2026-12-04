@@ -1,7 +1,8 @@
 <Project>
   <PropertyGroup>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <!-- XML documentation rules are not part of the selected StyleCop rules. -->
     <NoWarn>$(NoWarn);SA0001</NoWarn>
   </PropertyGroup>
 

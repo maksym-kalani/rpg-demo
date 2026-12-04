@@ -18,7 +18,7 @@ using Unrolld.Data.Entities;
 
 namespace Unrolld.Business.Tests.Services;
 
-public class AuthServiceTests : IDisposable
+public sealed class AuthServiceTests : IDisposable
 {
     private readonly AppDbContext _context;
     private readonly UserManager<AppUser> _userManager;
@@ -59,9 +59,11 @@ public class AuthServiceTests : IDisposable
         _service = new AuthService(_userManager, _signInManager, _context, jwtSettings, _notificationService, _authContext);
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     private static string HashToken(string token)
@@ -293,7 +295,6 @@ public class AuthServiceTests : IDisposable
         Assert.NotEmpty(response.AccessToken);
         Assert.NotEqual("old-token", response.RefreshToken);
 
-        // Old token is revoked with Rotated reason but preserved for reuse detection
         var oldRevoked = await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("old-token"));
         Assert.NotNull(oldRevoked);
         Assert.NotNull(oldRevoked.RevokedAt);
@@ -367,7 +368,6 @@ public class AuthServiceTests : IDisposable
         var user = new AppUser { Id = "user-1", UserName = "a@b.com", Email = "a@b.com", CreatedAt = DateTime.UtcNow };
         _context.Users.Add(user);
 
-        // Active token to refresh
         _context.RefreshTokens.Add(new RefreshToken
         {
             Id = Guid.NewGuid(),
@@ -377,7 +377,6 @@ public class AuthServiceTests : IDisposable
             CreatedAt = DateTime.UtcNow
         });
 
-        // Expired token (should be cleaned up)
         _context.RefreshTokens.Add(new RefreshToken
         {
             Id = Guid.NewGuid(),
@@ -387,7 +386,6 @@ public class AuthServiceTests : IDisposable
             CreatedAt = DateTime.UtcNow.AddDays(-8)
         });
 
-        // Previously user-revoked token (should be cleaned up)
         _context.RefreshTokens.Add(new RefreshToken
         {
             Id = Guid.NewGuid(),
@@ -410,7 +408,6 @@ public class AuthServiceTests : IDisposable
         Assert.Equal(2, await _context.RefreshTokens.CountAsync());
         Assert.Null(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("expired-stale")));
         Assert.Null(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("revoked-stale")));
-        // The rotated current-token is preserved
         Assert.NotNull(await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == HashToken("current-token")));
     }
 
@@ -444,7 +441,7 @@ public class AuthServiceTests : IDisposable
         Assert.True(response.ExpiresAt > DateTime.UtcNow);
         Assert.Single(_context.RefreshTokens);
         Assert.NotNull(createdUser);
-        Assert.Equal("newuser", createdUser!.UserName);
+        Assert.Equal("newuser", createdUser.UserName);
         Assert.Equal("new@test.com", createdUser.Email);
     }
 

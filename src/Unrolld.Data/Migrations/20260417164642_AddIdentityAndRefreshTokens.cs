@@ -6,7 +6,6 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace Unrolld.Data.Migrations;
 
-/// <inheritdoc />
 public partial class AddIdentityAndRefreshTokens : Migration
 {
     /// <inheritdoc />

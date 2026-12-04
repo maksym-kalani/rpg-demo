@@ -8,7 +8,7 @@ using Unrolld.Data.Entities;
 
 namespace Unrolld.Business.Tests.Services;
 
-public class GameSystemServiceTests : IDisposable
+public sealed class GameSystemServiceTests : IDisposable
 {
     private readonly AppDbContext _context;
     private readonly GameSystemService _service;
@@ -23,9 +23,11 @@ public class GameSystemServiceTests : IDisposable
         _service = new GameSystemService(_context, NullLogger<GameSystemService>.Instance);
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     [Fact]

@@ -4,7 +4,6 @@
 
 namespace Unrolld.Data.Migrations;
 
-/// <inheritdoc />
 public partial class AddNameMaxLength : Migration
 {
     /// <inheritdoc />

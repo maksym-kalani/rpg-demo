@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -15,20 +17,42 @@ using AuthorizationException = Unrolld.Business.Exceptions.AuthorizationExceptio
 
 namespace Unrolld.Business.Services;
 
-public class BansService(
+public partial class BansService(
     UserManager<AppUser> userManager,
     AppDbContext dbContext,
     ILogger<BansService> logger,
     IAuthContext authContext) : IBansService
 {
+    private static readonly CompositeFormat UserNotFoundFormat = CompositeFormat.Parse(StringConstants.UserNotFound);
+
+    [LoggerMessage(0, LogLevel.Debug, "Banning user {UserId}")]
+    private static partial void LogBanning(ILogger logger, string userId);
+
+    [LoggerMessage(0, LogLevel.Debug, "Banned user {UserId}")]
+    private static partial void LogBanned(ILogger logger, string userId);
+
+    [LoggerMessage(0, LogLevel.Debug, "Unbanning user {UserId}")]
+    private static partial void LogUnbanning(ILogger logger, string userId);
+
+    [LoggerMessage(0, LogLevel.Debug, "Unbanned user {UserId}")]
+    private static partial void LogUnbanned(ILogger logger, string userId);
+
+    [LoggerMessage(0, LogLevel.Debug, "Querying user bans")]
+    private static partial void LogQuerying(ILogger logger);
+
+    [LoggerMessage(0, LogLevel.Debug, "Retrieved {Count} of {Total} user bans")]
+    private static partial void LogRetrieved(ILogger logger, int count, int total);
+
     private static readonly SortMap<UserBan> SortMap =
         new SortMap<UserBan>(nameof(UserBan.BannedAt), SortDirection.Desc, b => b.Id)
             .Add(nameof(UserBan.BannedAt), b => b.BannedAt)
             .Add(nameof(UserBan.BannedUntil), b => b.BannedUntil!);
 
+    /// <inheritdoc />
     public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Banning user {UserId}", request.UserId);
+        if (logger.IsEnabled(LogLevel.Debug))
+            LogBanning(logger, request.UserId);
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (request.UserId == actingUserId)
@@ -43,7 +67,7 @@ public class BansService(
 
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.UserId));
+            ?? throw new NotFoundException(string.Format(CultureInfo.CurrentCulture, UserNotFoundFormat, request.UserId));
 
         await EnsureCanActOnAsync(actor, target);
 
@@ -81,16 +105,19 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Banned user {UserId}", request.UserId);
+        if (logger.IsEnabled(LogLevel.Debug))
+            LogBanned(logger, request.UserId);
     }
 
+    /// <inheritdoc />
     public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Unbanning user {UserId}", request.UserId);
+        if (logger.IsEnabled(LogLevel.Debug))
+            LogUnbanning(logger, request.UserId);
         var actingUserId = authContext.GetUserIdOrThrow();
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.UserId));
+            ?? throw new NotFoundException(string.Format(CultureInfo.CurrentCulture, UserNotFoundFormat, request.UserId));
 
         await EnsureCanActOnAsync(actor, target);
 
@@ -111,12 +138,14 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Unbanned user {UserId}", request.UserId);
+        if (logger.IsEnabled(LogLevel.Debug))
+            LogUnbanned(logger, request.UserId);
     }
 
+    /// <inheritdoc />
     public async Task<PagedResponse<UserBanResponse>> QueryAsync(BanQueryRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Querying user bans");
+        LogQuerying(logger);
         IQueryable<UserBan> query = dbContext.UserBans
             .Include(b => b.User)
             .Include(b => b.BannedByUser)
@@ -132,7 +161,8 @@ public class BansService(
             query = query.Active(DateTime.UtcNow);
 
         var result = await query.ToPagedResponseAsync(request, SortMap, b => b.ToResponse(), ct);
-        logger.LogDebug("Retrieved {Count} of {Total} user bans", result.Items.Count, result.TotalCount);
+        if (logger.IsEnabled(LogLevel.Debug))
+            LogRetrieved(logger, result.Items.Count, result.TotalCount);
         return result;
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -25,8 +26,15 @@ public class AuthService(
     INotificationService notificationService,
     IAuthContext authContext) : IAuthService
 {
+    private static readonly CompositeFormat BannedPermanentlyFormat = CompositeFormat.Parse(StringConstants.BannedPermanently);
+    private static readonly CompositeFormat BannedTemporarilyFormat = CompositeFormat.Parse(StringConstants.BannedTemporarily);
+    private static readonly CompositeFormat UserNotFoundFormat = CompositeFormat.Parse(StringConstants.UserNotFound);
+    private static readonly CompositeFormat InvalidRoleFormat = CompositeFormat.Parse(StringConstants.InvalidRole);
+    private static readonly CompositeFormat UserAlreadyHasRoleFormat = CompositeFormat.Parse(StringConstants.UserAlreadyHasRole);
+
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
+    /// <inheritdoc />
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
         var user = new AppUser
@@ -57,6 +65,7 @@ public class AuthService(
         return await GenerateAuthResponseAsync(user);
     }
 
+    /// <inheritdoc />
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
         var result = await signInManager.PasswordSignInAsync(
@@ -66,8 +75,6 @@ public class AuthService(
         {
             var lockedUser = await userManager.FindByNameAsync(request.UserName);
 
-            // Reveal ban details only to the account owner. Identity returns locked out
-            // before checking the password, so verify it explicitly without updating lockout state.
             if (lockedUser is null || !await userManager.CheckPasswordAsync(lockedUser, request.Password))
                 throw new AuthenticationException(StringConstants.InvalidUsernameOrPassword);
 
@@ -80,8 +87,8 @@ public class AuthService(
                 throw new AuthenticationException(StringConstants.AccountLockedOut);
 
             throw new AuthenticationException(activeBan.BannedUntil is null
-                ? string.Format(StringConstants.BannedPermanently, activeBan.Reason)
-                : string.Format(StringConstants.BannedTemporarily, activeBan.BannedUntil, activeBan.Reason));
+                ? string.Format(CultureInfo.CurrentCulture, BannedPermanentlyFormat, activeBan.Reason)
+                : string.Format(CultureInfo.CurrentCulture, BannedTemporarilyFormat, activeBan.BannedUntil, activeBan.Reason));
         }
 
         if (!result.Succeeded)
@@ -93,6 +100,7 @@ public class AuthService(
         return await GenerateAuthResponseAsync(user);
     }
 
+    /// <inheritdoc />
     public async Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request)
     {
         var tokenHash = HashToken(request.RefreshToken);
@@ -100,7 +108,6 @@ public class AuthService(
             .Include(r => r.User)
             .FirstOrDefaultAsync(r => r.Token == tokenHash);
 
-        // Token reuse detection: only trigger when a rotated token is replayed (not explicitly revoked ones)
         if (storedToken is not null && storedToken.IsRevoked && storedToken.RevokeReason == RevokeReason.Rotated)
         {
             await RefreshTokenOps.RevokeAllActiveAsync(dbContext, storedToken.UserId);
@@ -120,8 +127,6 @@ public class AuthService(
 
         await transaction.CommitAsync();
 
-        // Best-effort cleanup: remove expired tokens and user-revoked tokens, but keep
-        // rotated tokens so that reuse detection continues to work
         var staleTokens = await dbContext.RefreshTokens
             .Where(r => r.UserId == storedToken.UserId &&
                 (r.ExpiresAt <= DateTime.UtcNow ||
@@ -133,6 +138,7 @@ public class AuthService(
         return response;
     }
 
+    /// <inheritdoc />
     public async Task RevokeRefreshTokenAsync(RefreshTokenRequest request)
     {
         var tokenHash = HashToken(request.RefreshToken);
@@ -151,17 +157,18 @@ public class AuthService(
         await dbContext.SaveChangesAsync();
     }
 
+    /// <inheritdoc />
     public async Task AssignRoleAsync(AssignRoleRequest request)
     {
         var user = await userManager.FindByNameAsync(request.UserName)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.UserName));
+            ?? throw new NotFoundException(string.Format(CultureInfo.CurrentCulture, UserNotFoundFormat, request.UserName));
 
         var validRoles = new[] { AppRoles.Admin, AppRoles.Moderator, AppRoles.User };
         if (!validRoles.Contains(request.Role))
-            throw new BusinessValidationException(string.Format(StringConstants.InvalidRole, request.Role, string.Join(", ", validRoles)));
+            throw new BusinessValidationException(string.Format(CultureInfo.CurrentCulture, InvalidRoleFormat, request.Role, string.Join(", ", validRoles)));
 
         if (await userManager.IsInRoleAsync(user, request.Role))
-            throw new ConflictException(string.Format(StringConstants.UserAlreadyHasRole, request.Role));
+            throw new ConflictException(string.Format(CultureInfo.CurrentCulture, UserAlreadyHasRoleFormat, request.Role));
 
         var result = await userManager.AddToRoleAsync(user, request.Role);
         if (!result.Succeeded)
@@ -171,6 +178,7 @@ public class AuthService(
         }
     }
 
+    /// <inheritdoc />
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
@@ -181,6 +189,7 @@ public class AuthService(
         await notificationService.SendPasswordResetTokenAsync(request.Email, token);
     }
 
+    /// <inheritdoc />
     public async Task ResetPasswordAsync(ResetPasswordRequest request)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
@@ -202,11 +211,11 @@ public class AuthService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id);
     }
 
+    /// <inheritdoc />
     public async Task ChangePasswordAsync(ChangePasswordRequest request)
     {
         var user = await GetCurrentUserAsync();
 
-        // Verify current password via SignInManager so failures count toward lockout.
         var signInResult = await signInManager.CheckPasswordSignInAsync(
             user, request.CurrentPassword, lockoutOnFailure: true);
 
@@ -280,7 +289,6 @@ public class AuthService(
 
     private async Task<(RefreshToken Entity, string RawToken)> GenerateRefreshTokenAsync(AppUser user)
     {
-        // Enforce max active sessions cap — revoke oldest tokens beyond limit (minus 1 for the new one)
         var maxSessions = _jwtSettings.MaxActiveSessionsPerUser;
         var activeTokens = await dbContext.RefreshTokens
             .Where(r => r.UserId == user.Id && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)

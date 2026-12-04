@@ -14,7 +14,7 @@ using Unrolld.Data.Entities;
 
 namespace Unrolld.Business.Tests.Services;
 
-public class UsersServiceTests : IDisposable
+public sealed class UsersServiceTests : IDisposable
 {
     private readonly AppDbContext _context;
     private readonly UserManager<AppUser> _userManager;
@@ -36,9 +36,11 @@ public class UsersServiceTests : IDisposable
         _service = new UsersService(_context, _userManager, _authContext, Substitute.For<ILogger<UsersService>>());
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     private void SetActingUser(string? userId) => _authContext.UserId.Returns(userId);

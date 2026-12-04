@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -13,21 +15,36 @@ using Unrolld.Data.Entities;
 
 namespace Unrolld.Business.Services;
 
-public class UsersService(
+public partial class UsersService(
     AppDbContext dbContext,
     UserManager<AppUser> userManager,
     IAuthContext authContext,
     ILogger<UsersService> logger) : IUsersService
 {
+    private static readonly CompositeFormat UserNotFoundFormat = CompositeFormat.Parse(StringConstants.UserNotFound);
+
+    [LoggerMessage(0, LogLevel.Debug, "Querying users")]
+    private static partial void LogQuerying(ILogger logger);
+
+    [LoggerMessage(0, LogLevel.Debug, "Retrieved {Count} of {Total} users")]
+    private static partial void LogRetrieved(ILogger logger, int count, int total);
+
+    [LoggerMessage(0, LogLevel.Debug, "Deleting user {UserId}")]
+    private static partial void LogDeleting(ILogger logger, string userId);
+
+    [LoggerMessage(0, LogLevel.Debug, "Deleted user {UserId}")]
+    private static partial void LogDeleted(ILogger logger, string userId);
+
     private static readonly SortMap<AppUser> SortMap =
         new SortMap<AppUser>(nameof(AppUser.UserName), SortDirection.Asc, u => u.Id)
             .Add(nameof(AppUser.UserName), u => u.UserName!)
             .Add(nameof(AppUser.Email), u => u.Email!)
             .Add(nameof(AppUser.CreatedAt), u => u.CreatedAt);
 
+    /// <inheritdoc />
     public async Task<PagedResponse<UserResponse>> QueryAsync(UserQueryRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Querying users");
+        LogQuerying(logger);
         var now = DateTime.UtcNow;
         IQueryable<AppUser> query = dbContext.Users
             .AsNoTracking()
@@ -36,7 +53,7 @@ public class UsersService(
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var search = request.Search.ToLower();
+            var search = request.Search.ToLower(CultureInfo.CurrentCulture);
             query = query.Where(u => u.UserName!.ToLower().Contains(search) || u.Email!.ToLower().Contains(search));
         }
 
@@ -76,20 +93,22 @@ public class UsersService(
             TotalCount = page.TotalCount,
         };
 
-        logger.LogDebug("Retrieved {Count} of {Total} users", result.Items.Count, result.TotalCount);
+        if (logger.IsEnabled(LogLevel.Debug))
+            LogRetrieved(logger, result.Items.Count, result.TotalCount);
         return result;
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
-        logger.LogDebug("Deleting user {UserId}", id);
+        LogDeleting(logger, id);
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (id == actingUserId)
             throw new BusinessValidationException(StringConstants.CannotDeleteSelf);
 
         var user = await userManager.FindByIdAsync(id)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, id));
+            ?? throw new NotFoundException(string.Format(CultureInfo.CurrentCulture, UserNotFoundFormat, id));
 
         if (user.DeletedAt is not null)
             throw new ConflictException(StringConstants.UserAlreadyDeleted);
@@ -115,7 +134,7 @@ public class UsersService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id, ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Deleted user {UserId}", id);
+        LogDeleted(logger, id);
     }
 
     private static Task EnsureSucceededAsync(IdentityResult result)

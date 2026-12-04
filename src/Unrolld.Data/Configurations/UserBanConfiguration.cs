@@ -6,6 +6,7 @@ namespace Unrolld.Data.Configurations;
 
 public class UserBanConfiguration : IEntityTypeConfiguration<UserBan>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<UserBan> builder)
     {
         builder.HasKey(b => b.Id);
