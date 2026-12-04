@@ -71,39 +71,5 @@ Builds enforce only the rules in the [implementation record](#implementation-rec
 
 ## Implementation record
 
-This section records the implementation. It is not part of the approved draft.
-It supersedes the earlier build-only check contract and the instruction not to
-make all warnings errors. The approved design sections above stay unchanged.
-
-- [The shared rule settings](../../.editorconfig) import the C# and shared .NET
-  style and naming settings from dotnet/docs commit
-  `657306b1f59a35e9bcf1d7905bd9ee02174075b6`. Only constant naming, outside-namespace
-  usings, and file-scoped namespaces have higher severity than that source.
-- Native `IDE1006` rules require PascalCase for namespaces, types, methods,
-  properties, events, visible fields, and all constant fields. Interface names
-  require `I` followed by PascalCase. On SDK `10.0.201`, the constant rule takes
-  precedence over the optional nonpublic static-field prefix rule. Private
-  nonconstant static and instance field prefixes remain suggestions.
-- The CI formatter checks native naming and whitespace rules. Run
-  `dotnet format Unrolld.sln --severity error` before each commit. CI runs
-  `dotnet format Unrolld.sln --verify-no-changes --no-restore --severity error`.
-  `IDE0055` appears as `WHITESPACE`. These formatter checks replace `SA1027`,
-  `SA1302`, and `SA1500`; builds alone do not enforce native naming or whitespace.
-- [Shared build settings](../../Directory.Build.props) enable SDK style analyzers
-  and use `StyleCop.Analyzers` 1.3.180. All StyleCop categories are disabled except
-  `SA1300`, which is an error. Native naming rules do not check enum members, and
-  the installed Sonar analyzer accepts lowercase enum members. `SA1300` retains
-  this coverage and also checks other element initials. It has no enum-only scope.
-  `SA0001` stays suppressed; XML file generation is not required.
-- `SA1300`, `IDE0065` (using placement), and `IDE0161` (namespace style) fail builds.
-  The formatter also checks these error-level diagnostics.
-- Shared build settings use `AnalysisMode=Recommended`,
-  `SonarAnalyzer.CSharp` 10.38.0.16364, and `TreatWarningsAsErrors=true` for all
-  projects. Compiler and analyzer warnings fail Debug and Release builds.
-  Warning promotion does not make warning-level formatter diagnostics errors.
-- `CA1848` is off for C# files. Logs use direct `ILogger` calls instead of
-  separate source-generated methods for each message.
-- Generated EF Core designer files and model snapshots stay out of analyzer
-  scope. Handwritten migrations stay in scope. Existing narrow exceptions for
-  test names, EF search expressions, and the empty migration stay unchanged.
-  Run the formatter on editable migration files after EF Core creates them.
+The current policy is recorded in [C# analysis and style policy](0012-csharp-analysis-and-style.md).
+Its build and formatter contracts replace the earlier build-only contract and warning policy above.
