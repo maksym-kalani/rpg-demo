@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Unrolld.Business.Interfaces;
 using Unrolld.Business.Configuration;
+using Unrolld.Business.Interfaces;
 using Unrolld.Business.Services;
 
 namespace Unrolld.Business;

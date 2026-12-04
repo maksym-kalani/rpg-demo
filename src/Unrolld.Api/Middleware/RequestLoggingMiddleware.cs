@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Unrolld.Middleware;
 
-public partial class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggingMiddleware> logger)
+public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggingMiddleware> logger)
 {
     private static readonly HashSet<string> SensitiveHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -22,7 +22,7 @@ public partial class RequestLoggingMiddleware(RequestDelegate next, ILogger<Requ
         var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
 
         if (logger.IsEnabled(LogLevel.Information))
-            LogRequest(logger, traceId, request.Method, request.Path, request.QueryString);
+            logger.LogInformation("[{TraceId}] {Method} {Path}{QueryString}", traceId, request.Method, request.Path, request.QueryString);
 
         if (logger.IsEnabled(LogLevel.Debug))
         {
@@ -39,7 +39,7 @@ public partial class RequestLoggingMiddleware(RequestDelegate next, ILogger<Requ
         stopwatch.Stop();
 
         if (logger.IsEnabled(LogLevel.Information))
-            LogResponse(logger, traceId, request.Method, request.Path, context.Response.StatusCode, stopwatch.ElapsedMilliseconds);
+            logger.LogInformation("[{TraceId}] {Method} {Path} responded {StatusCode} in {ElapsedMs}ms", traceId, request.Method, request.Path, context.Response.StatusCode, stopwatch.ElapsedMilliseconds);
 
         if (logger.IsEnabled(LogLevel.Debug))
         {
@@ -60,7 +60,7 @@ public partial class RequestLoggingMiddleware(RequestDelegate next, ILogger<Requ
         }
 
         if (logger.IsEnabled(LogLevel.Debug))
-            LogHeaders(logger, traceId, sanitized);
+            logger.LogDebug("[{TraceId}] Request headers:\n{Headers}", traceId, sanitized);
     }
 
     private async Task LogRequestBody(HttpRequest request, string traceId)
@@ -75,23 +75,9 @@ public partial class RequestLoggingMiddleware(RequestDelegate next, ILogger<Requ
         request.Body.Seek(0, SeekOrigin.Begin);
 
         var sanitizedBody = SanitizeBody(body);
-        LogRequestBodyMessage(logger, traceId, sanitizedBody);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("[{TraceId}] Request body: {Body}", traceId, sanitizedBody);
     }
-
-    [LoggerMessage(0, LogLevel.Information, "[{TraceId}] {Method} {Path}{QueryString}")]
-    private static partial void LogRequest(ILogger logger, string traceId, string method, PathString path, QueryString queryString);
-
-    [LoggerMessage(0, LogLevel.Information, "[{TraceId}] {Method} {Path} responded {StatusCode} in {ElapsedMs}ms")]
-    private static partial void LogResponse(ILogger logger, string traceId, string method, PathString path, int statusCode, long elapsedMs);
-
-    [LoggerMessage(0, LogLevel.Debug, "[{TraceId}] Request headers:\n{Headers}")]
-    private static partial void LogHeaders(ILogger logger, string traceId, StringBuilder headers);
-
-    [LoggerMessage(0, LogLevel.Debug, "[{TraceId}] Request body: {Body}")]
-    private static partial void LogRequestBodyMessage(ILogger logger, string traceId, string body);
-
-    [LoggerMessage(0, LogLevel.Debug, "[{TraceId}] Response body: {Body}")]
-    private static partial void LogResponseBodyMessage(ILogger logger, string traceId, string body);
 
     private static string SanitizeBody(string body)
     {
@@ -107,7 +93,8 @@ public partial class RequestLoggingMiddleware(RequestDelegate next, ILogger<Requ
         if (!string.IsNullOrEmpty(body))
         {
             var sanitizedBody = SanitizeBody(body);
-            LogResponseBodyMessage(logger, traceId, sanitizedBody);
+            if (logger.IsEnabled(LogLevel.Debug))
+                logger.LogDebug("[{TraceId}] Response body: {Body}", traceId, sanitizedBody);
         }
     }
 }

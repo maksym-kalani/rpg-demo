@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Unrolld.Business.Exceptions;
 using Unrolld.Middleware;
 using AuthenticationException = Unrolld.Business.Exceptions.AuthenticationException;
@@ -46,6 +48,37 @@ public class ExceptionHandlingMiddlewareTests
         // Assert
         Assert.Equal(expectedStatusCode, _httpContext.Response.StatusCode);
         Assert.StartsWith("application/json", _httpContext.Response.ContentType);
+    }
+
+    [Theory]
+    [InlineData(LogLevel.Warning, "[{TraceId}] Conflict")]
+    [InlineData(LogLevel.Error, "[{TraceId}] Unhandled exception")]
+    public async Task InvokeAsync_OnException_LogsStructuredMessageAndSameException(LogLevel level, string template)
+    {
+        // Arrange
+        Exception exception = level == LogLevel.Warning
+            ? new ConflictException("Conflict")
+            : new InvalidOperationException("Unexpected");
+        var logger = Substitute.For<ILogger<ExceptionHandlingMiddleware>>();
+        logger.IsEnabled(level).Returns(true);
+        var middleware = new ExceptionHandlingMiddleware(_ => throw exception, logger);
+        _httpContext.TraceIdentifier = "logging-trace";
+
+        // Act
+        await middleware.InvokeAsync(_httpContext);
+
+        // Assert
+        var call = Assert.Single(logger.ReceivedCalls(), c => c.GetMethodInfo().Name == nameof(ILogger.Log));
+        var arguments = call.GetArguments();
+        Assert.Equal(level, arguments[0]);
+        Assert.Same(exception, arguments[3]);
+        var state = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(arguments[2]);
+        KeyValuePair<string, object?>[] expectedState =
+        [
+            new("TraceId", "logging-trace"),
+            new("{OriginalFormat}", template),
+        ];
+        Assert.Equal(expectedState, state);
     }
 
     [Fact]

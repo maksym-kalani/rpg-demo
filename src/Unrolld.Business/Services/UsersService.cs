@@ -15,25 +15,13 @@ using Unrolld.Data.Entities;
 
 namespace Unrolld.Business.Services;
 
-public partial class UsersService(
+public class UsersService(
     AppDbContext dbContext,
     UserManager<AppUser> userManager,
     IAuthContext authContext,
     ILogger<UsersService> logger) : IUsersService
 {
     private static readonly CompositeFormat UserNotFoundFormat = CompositeFormat.Parse(StringConstants.UserNotFound);
-
-    [LoggerMessage(0, LogLevel.Debug, "Querying users")]
-    private static partial void LogQuerying(ILogger logger);
-
-    [LoggerMessage(0, LogLevel.Debug, "Retrieved {Count} of {Total} users")]
-    private static partial void LogRetrieved(ILogger logger, int count, int total);
-
-    [LoggerMessage(0, LogLevel.Debug, "Deleting user {UserId}")]
-    private static partial void LogDeleting(ILogger logger, string userId);
-
-    [LoggerMessage(0, LogLevel.Debug, "Deleted user {UserId}")]
-    private static partial void LogDeleted(ILogger logger, string userId);
 
     private static readonly SortMap<AppUser> SortMap =
         new SortMap<AppUser>(nameof(AppUser.UserName), SortDirection.Asc, u => u.Id)
@@ -44,7 +32,7 @@ public partial class UsersService(
     /// <inheritdoc />
     public async Task<PagedResponse<UserResponse>> QueryAsync(UserQueryRequest request, CancellationToken ct = default)
     {
-        LogQuerying(logger);
+        logger.LogDebug("Querying users");
         var now = DateTime.UtcNow;
         IQueryable<AppUser> query = dbContext.Users
             .AsNoTracking()
@@ -94,14 +82,15 @@ public partial class UsersService(
         };
 
         if (logger.IsEnabled(LogLevel.Debug))
-            LogRetrieved(logger, result.Items.Count, result.TotalCount);
+            logger.LogDebug("Retrieved {Count} of {Total} users", result.Items.Count, result.TotalCount);
         return result;
     }
 
     /// <inheritdoc />
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
-        LogDeleting(logger, id);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Deleting user {UserId}", id);
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (id == actingUserId)
@@ -134,7 +123,8 @@ public partial class UsersService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id, ct);
 
         await transaction.CommitAsync(ct);
-        LogDeleted(logger, id);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Deleted user {UserId}", id);
     }
 
     private static Task EnsureSucceededAsync(IdentityResult result)

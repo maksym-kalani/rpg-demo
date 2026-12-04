@@ -17,31 +17,13 @@ using AuthorizationException = Unrolld.Business.Exceptions.AuthorizationExceptio
 
 namespace Unrolld.Business.Services;
 
-public partial class BansService(
+public class BansService(
     UserManager<AppUser> userManager,
     AppDbContext dbContext,
     ILogger<BansService> logger,
     IAuthContext authContext) : IBansService
 {
     private static readonly CompositeFormat UserNotFoundFormat = CompositeFormat.Parse(StringConstants.UserNotFound);
-
-    [LoggerMessage(0, LogLevel.Debug, "Banning user {UserId}")]
-    private static partial void LogBanning(ILogger logger, string userId);
-
-    [LoggerMessage(0, LogLevel.Debug, "Banned user {UserId}")]
-    private static partial void LogBanned(ILogger logger, string userId);
-
-    [LoggerMessage(0, LogLevel.Debug, "Unbanning user {UserId}")]
-    private static partial void LogUnbanning(ILogger logger, string userId);
-
-    [LoggerMessage(0, LogLevel.Debug, "Unbanned user {UserId}")]
-    private static partial void LogUnbanned(ILogger logger, string userId);
-
-    [LoggerMessage(0, LogLevel.Debug, "Querying user bans")]
-    private static partial void LogQuerying(ILogger logger);
-
-    [LoggerMessage(0, LogLevel.Debug, "Retrieved {Count} of {Total} user bans")]
-    private static partial void LogRetrieved(ILogger logger, int count, int total);
 
     private static readonly SortMap<UserBan> SortMap =
         new SortMap<UserBan>(nameof(UserBan.BannedAt), SortDirection.Desc, b => b.Id)
@@ -52,7 +34,7 @@ public partial class BansService(
     public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
         if (logger.IsEnabled(LogLevel.Debug))
-            LogBanning(logger, request.UserId);
+            logger.LogDebug("Banning user {UserId}", request.UserId);
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (request.UserId == actingUserId)
@@ -106,14 +88,14 @@ public partial class BansService(
 
         await transaction.CommitAsync(ct);
         if (logger.IsEnabled(LogLevel.Debug))
-            LogBanned(logger, request.UserId);
+            logger.LogDebug("Banned user {UserId}", request.UserId);
     }
 
     /// <inheritdoc />
     public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
         if (logger.IsEnabled(LogLevel.Debug))
-            LogUnbanning(logger, request.UserId);
+            logger.LogDebug("Unbanning user {UserId}", request.UserId);
         var actingUserId = authContext.GetUserIdOrThrow();
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
@@ -139,13 +121,13 @@ public partial class BansService(
 
         await transaction.CommitAsync(ct);
         if (logger.IsEnabled(LogLevel.Debug))
-            LogUnbanned(logger, request.UserId);
+            logger.LogDebug("Unbanned user {UserId}", request.UserId);
     }
 
     /// <inheritdoc />
     public async Task<PagedResponse<UserBanResponse>> QueryAsync(BanQueryRequest request, CancellationToken ct = default)
     {
-        LogQuerying(logger);
+        logger.LogDebug("Querying user bans");
         IQueryable<UserBan> query = dbContext.UserBans
             .Include(b => b.User)
             .Include(b => b.BannedByUser)
@@ -162,7 +144,7 @@ public partial class BansService(
 
         var result = await query.ToPagedResponseAsync(request, SortMap, b => b.ToResponse(), ct);
         if (logger.IsEnabled(LogLevel.Debug))
-            LogRetrieved(logger, result.Items.Count, result.TotalCount);
+            logger.LogDebug("Retrieved {Count} of {Total} user bans", result.Items.Count, result.TotalCount);
         return result;
     }
 

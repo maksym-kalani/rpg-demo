@@ -48,8 +48,48 @@ dotnet test Unrolld.sln
 
 ## Code analysis
 
-`dotnet build Unrolld.sln` uses the Microsoft .NET Recommended preset,
-SonarAnalyzer.CSharp default enabled rules, and the selected StyleCop rules.
+### Style policy
+
+The style source is the [dotnet/docs `.editorconfig`](https://github.com/dotnet/docs/blob/657306b1f59a35e9bcf1d7905bd9ee02174075b6/.editorconfig)
+(commit `657306b1f59a35e9bcf1d7905bd9ee02174075b6`, blob
+`783b1c0ec29b86057ca5f5e86179d439bae4e30f`). This is an Unrolld profile,
+not a universal Microsoft standard.
+
+`.editorconfig` imports all C# settings and the shared .NET style and naming
+settings from that snapshot. Shared whitespace settings apply to C# files.
+Suggestion and refactoring levels stay unchanged except for required constant
+naming, using placement, and namespace style. Encoding and legal policy
+stay unchanged. Other language rules, analyzer category settings, diagnostic
+exceptions, and the CA1802 API-surface setting are not imported. The shared
+unused-parameter style setting is imported.
+
+Unrolld requires spaces, Allman brace placement, outside-namespace usings,
+and file-scoped namespaces. Native naming rules require PascalCase for
+namespaces, types, methods, properties, events, and visible fields. Interface
+names require `I` followed by PascalCase. These rules use standard Microsoft
+naming configuration. PascalCase checks are stricter than initial-uppercase
+checks. All constant fields require PascalCase, including nonpublic constants.
+The installed SDK applies this requirement before the optional field-prefix
+rules. Private nonconstant static and instance field prefixes remain suggestions.
+
+StyleCop supplies only SA1300. Native naming checks do not check enum members,
+and the installed Sonar analyzer does not reject a lowercase enum member.
+SA1300 keeps this required coverage. It also checks other element names because
+the rule has no enum-only scope. The category settings disable all other
+StyleCop rules. SA0001 stays suppressed because XML file generation is not
+required; interface documentation follows `AGENTS.md`.
+
+Native formatting checks replace SA1027 and SA1500. Native naming checks
+(IDE1006) check namespaces and members and replace SA1302 for interface names.
+These native naming and whitespace rules use the CI formatter gate; editor
+suggestions alone do not enforce this policy. SA1300 also fails builds.
+IDE0055 is reported as `WHITESPACE` by `dotnet format`. Using placement
+(IDE0065) and namespace style (IDE0161) also fail builds.
+
+### Quality checks
+
+`dotnet build Unrolld.sln` uses the Microsoft .NET Recommended preset and
+SonarAnalyzer.CSharp default enabled rules.
 `Directory.Build.props` sets `AnalysisMode=Recommended` and
 `TreatWarningsAsErrors=true` for all projects. Compiler and analyzer warnings
 fail ordinary local builds and CI Release builds. This includes null dereference
@@ -66,6 +106,8 @@ format diagnostics. This command does not apply unrelated warning-level fixes.
 
 Exceptions in `.editorconfig` have these limits:
 
+- `CA1848` is off for C# files. Logs use direct `ILogger` calls instead of
+  separate source-generated methods for each message.
 - `CA1707` is off only for test source files. Test names use
   `Method_OnCondition_DoesThat`, as required by the project standard.
 - `CA1304`, `CA1311`, and `CA1862` are off only in `GameSystemService.cs`
