@@ -53,6 +53,11 @@ in
       "Host=localhost;Port=5432;Database=app;Username=api;Password=devpassword";
   };
   
+  tasks."tests:integration" = {
+    description = "Run the isolated PostgreSQL and full application HTTP fixture tests.";
+    exec = "dotnet test tests/Unrolld.Api.Tests --filter FullyQualifiedName~PostgresHttpFixtureTests -m:2";
+  };
+
   enterShell = ''
     dotnet tool restore
   '';
