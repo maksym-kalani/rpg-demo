@@ -11,6 +11,7 @@ public class PagedResponseTests
     [InlineData(21, 20, 2)]
     public void TotalPages_OnVariousCounts_RoundsUpToFullPages(int totalCount, int pageSize, int expectedTotalPages)
     {
+        // Arrange
         var response = new PagedResponse<int>
         {
             Items = [],
@@ -19,6 +20,7 @@ public class PagedResponseTests
             TotalCount = totalCount,
         };
 
+        // Act & Assert
         Assert.Equal(expectedTotalPages, response.TotalPages);
     }
 
@@ -30,6 +32,7 @@ public class PagedResponseTests
     public void HasNextAndPreviousPage_OnPagePosition_ReflectNeighbouringPages(
         int page, int totalCount, bool expectedHasNext, bool expectedHasPrevious)
     {
+        // Arrange
         var response = new PagedResponse<int>
         {
             Items = [],
@@ -38,6 +41,7 @@ public class PagedResponseTests
             TotalCount = totalCount,
         };
 
+        // Act & Assert
         Assert.Equal(expectedHasNext, response.HasNextPage);
         Assert.Equal(expectedHasPrevious, response.HasPreviousPage);
     }

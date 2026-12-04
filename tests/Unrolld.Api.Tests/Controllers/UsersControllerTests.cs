@@ -23,6 +23,7 @@ public class UsersControllerTests
     [Fact]
     public async Task Query_PassesRequestThrough_ReturnsEnvelopeFromService()
     {
+        // Arrange
         var request = new UserQueryRequest { Search = "alice", Role = "Moderator", IsBanned = false };
         var expected = new PagedResponse<UserResponse>
         {
@@ -33,8 +34,10 @@ public class UsersControllerTests
         };
         _service.QueryAsync(request, CancellationToken.None).Returns(expected);
 
+        // Act
         var result = await _controller.Query(request, CancellationToken.None);
 
+        // Assert
         Assert.Same(expected, result.Value);
         await _service.Received(1).QueryAsync(request, CancellationToken.None);
     }
@@ -42,8 +45,10 @@ public class UsersControllerTests
     [Fact]
     public async Task Delete_PassesIdThrough_ReturnsNoContent()
     {
+        // Act
         var result = await _controller.Delete("user-1", CancellationToken.None);
 
+        // Assert
         Assert.IsType<NoContentResult>(result);
         await _service.Received(1).DeleteAsync("user-1", CancellationToken.None);
     }
@@ -51,10 +56,13 @@ public class UsersControllerTests
     [Fact]
     public void Delete_IsRestrictedToAdminPolicy()
     {
+        // Arrange
         var method = typeof(UsersController).GetMethod(nameof(UsersController.Delete))!;
 
+        // Act
         var authorize = method.GetCustomAttribute<AuthorizeAttribute>();
 
+        // Assert
         Assert.NotNull(authorize);
         Assert.Equal(AppPolicies.RequireAdmin, authorize.Policy);
     }
@@ -62,8 +70,10 @@ public class UsersControllerTests
     [Fact]
     public void Controller_IsAvailableToEveryRole()
     {
+        // Arrange & Act
         var authorize = typeof(UsersController).GetCustomAttribute<AuthorizeAttribute>();
 
+        // Assert
         Assert.NotNull(authorize);
         Assert.Equal(AppPolicies.RequireUser, authorize.Policy);
     }

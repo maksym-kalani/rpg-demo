@@ -37,10 +37,13 @@ public class ExceptionHandlingMiddlewareTests
     [MemberData(nameof(ExceptionStatusCodeCases))]
     public async Task InvokeAsync_OnException_ReturnsExpectedStatusCode(Exception exception, int expectedStatusCode)
     {
+        // Arrange
         _exceptionToThrow = exception;
 
+        // Act
         await _middleware.InvokeAsync(_httpContext);
 
+        // Assert
         Assert.Equal(expectedStatusCode, _httpContext.Response.StatusCode);
         Assert.StartsWith("application/json", _httpContext.Response.ContentType);
     }
@@ -48,10 +51,13 @@ public class ExceptionHandlingMiddlewareTests
     [Fact]
     public async Task InvokeAsync_OnSuccess_DoesNotModifyResponse()
     {
+        // Arrange
         _exceptionToThrow = null;
 
+        // Act
         await _middleware.InvokeAsync(_httpContext);
 
+        // Assert
         Assert.Equal(StatusCodes.Status200OK, _httpContext.Response.StatusCode);
     }
 }

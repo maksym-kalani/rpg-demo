@@ -20,10 +20,13 @@ public class BansControllerTests
     [Fact]
     public async Task Ban_OnSuccess_ReturnsNoContent_PassesRequestToService()
     {
+        // Arrange
         var request = new BanUserRequest { UserId = "user-1", Reason = "bad" };
 
+        // Act
         var result = await _controller.Ban(request, CancellationToken.None);
 
+        // Assert
         Assert.IsType<NoContentResult>(result);
         await _service.Received(1).BanUserAsync(request, CancellationToken.None);
     }
@@ -31,10 +34,13 @@ public class BansControllerTests
     [Fact]
     public async Task Unban_OnSuccess_ReturnsNoContent_PassesRequestToService()
     {
+        // Arrange
         var request = new UnbanUserRequest { UserId = "user-1", UnbanReason = "appeal" };
 
+        // Act
         var result = await _controller.Unban(request, CancellationToken.None);
 
+        // Assert
         Assert.IsType<NoContentResult>(result);
         await _service.Received(1).UnbanUserAsync(request, CancellationToken.None);
     }
@@ -42,6 +48,7 @@ public class BansControllerTests
     [Fact]
     public async Task Query_PassesRequestThrough_ReturnsEnvelopeFromService()
     {
+        // Arrange
         var request = new BanQueryRequest { TargetUserId = "user-1", ActiveOnly = true };
         var expected = new PagedResponse<UserBanResponse>
         {
@@ -52,8 +59,10 @@ public class BansControllerTests
         };
         _service.QueryAsync(request, CancellationToken.None).Returns(expected);
 
+        // Act
         var result = await _controller.Query(request, CancellationToken.None);
 
+        // Assert
         Assert.Same(expected, result.Value);
         await _service.Received(1).QueryAsync(request, CancellationToken.None);
     }

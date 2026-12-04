@@ -8,6 +8,7 @@ public class GameSystemMapperTests
     [Fact]
     public void ToResponse_OnEntity_MapsAllFields()
     {
+        // Arrange
         var entity = new GameSystem
         {
             Id = Guid.NewGuid(),
@@ -17,8 +18,10 @@ public class GameSystemMapperTests
             CreatedAt = new DateTime(2025, 1, 15, 10, 30, 0, DateTimeKind.Utc),
         };
 
+        // Act
         var result = entity.ToResponse();
 
+        // Assert
         Assert.Equal(entity.Id, result.Id);
         Assert.Equal(entity.Name, result.Name);
         Assert.Equal(entity.Description, result.Description);

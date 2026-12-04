@@ -47,32 +47,39 @@ public class BansServiceTests : IDisposable
     [Fact]
     public async Task BanUserAsync_OnUnknownUserId_ThrowsNotFound()
     {
+        // Arrange
         var actor = User("admin-1", "admin@example.com");
         _userManager.FindByIdAsync(actor.Id).Returns(actor);
         _userManager.FindByIdAsync("missing").Returns((AppUser?)null);
         SetActingUser(actor.Id);
 
+        // Act
         var ex = await Assert.ThrowsAsync<NotFoundException>(() => _service.BanUserAsync(
             new BanUserRequest { UserId = "missing", Reason = "bad" }));
 
+        // Assert
         Assert.Contains("missing", ex.Message);
     }
 
     [Fact]
     public async Task BanUserAsync_OnSelfBan_ThrowsBusinessValidation()
     {
+        // Arrange
         var request = new BanUserRequest { UserId = "user-1", Reason = "bad" };
         SetActingUser("user-1");
 
+        // Act
         var ex = await Assert.ThrowsAsync<BusinessValidationException>(
             () => _service.BanUserAsync(request));
 
+        // Assert
         Assert.Equal(StringConstants.CannotBanSelf, ex.Message);
     }
 
     [Fact]
     public async Task BanUserAsync_OnPastBannedUntil_ThrowsBusinessValidation()
     {
+        // Arrange
         var request = new BanUserRequest
         {
             UserId = "user-2",
@@ -81,22 +88,27 @@ public class BansServiceTests : IDisposable
         };
         SetActingUser("user-1");
 
+        // Act
         var ex = await Assert.ThrowsAsync<BusinessValidationException>(
             () => _service.BanUserAsync(request));
 
+        // Assert
         Assert.Equal(StringConstants.BannedUntilMustBeFuture, ex.Message);
     }
 
     [Fact]
     public async Task BanUserAsync_AdminBanningModerator_Succeeds()
     {
+        // Arrange
         var actor = User("admin-1", "admin@example.com");
         var target = User("mod-1", "mod@example.com");
         SetupUsers(actor, target, [AppRoles.Admin], [AppRoles.Moderator]);
         SetupIdentitySuccess(target);
 
+        // Act
         await _service.BanUserAsync(new BanUserRequest { UserId = target.Id, Reason = "bad" });
 
+        // Assert
         var ban = await _context.UserBans.SingleAsync();
         Assert.Equal(target.Id, ban.UserId);
         Assert.Equal(actor.Id, ban.BannedByUserId);
@@ -108,19 +120,23 @@ public class BansServiceTests : IDisposable
     [Fact]
     public async Task BanUserAsync_ModeratorBanningModerator_ThrowsAuthorization()
     {
+        // Arrange
         var actor = User("mod-1", "mod1@example.com");
         var target = User("mod-2", "mod2@example.com");
         SetupUsers(actor, target, [AppRoles.Moderator], [AppRoles.Moderator]);
 
+        // Act
         var ex = await Assert.ThrowsAsync<AuthorizationException>(() => _service.BanUserAsync(
             new BanUserRequest { UserId = target.Id, Reason = "bad" }));
 
+        // Assert
         Assert.Equal(StringConstants.InsufficientPrivilegeToBan, ex.Message);
     }
 
     [Fact]
     public async Task BanUserAsync_WhenActiveBanExists_ClosesPriorBanAsSuperseded_InsertsNewRow()
     {
+        // Arrange
         var actor = User("admin-1", "admin@example.com");
         var target = User("user-1", "user@example.com");
         SetupUsers(actor, target, [AppRoles.Admin], [AppRoles.User]);
@@ -134,8 +150,10 @@ public class BansServiceTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
+        // Act
         await _service.BanUserAsync(new BanUserRequest { UserId = target.Id, Reason = "new" });
 
+        // Assert
         var bans = await _context.UserBans.OrderBy(b => b.BannedAt).ToListAsync();
         Assert.Equal(2, bans.Count);
         Assert.NotNull(bans[0].UnbannedAt);
@@ -147,19 +165,23 @@ public class BansServiceTests : IDisposable
     [Fact]
     public async Task UnbanUserAsync_WhenNoActiveBan_ThrowsBusinessValidation()
     {
+        // Arrange
         var actor = User("admin-1", "admin@example.com");
         var target = User("user-1", "user@example.com");
         SetupUsers(actor, target, [AppRoles.Admin], [AppRoles.User]);
 
+        // Act
         var ex = await Assert.ThrowsAsync<BusinessValidationException>(() => _service.UnbanUserAsync(
             new UnbanUserRequest { UserId = target.Id }));
 
+        // Assert
         Assert.Equal(StringConstants.UserNotCurrentlyBanned, ex.Message);
     }
 
     [Fact]
     public async Task UnbanUserAsync_OnSuccess_SetsUnbannedAt_ClearsLockout_ResetsFailedCount()
     {
+        // Arrange
         var actor = User("admin-1", "admin@example.com");
         var target = User("user-1", "user@example.com");
         SetupUsers(actor, target, [AppRoles.Admin], [AppRoles.User]);
@@ -174,8 +196,10 @@ public class BansServiceTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
+        // Act
         await _service.UnbanUserAsync(new UnbanUserRequest { UserId = target.Id, UnbanReason = "appeal" });
 
+        // Assert
         var ban = await _context.UserBans.SingleAsync();
         Assert.NotNull(ban.UnbannedAt);
         Assert.Equal(actor.Id, ban.UnbannedByUserId);
@@ -187,6 +211,7 @@ public class BansServiceTests : IDisposable
     [Fact]
     public async Task QueryAsync_WithActiveOnly_ExcludesExpired_ExcludesExplicitlyUnbanned()
     {
+        // Arrange
         var user = User("user-1", "user@example.com");
         _context.Users.Add(user);
         _context.UserBans.AddRange(
@@ -195,8 +220,10 @@ public class BansServiceTests : IDisposable
             Ban(user.Id, "unbanned", DateTime.UtcNow.AddHours(-1), unbannedAt: DateTime.UtcNow));
         await _context.SaveChangesAsync();
 
+        // Act
         var result = await _service.QueryAsync(new BanQueryRequest { ActiveOnly = true });
 
+        // Assert
         var ban = Assert.Single(result.Items);
         Assert.Equal("active-permanent", ban.Reason);
         Assert.True(ban.IsActive);
@@ -206,6 +233,7 @@ public class BansServiceTests : IDisposable
     [Fact]
     public async Task QueryAsync_PaginationRespectsPageAndPageSize()
     {
+        // Arrange
         var user = User("user-1", "user@example.com");
         _context.Users.Add(user);
         _context.UserBans.AddRange(
@@ -214,8 +242,10 @@ public class BansServiceTests : IDisposable
             Ban(user.Id, "oldest", DateTime.UtcNow.AddMinutes(-3)));
         await _context.SaveChangesAsync();
 
+        // Act
         var result = await _service.QueryAsync(new BanQueryRequest { Page = 2, PageSize = 1 });
 
+        // Assert
         var ban = Assert.Single(result.Items);
         Assert.Equal("middle", ban.Reason);
         Assert.Equal(3, result.TotalCount);
