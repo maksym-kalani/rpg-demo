@@ -27,6 +27,7 @@ public class AuthService(
 {
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
+    /// <inheritdoc />
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
         var user = new AppUser
@@ -57,6 +58,7 @@ public class AuthService(
         return await GenerateAuthResponseAsync(user);
     }
 
+    /// <inheritdoc />
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
         var result = await signInManager.PasswordSignInAsync(
@@ -66,8 +68,6 @@ public class AuthService(
         {
             var lockedUser = await userManager.FindByNameAsync(request.UserName);
 
-            // Reveal ban details only to the account owner. Identity returns locked out
-            // before checking the password, so verify it explicitly without updating lockout state.
             if (lockedUser is null || !await userManager.CheckPasswordAsync(lockedUser, request.Password))
                 throw new AuthenticationException(StringConstants.InvalidUsernameOrPassword);
 
@@ -93,6 +93,7 @@ public class AuthService(
         return await GenerateAuthResponseAsync(user);
     }
 
+    /// <inheritdoc />
     public async Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request)
     {
         var tokenHash = HashToken(request.RefreshToken);
@@ -100,7 +101,6 @@ public class AuthService(
             .Include(r => r.User)
             .FirstOrDefaultAsync(r => r.Token == tokenHash);
 
-        // Token reuse detection: only trigger when a rotated token is replayed (not explicitly revoked ones)
         if (storedToken is not null && storedToken.IsRevoked && storedToken.RevokeReason == RevokeReason.Rotated)
         {
             await RefreshTokenOps.RevokeAllActiveAsync(dbContext, storedToken.UserId);
@@ -120,8 +120,6 @@ public class AuthService(
 
         await transaction.CommitAsync();
 
-        // Best-effort cleanup: remove expired tokens and user-revoked tokens, but keep
-        // rotated tokens so that reuse detection continues to work
         var staleTokens = await dbContext.RefreshTokens
             .Where(r => r.UserId == storedToken.UserId &&
                 (r.ExpiresAt <= DateTime.UtcNow ||
@@ -133,6 +131,7 @@ public class AuthService(
         return response;
     }
 
+    /// <inheritdoc />
     public async Task RevokeRefreshTokenAsync(RefreshTokenRequest request)
     {
         var tokenHash = HashToken(request.RefreshToken);
@@ -151,6 +150,7 @@ public class AuthService(
         await dbContext.SaveChangesAsync();
     }
 
+    /// <inheritdoc />
     public async Task AssignRoleAsync(AssignRoleRequest request)
     {
         var user = await userManager.FindByNameAsync(request.UserName)
@@ -171,6 +171,7 @@ public class AuthService(
         }
     }
 
+    /// <inheritdoc />
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
@@ -181,6 +182,7 @@ public class AuthService(
         await notificationService.SendPasswordResetTokenAsync(request.Email, token);
     }
 
+    /// <inheritdoc />
     public async Task ResetPasswordAsync(ResetPasswordRequest request)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
@@ -202,11 +204,11 @@ public class AuthService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id);
     }
 
+    /// <inheritdoc />
     public async Task ChangePasswordAsync(ChangePasswordRequest request)
     {
         var user = await GetCurrentUserAsync();
 
-        // Verify current password via SignInManager so failures count toward lockout.
         var signInResult = await signInManager.CheckPasswordSignInAsync(
             user, request.CurrentPassword, lockoutOnFailure: true);
 
@@ -280,7 +282,6 @@ public class AuthService(
 
     private async Task<(RefreshToken Entity, string RawToken)> GenerateRefreshTokenAsync(AppUser user)
     {
-        // Enforce max active sessions cap — revoke oldest tokens beyond limit (minus 1 for the new one)
         var maxSessions = _jwtSettings.MaxActiveSessionsPerUser;
         var activeTokens = await dbContext.RefreshTokens
             .Where(r => r.UserId == user.Id && r.RevokedAt == null && r.ExpiresAt > DateTime.UtcNow)

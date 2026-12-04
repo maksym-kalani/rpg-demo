@@ -14,6 +14,7 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole, string, Ide
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<UserBan> UserBans => Set<UserBan>();
 
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

@@ -6,6 +6,7 @@ namespace Unrolld.Data.Configurations;
 
 public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<RefreshToken> builder)
     {
         builder.HasKey(r => r.Id);

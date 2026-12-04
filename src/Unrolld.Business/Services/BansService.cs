@@ -26,6 +26,7 @@ public class BansService(
             .Add(nameof(UserBan.BannedAt), b => b.BannedAt)
             .Add(nameof(UserBan.BannedUntil), b => b.BannedUntil!);
 
+    /// <inheritdoc />
     public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Banning user {UserId}", request.UserId);
@@ -84,6 +85,7 @@ public class BansService(
         logger.LogDebug("Banned user {UserId}", request.UserId);
     }
 
+    /// <inheritdoc />
     public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Unbanning user {UserId}", request.UserId);
@@ -114,6 +116,7 @@ public class BansService(
         logger.LogDebug("Unbanned user {UserId}", request.UserId);
     }
 
+    /// <inheritdoc />
     public async Task<PagedResponse<UserBanResponse>> QueryAsync(BanQueryRequest request, CancellationToken ct = default)
     {
         logger.LogDebug("Querying user bans");

@@ -38,6 +38,7 @@ public class BansServiceTests : IDisposable
         _service = new BansService(_userManager, _context, Substitute.For<ILogger<BansService>>(), _authContext);
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _context.Dispose();

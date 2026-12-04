@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Unrolld.Data.Migrations;
 
-/// <inheritdoc />
 public partial class AddAppUserDeletedAt : Migration
 {
     /// <inheritdoc />

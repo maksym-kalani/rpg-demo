@@ -26,6 +26,7 @@ public class PagedQueryExtensionsTests : IDisposable
         _context = new AppDbContext(options);
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _context.Dispose();

@@ -36,6 +36,7 @@ public class UsersServiceTests : IDisposable
         _service = new UsersService(_context, _userManager, _authContext, Substitute.For<ILogger<UsersService>>());
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         _context.Dispose();
