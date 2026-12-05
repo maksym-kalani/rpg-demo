@@ -149,8 +149,8 @@ The table describes verification methods, not a new execution report.
 | Exceptions preserve their documented limits. | Quality checks. | Compare the logging and test-name exceptions with their scopes. |
 | Search patterns escape characters that have a special meaning in `ILike`. | Quality checks. | Run [PostgresLikePatternTests](../../tests/Unrolld.Business.Tests/Helpers/PostgresLikePatternTests.cs). |
 | The empty migration rejects invalid builders without adding operations. | Quality checks. | Inspect `Up` and `Down` in [AddAppUserRoleNavigation](../../src/Unrolld.Data/Migrations/20260713164247_AddAppUserRoleNavigation.cs). |
-| Body masking keeps a finite timeout. | Quality checks. | Inspect [MaskingRegex_OnConstruction_HasFiniteTimeout](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs) and run the test. |
-| Direct logs retain structured exceptions. | Quality checks. | Run [InvokeAsync_OnException_LogsStructuredMessageAndSameException](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs). |
+| Body masking keeps a finite timeout. | Quality checks. | Inspect `SensitiveBodyFieldsPattern` in [RequestLoggingMiddleware](../../src/Unrolld.Api/Middleware/RequestLoggingMiddleware.cs). |
+| Direct logs retain structured exceptions. | Quality checks. | Run [InvokeAsync_OnException_WritesSafeProblemAndLogsOriginalException](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs). |
 
 ## Open questions and risks
 

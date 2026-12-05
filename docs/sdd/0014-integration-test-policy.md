@@ -47,7 +47,7 @@ Provider and host tests would not replace the separate deployment checks.
 
 No test implementation, build change, deployment, or data migration applies to this documentation change.
 The existing build and unit test commands stay active. There is no separate integration suite or CI job to disable.
-Some existing tests use EF InMemory or compose framework services. They do not meet SDD 0013 and need separate cleanup.
+The unit test cleanup removes EF InMemory cases and cases that compose framework services. It retains isolated checks.
 
 ## Requirements coverage and verification
 
@@ -222,6 +222,12 @@ Sources: [SDD 0010](0010-api-infrastructure.md#requirements-coverage-and-verific
 Integration tests have no implementation authorization. No fixture, test runner, or CI integration is selected.
 Provider behavior, real Identity behavior, HTTP enforcement, and delivery behavior remain unverified by this draft.
 No product requirement, historical test result, or release condition changes because these checks are deferred.
+
+The active suite does not cover these paths removed during cleanup:
+
+- Storage-dependent account issuance, bans at sign-in, refresh rotation and revocation, and successful password changes and resets.
+- Persisted catalog writes and reads, account deletion, moderation writes and history, and list-query execution.
+- API route policy enforcement, rate-limit callback registration, host formatter selection, and combined middleware error and logging behavior.
 
 ## Implementation sequence
 

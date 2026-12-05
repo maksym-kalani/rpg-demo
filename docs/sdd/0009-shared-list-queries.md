@@ -159,7 +159,7 @@ See [SDD 0014](0014-integration-test-policy.md#shared-list-queries) for deferred
 - [NUL validation](../../src/Unrolld.Business/Models/Common/NoNullByteAttribute.cs).
 - [Ban query predicates](../../src/Unrolld.Business/Services/UserBanQueryExtensions.cs).
 - [Query tests](../../tests/Unrolld.Business.Tests/Services/PagedQueryExtensionsTests.cs).
-- [Response tests](../../tests/Unrolld.Business.Tests/Models/PagedResponseTests.cs).
+- [Response tests](../../tests/Unrolld.Business.Tests/Models/Common/PagedResponseTests.cs).
 - [NUL tests](../../tests/Unrolld.Business.Tests/Models/Common/NoNullByteAttributeTests.cs).
 
 These references identify inspected code and existing tests, not new execution results.

@@ -197,7 +197,7 @@ Source test files:
 - [GameSystemsControllerTests](../../tests/Unrolld.Api.Tests/Controllers/GameSystemsControllerTests.cs)
 - [GameSystemMapperTests](../../tests/Unrolld.Business.Tests/Mappers/GameSystemMapperTests.cs)
 - [PagedQueryExtensionsTests](../../tests/Unrolld.Business.Tests/Services/PagedQueryExtensionsTests.cs)
-- [PagedResponseTests](../../tests/Unrolld.Business.Tests/Models/PagedResponseTests.cs)
+- [PagedResponseTests](../../tests/Unrolld.Business.Tests/Models/Common/PagedResponseTests.cs)
 
 | PRD criterion | Inspected evidence |
 |---|---|

@@ -1,14 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Unrolld.Api.Extensions;
 using Unrolld.Api.Logging;
 
 namespace Unrolld.Api.Tests.Logging;
@@ -23,7 +18,7 @@ public class RedactingConsoleFormatterTests
     [InlineData("AccessToken")]
     [InlineData("RefreshToken")]
     [InlineData("CustomCredential")]
-    public void Write_WithSecretField_MasksMessageStateAndScopes(string property)
+    public void Write_OnSecretField_MasksMessageStateAndScopes(string property)
     {
         // Arrange
         const string secret = "message-secret-canary";
@@ -34,16 +29,18 @@ public class RedactingConsoleFormatterTests
             IncludeScopes = true,
             AdditionalSecretProperties = ["CustomCredential"],
         });
-        var formatter = new RedactingConsoleFormatter(options);
-        var scopes = new LoggerExternalScopeProvider();
-        using var scope = scopes.Push(new Dictionary<string, object?> { ["IdToken"] = scopeSecret, ["RequestId"] = 7 });
+        var sut = new RedactingConsoleFormatter(options);
+        var scopes = Substitute.For<IExternalScopeProvider>();
+        var scope = new Dictionary<string, object?> { ["IdToken"] = scopeSecret, ["RequestId"] = 7 };
+        scopes.When(provider => provider.ForEachScope(Arg.Any<Action<object?, List<object?>>>(), Arg.Any<List<object?>>()))
+            .Do(call => call.Arg<Action<object?, List<object?>>>()(scope, call.Arg<List<object?>>()));
         var entry = new LogEntry<KeyValuePair<string, object?>[]>(LogLevel.Warning, "Microsoft.Test", new EventId(12),
             [new("UserId", 42), new(property, secret), new("{OriginalFormat}", "User {UserId:D4}: {{{" + property + "}}}")],
             new InvalidOperationException("Operation failed"), (_, _) => $"User 0042: {{{secret}}}");
         using var writer = new StringWriter(CultureInfo.InvariantCulture);
 
         // Act
-        formatter.Write(entry, scopes, writer);
+        sut.Write(entry, scopes, writer);
 
         // Assert
         var output = writer.ToString();
@@ -63,19 +60,19 @@ public class RedactingConsoleFormatterTests
     [InlineData("maria@example.com", "m***@example.com")]
     [InlineData("m@example.com", "***@example.com")]
     [InlineData("invalid-email-canary", "[REDACTED]")]
-    public void Write_WithEmailField_MasksLocalPartInMessageAndState(string email, string expected)
+    public void Write_OnEmailField_MasksLocalPartInMessageAndState(string email, string expected)
     {
         // Arrange
         var options = Substitute.For<IOptionsMonitor<RedactingConsoleFormatterOptions>>();
         options.CurrentValue.Returns(new RedactingConsoleFormatterOptions());
-        var formatter = new RedactingConsoleFormatter(options);
+        var sut = new RedactingConsoleFormatter(options);
         var entry = new LogEntry<KeyValuePair<string, object?>[]>(LogLevel.Information, "Unrolld.Notifications", new EventId(1),
             [new("RecipientEmail", email), new("{OriginalFormat}", "Sent to {RecipientEmail}")],
             null, (_, _) => $"Sent to {email}");
         using var writer = new StringWriter(CultureInfo.InvariantCulture);
 
         // Act
-        formatter.Write(entry, null, writer);
+        sut.Write(entry, null, writer);
 
         // Assert
         var output = writer.ToString();
@@ -85,31 +82,4 @@ public class RedactingConsoleFormatterTests
         Assert.Equal(expected, json.RootElement.GetProperty("State").GetProperty("RecipientEmail").GetString());
     }
 
-    [Theory]
-    [InlineData("Production", true)]
-    [InlineData("Development", false)]
-    [InlineData("Staging", false)]
-    public async Task AddProductionConsoleLogging_OnEnvironment_SelectsFormatterOnlyInProduction(string environment, bool enabled)
-    {
-        // Arrange
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Logging:Console:FormatterOptions:AdditionalSecretProperties:0"] = "DeviceToken",
-        });
-
-        // Act
-        builder.AddProductionConsoleLogging();
-        await using var app = builder.Build();
-
-        // Assert
-        var options = app.Services.GetRequiredService<IOptionsMonitor<ConsoleLoggerOptions>>().CurrentValue;
-        Assert.Equal(enabled, options.FormatterName == RedactingConsoleFormatter.FormatterName);
-        if (enabled)
-        {
-            Assert.IsType<ConsoleLoggerProvider>(Assert.Single(app.Services.GetServices<ILoggerProvider>()));
-            var formatterOptions = app.Services.GetRequiredService<IOptionsMonitor<RedactingConsoleFormatterOptions>>().CurrentValue;
-            Assert.Contains("DeviceToken", formatterOptions.AdditionalSecretProperties);
-        }
-    }
 }

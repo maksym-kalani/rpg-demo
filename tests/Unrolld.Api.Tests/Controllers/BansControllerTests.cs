@@ -10,21 +10,21 @@ namespace Unrolld.Api.Tests.Controllers;
 public class BansControllerTests
 {
     private readonly IBansService _service = Substitute.For<IBansService>();
-    private readonly BansController _controller;
+    private readonly BansController sut;
 
     public BansControllerTests()
     {
-        _controller = new BansController(_service);
+        sut = new BansController(_service);
     }
 
     [Fact]
-    public async Task Ban_OnSuccess_ReturnsNoContent_PassesRequestToService()
+    public async Task Ban_OnSuccess_ReturnsNoContentAndForwardsRequest()
     {
         // Arrange
         var request = new BanUserRequest { UserId = "user-1", Reason = "bad" };
 
         // Act
-        var result = await _controller.Ban(request, CancellationToken.None);
+        var result = await sut.Ban(request, CancellationToken.None);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
@@ -32,13 +32,13 @@ public class BansControllerTests
     }
 
     [Fact]
-    public async Task Unban_OnSuccess_ReturnsNoContent_PassesRequestToService()
+    public async Task Unban_OnSuccess_ReturnsNoContentAndForwardsRequest()
     {
         // Arrange
         var request = new UnbanUserRequest { UserId = "user-1", UnbanReason = "appeal" };
 
         // Act
-        var result = await _controller.Unban(request, CancellationToken.None);
+        var result = await sut.Unban(request, CancellationToken.None);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
@@ -46,7 +46,7 @@ public class BansControllerTests
     }
 
     [Fact]
-    public async Task Query_PassesRequestThrough_ReturnsEnvelopeFromService()
+    public async Task Query_OnSuccess_ReturnsServiceEnvelope()
     {
         // Arrange
         var request = new BanQueryRequest { TargetUserId = "user-1", ActiveOnly = true };
@@ -60,7 +60,7 @@ public class BansControllerTests
         _service.QueryAsync(request, CancellationToken.None).Returns(expected);
 
         // Act
-        var result = await _controller.Query(request, CancellationToken.None);
+        var result = await sut.Query(request, CancellationToken.None);
 
         // Assert
         Assert.Same(expected, result.Value);
