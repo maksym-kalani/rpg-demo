@@ -160,7 +160,7 @@ Login and refresh must recheck current eligibility inside the shared protocol be
 Concurrent refresh cannot restore usable access after restriction completion.
 Requests already authenticated and executing are not cancelled.
 
-The current [bearer event](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) compares the stored security stamp with the token stamp.
+The current [bearer event](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs) compares the stored security stamp with the token stamp.
 It does not independently read deletion or active-ban state.
 Current [AuthService](../../src/Unrolld.Business/Services/AuthService.cs), `RefreshTokenAsync`, checks token state without an independent current account-restriction gate.
 The target requires the additional coordinated checks; existing stamp-call assertions do not prove complete cutoff.
@@ -169,7 +169,7 @@ Login reveals ban reason and permanent or temporary end information only after c
 A wrong password receives generic invalid-credential feedback, with no ban details.
 Correct-password feedback does not grant access. The accepted trade-off exposes password correctness during restriction.
 [AuthService.LoginAsync](../../src/Unrolld.Business/Services/AuthService.cs) already follows this feedback pattern for locked accounts.
-[RateLimitingExtensions](../../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs) configures a fixed window of ten auth requests per minute per remote IP.
+[RateLimitingExtensions](../../src/Unrolld.Api/Extensions/RateLimitingExtensions.cs) configures a fixed window of ten auth requests per minute per remote IP.
 Its queue limit is zero. [AuthController](../../src/Unrolld.Api/Controllers/AuthController.cs) selects that policy.
 [Program](../../src/Unrolld.Api/Program.cs) registers the limiter and adds its middleware.
 This is verified configuration evidence, not proven complete HTTP enforcement or correct production proxy handling.

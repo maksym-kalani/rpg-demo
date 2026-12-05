@@ -2,11 +2,12 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Unrolld.Api.Auth;
 using Unrolld.Business.Configuration;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Interfaces;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Extensions;
 
 public static class AuthenticationExtensions
 {

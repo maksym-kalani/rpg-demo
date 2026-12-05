@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Unrolld.Api.Errors;
 using Unrolld.Data;
 using Unrolld.Middleware;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Extensions;
 
 public static class WebApplicationExtensions
 {
@@ -19,20 +20,9 @@ public static class WebApplicationExtensions
         public WebApplication UseAppMiddleware()
         {
             app.UseMiddleware<RequestLoggingMiddleware>();
-            app.UseMiddleware<ExceptionHandlingMiddleware>();
-            return app;
-        }
-
-        public WebApplication UseSwaggerInDevelopment()
-        {
-            if (app.Environment.IsDevelopment())
-            {
-                app.MapOpenApi();
-                app.UseSwagger();
-                app.UseSwaggerUI();
-                app.MapSwagger();
-            }
-
+            app.UseStatusCodePages(context => ProblemDetailsHelper.WriteAsync(context.HttpContext,
+                context.HttpContext.Response.StatusCode));
+            app.UseRouting();
             return app;
         }
     }

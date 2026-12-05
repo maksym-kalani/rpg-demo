@@ -1,4 +1,4 @@
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Extensions;
 
 public static class DeveloperStubUiExtensions
 {

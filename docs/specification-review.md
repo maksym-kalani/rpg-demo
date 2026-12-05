@@ -112,7 +112,7 @@ DEC-03 does not independently decide ban, deletion, password-change, or password
 - [UsersService](../src/Unrolld.Business/Services/UsersService.cs), lines 22–80; [UserMapper](../src/Unrolld.Business/Mappers/UserMapper.cs), lines 8–16.
 - [UsersController](../src/Unrolld.Api/Controllers/UsersController.cs), lines 10–26.
 - [AuthService](../src/Unrolld.Business/Services/AuthService.cs), lines 96–151, 174–229, and 249–319.
-- [Bearer validation](../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs), lines 12–29.
+- [Bearer validation](../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs), lines 13–30.
 - [Recovery notifier](../src/Unrolld.Business/Services/ConsoleNotificationService.cs), lines 6–11.
 - [Request logging](../src/Unrolld.Api/Middleware/RequestLoggingMiddleware.cs), lines 14–94.
 - [JWT defaults](../src/Unrolld.Business/Configuration/JwtSettings.cs), lines 10–12.
@@ -663,7 +663,7 @@ Deleted participants must appear as `deleted user` without a link to their forme
 
 **Current evidence:** A correct password permits ban or lockout details. A wrong password gets generic failure. See AuthService, lines 62–88.
 The auth controller already has a per-IP limiter: ten requests per minute, without a queue.
-See [rate-limit policy](../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs), lines 9–23; [controller policy](../src/Unrolld.Api/Controllers/AuthController.cs), line 12.
+See [rate-limit policy](../src/Unrolld.Api/Extensions/RateLimitingExtensions.cs), lines 10–24; [controller policy](../src/Unrolld.Api/Controllers/AuthController.cs), line 12.
 [Program](../src/Unrolld.Api/Program.cs), lines 13 and 24, registers the policy and adds its middleware.
 These source facts do not establish correct client-IP handling behind a proxy or successful HTTP enforcement.
 
@@ -997,7 +997,7 @@ They remain visible even after all policy choices have answers.
 | FACT-06 | Moderation stores actor IDs but displays current emails. Expiry retains history and does not restore revoked sessions. | [UserBanMapper](../src/Unrolld.Business/Mappers/UserBanMapper.cs); [UserBan](../src/Unrolld.Data/Entities/UserBan.cs). |
 | FACT-07 | Controller policies do not automatically authorize future direct business-service callers. The current role-assignment caller is the Admin controller. | [AdminController](../src/Unrolld.Api/Controllers/AdminController.cs); ROLE-02–ROLE-06. |
 | FACT-08 | Auth cancellation parameters, structured operation logs, explicit mappers, transaction coverage, and storage-aligned validation differ from existing standards. | [Standards SDD](sdd/0001-project-standards.md); TECH-09, TECH-11, TECH-15. Keep these as implementation gaps, not silent standards exceptions. |
-| FACT-09 | Session secrets are hashed in storage. The current signing-key guard counts characters, not bytes or entropy. Positive option ranges lack explicit validation. | AuthService, lines 267–319; [Authentication setup](../src/Unrolld.Api/Helpers/AuthenticationExtensions.cs), lines 18–26; TECH-09 and TECH-13. |
+| FACT-09 | Session secrets are hashed in storage. The current signing-key guard counts characters, not bytes or entropy. Positive option ranges lack explicit validation. | AuthService, lines 267–319; [Authentication setup](../src/Unrolld.Api/Extensions/AuthenticationExtensions.cs), lines 19–27; TECH-09 and TECH-13. |
 | FACT-10 | Real Identity normalization, cookies, two-factor behavior, reset expiry, token single use, and security-stamp persistence need appropriate verification. | TECH-16; [Account access SDD](sdd/0002-account-access.md#open-questions-and-risks). No new external-login or two-factor story is implied. |
 | FACT-11 | Existing source evidence does not prove live PostgreSQL rollback, race outcomes, HTTP authorization, real email delivery, or production configuration. | TECH-04 and TECH-16. No demonstrated exploit or successful live deployment is claimed. |
 | FACT-12 | The planned ratings SDD link has no target file. Its recorded approved-draft hash cannot reconstruct an unstored draft object locally. | [PRD 0008](prd/0008-game-system-ratings-and-reviews.md). Keep approval provenance distinct from file existence. Neither finding disproves the recorded human approval. |

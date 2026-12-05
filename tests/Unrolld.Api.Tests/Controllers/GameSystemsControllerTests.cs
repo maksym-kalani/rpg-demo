@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using Unrolld.Api.Helpers;
+using Unrolld.Api.Extensions;
 using Unrolld.Business.Interfaces;
 using Unrolld.Business.Models.Auth;
 using Unrolld.Business.Models.Common;

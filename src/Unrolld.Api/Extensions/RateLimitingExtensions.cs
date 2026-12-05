@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
+using Unrolld.Api.Errors;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Extensions;
 
 public static class RateLimitingExtensions
 {
@@ -11,6 +12,8 @@ public static class RateLimitingExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = (context, _) => new ValueTask(ProblemDetailsHelper.WriteAsync(
+                context.HttpContext, StatusCodes.Status429TooManyRequests));
 
             options.AddPolicy(AuthPolicy, httpContext =>
             {

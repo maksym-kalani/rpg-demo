@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Unrolld.Api.Helpers;
+using Unrolld.Api.Extensions;
 using Unrolld.Business.Interfaces;
 using Unrolld.Business.Models.Auth;
 
