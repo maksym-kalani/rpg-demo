@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Unrolld.Business.Configuration;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Helpers;
@@ -19,7 +21,8 @@ public class BansService(
     UserManager<AppUser> userManager,
     AppDbContext dbContext,
     ILogger<BansService> logger,
-    IAuthContext authContext) : IBansService
+    IAuthContext authContext,
+    IOptions<OperationLoggingOptions> loggingOptions) : IBansService
 {
     private static readonly SortMap<UserBan> SortMap =
         new SortMap<UserBan>(nameof(UserBan.BannedAt), SortDirection.Desc, b => b.Id)
@@ -29,7 +32,7 @@ public class BansService(
     /// <inheritdoc />
     public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Banning user");
+        logger.LogDebug("Banning user {UserId}", loggingOptions.Value.Mask(request.UserId));
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (request.UserId == actingUserId)
@@ -82,13 +85,13 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Banned user");
+        logger.LogDebug("Banned user {UserId}", loggingOptions.Value.Mask(request.UserId));
     }
 
     /// <inheritdoc />
     public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Unbanning user");
+        logger.LogDebug("Unbanning user {UserId}", loggingOptions.Value.Mask(request.UserId));
         var actingUserId = authContext.GetUserIdOrThrow();
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
@@ -113,7 +116,7 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Unbanned user");
+        logger.LogDebug("Unbanned user {UserId}", loggingOptions.Value.Mask(request.UserId));
     }
 
     /// <inheritdoc />

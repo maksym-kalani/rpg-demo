@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Unrolld.Business.Configuration;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Helpers;
@@ -17,7 +19,8 @@ public class UsersService(
     AppDbContext dbContext,
     UserManager<AppUser> userManager,
     IAuthContext authContext,
-    ILogger<UsersService> logger) : IUsersService
+    ILogger<UsersService> logger,
+    IOptions<OperationLoggingOptions> loggingOptions) : IUsersService
 {
     private static readonly SortMap<AppUser> SortMap =
         new SortMap<AppUser>(nameof(AppUser.UserName), SortDirection.Asc, u => u.Id)
@@ -83,7 +86,7 @@ public class UsersService(
     /// <inheritdoc />
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
-        logger.LogDebug("Deleting user");
+        logger.LogDebug("Deleting user {UserId}", loggingOptions.Value.Mask(id));
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (id == actingUserId)
@@ -116,7 +119,7 @@ public class UsersService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id, ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Deleted user");
+        logger.LogDebug("Deleted user {UserId}", loggingOptions.Value.Mask(id));
     }
 
     private static Task EnsureSucceededAsync(IdentityResult result)

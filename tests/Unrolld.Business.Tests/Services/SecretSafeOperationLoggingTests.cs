@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NSubstitute;
+using Unrolld.Business.Configuration;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Interfaces;
 using Unrolld.Business.Models.Bans;
@@ -14,13 +16,16 @@ namespace Unrolld.Business.Tests.Services;
 
 public class SecretSafeOperationLoggingTests
 {
-    [Fact]
-    public async Task CatalogOperations_OnSubmittedValues_LogOnlyOperationMetadata()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CatalogOperations_OnSubmittedValues_UseConfiguredLoggingDetails(bool includeDetails)
     {
         // Arrange
         await using var context = CreateContext();
         var logger = Substitute.For<ILogger<GameSystemService>>();
-        var service = new GameSystemService(context, logger);
+        var service = new GameSystemService(context, logger,
+            Options.Create(new OperationLoggingOptions { IncludeDetails = includeDetails }));
         const string name = "catalog-secret-canary@example.invalid";
 
         // Act
@@ -33,7 +38,16 @@ public class SecretSafeOperationLoggingTests
         await service.DeleteAsync(created.Id);
 
         // Assert
-        AssertSafe(logger, name, created.Id.ToString());
+        if (includeDetails)
+        {
+            var messages = logger.ReceivedCalls().Where(c => c.GetMethodInfo().Name == nameof(ILogger.Log))
+                .Select(c => c.GetArguments()[2]!.ToString()).ToArray();
+            Assert.Contains($"Created game system {created.Id} with name {name}", messages);
+        }
+        else
+        {
+            AssertSafe(logger, name, created.Id.ToString());
+        }
     }
 
     [Theory]
@@ -52,8 +66,9 @@ public class SecretSafeOperationLoggingTests
         const string id = "submitted-secret-canary@example.invalid";
         var userLogger = Substitute.For<ILogger<UsersService>>();
         var banLogger = Substitute.For<ILogger<BansService>>();
-        var userService = new UsersService(context, users, auth, userLogger);
-        var banService = new BansService(users, context, banLogger, auth);
+        var loggingOptions = Options.Create(new OperationLoggingOptions());
+        var userService = new UsersService(context, users, auth, userLogger, loggingOptions);
+        var banService = new BansService(users, context, banLogger, auth, loggingOptions);
 
         // Act
         await Assert.ThrowsAsync<NotFoundException>(() => operation switch

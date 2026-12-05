@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NSubstitute;
+using Unrolld.Business.Configuration;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Interfaces;
 using Unrolld.Business.Models.Auth;
@@ -33,7 +35,8 @@ public sealed class UsersServiceTests : IDisposable
         _userManager = Substitute.For<UserManager<AppUser>>(
             userStore, null, null, null, null, null, null, null, null);
         _authContext = Substitute.For<IAuthContext>();
-        _service = new UsersService(_context, _userManager, _authContext, Substitute.For<ILogger<UsersService>>());
+        _service = new UsersService(_context, _userManager, _authContext, Substitute.For<ILogger<UsersService>>(),
+            Options.Create(new OperationLoggingOptions()));
     }
 
     /// <inheritdoc />

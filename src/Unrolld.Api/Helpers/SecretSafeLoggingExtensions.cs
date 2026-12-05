@@ -1,9 +1,26 @@
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.Options;
 
 namespace Unrolld.Api.Helpers;
 
 public static class SecretSafeLoggingExtensions
 {
+    public static void AddApplicationLogging(this WebApplicationBuilder builder)
+    {
+        if (builder.Environment.IsProduction())
+        {
+            builder.Logging.AddSecretSafeLogging();
+            return;
+        }
+
+        builder.Services.AddHttpLogging(options =>
+        {
+            options.LoggingFields = HttpLoggingFields.RequestPath | HttpLoggingFields.RequestHeaders
+                | HttpLoggingFields.ResponseHeaders;
+            options.CombineLogs = true;
+        });
+    }
+
     public static ILoggingBuilder AddSecretSafeLogging(this ILoggingBuilder logging)
     {
         logging.Services.PostConfigure<LoggerFilterOptions>(options =>

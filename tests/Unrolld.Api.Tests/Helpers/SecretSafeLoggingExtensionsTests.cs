@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -11,6 +13,60 @@ namespace Unrolld.Api.Tests.Helpers;
 
 public class SecretSafeLoggingExtensionsTests
 {
+    [Theory]
+    [InlineData("Production", false)]
+    [InlineData("Development", true)]
+    [InlineData("Staging", true)]
+    public async Task AddApplicationLogging_OnEnvironment_FiltersFrameworkLogsOnlyInProduction(string environmentName, bool enabled)
+    {
+        // Arrange
+        using var capture = new CapturedLogs();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environmentName });
+        builder.AddApplicationLogging();
+        builder.Logging.ClearProviders().AddProvider(capture).AddFilter<CapturedLogs>("Microsoft.AspNetCore", LogLevel.Trace);
+        await using var app = builder.Build();
+        var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Microsoft.AspNetCore.Test");
+
+        // Act
+        logger.LogTrace("Framework diagnostic");
+
+        // Assert
+        Assert.Equal(enabled, capture.Entries.Any(entry => entry.Message == "Framework diagnostic"));
+    }
+
+    [Fact]
+    public async Task AddApplicationLogging_InDevelopment_RedactsCredentialsFromHttpDiagnostics()
+    {
+        // Arrange
+        const string category = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
+        using var capture = new CapturedLogs();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.AddApplicationLogging();
+        builder.Logging.ClearProviders().AddProvider(capture).AddFilter<CapturedLogs>(category, LogLevel.Information);
+        await using var app = builder.Build();
+        var pipeline = ((IApplicationBuilder)app).New();
+        pipeline.UseHttpLogging();
+        pipeline.Run(context =>
+        {
+            context.Response.Headers.SetCookie = "session=response-token-canary";
+            return Task.CompletedTask;
+        });
+        var requestContext = new DefaultHttpContext { RequestServices = app.Services };
+        requestContext.Request.Path = "/diagnostic";
+        requestContext.Request.QueryString = new QueryString("?token=query-token-canary");
+        requestContext.Request.Headers.Authorization = "Bearer auth-token-canary";
+        requestContext.Request.Headers.Cookie = "session=cookie-token-canary";
+
+        // Act
+        await pipeline.Build()(requestContext);
+
+        // Assert
+        var entry = Assert.Single(capture.Entries, entry => entry.Category == category);
+        Assert.Contains("/diagnostic", entry.AllValues);
+        Assert.Contains("[Redacted]", entry.AllValues);
+        Assert.DoesNotContain("-canary", entry.AllValues);
+    }
+
     [Fact]
     public void AddSecretSafeLogging_OnProviderOverridesAndReload_BlocksUnauditedCategoriesAtEveryLevel()
     {

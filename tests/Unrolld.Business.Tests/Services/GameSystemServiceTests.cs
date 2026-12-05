@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Unrolld.Business.Configuration;
 using Unrolld.Business.Models.Common;
 using Unrolld.Business.Models.GameSystem;
 using Unrolld.Business.Services;
@@ -20,7 +22,8 @@ public sealed class GameSystemServiceTests : IDisposable
             .Options;
 
         _context = new AppDbContext(options);
-        _service = new GameSystemService(_context, NullLogger<GameSystemService>.Instance);
+        _service = new GameSystemService(_context, NullLogger<GameSystemService>.Instance,
+            Options.Create(new OperationLoggingOptions()));
     }
 
     /// <inheritdoc />

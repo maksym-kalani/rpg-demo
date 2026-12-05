@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -14,6 +16,7 @@ public class ExceptionHandlingMiddlewareTests
 {
     private readonly ExceptionHandlingMiddleware _middleware;
     private readonly DefaultHttpContext _httpContext = new();
+    private readonly IWebHostEnvironment _production = CreateEnvironment(Environments.Production);
     private Exception? _exceptionToThrow;
 
     public ExceptionHandlingMiddlewareTests()
@@ -22,7 +25,7 @@ public class ExceptionHandlingMiddlewareTests
             ? throw _exceptionToThrow
             : Task.CompletedTask;
 
-        _middleware = new ExceptionHandlingMiddleware(next, NullLogger<ExceptionHandlingMiddleware>.Instance);
+        _middleware = new ExceptionHandlingMiddleware(next, NullLogger<ExceptionHandlingMiddleware>.Instance, _production);
         _httpContext.Response.Body = new MemoryStream();
     }
 
@@ -51,15 +54,16 @@ public class ExceptionHandlingMiddlewareTests
 
     [Theory]
     [MemberData(nameof(SecretExceptionCases))]
-    public async Task InvokeAsync_OnUntrustedException_LogsOnlySafeTrace(Exception failure, int status)
+    public async Task InvokeAsync_InProduction_LogsExceptionTypeAndStackWithoutSecrets(Exception failure, int status)
     {
         // Arrange
         using var capture = new CapturedLogs();
         using var factory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(capture));
         var context = new DefaultHttpContext { TraceIdentifier = "safe-trace" };
         context.Response.Body = new MemoryStream();
+        failure.Data["token"] = "data-canary";
         var middleware = new ExceptionHandlingMiddleware(_ => throw failure,
-            factory.CreateLogger<ExceptionHandlingMiddleware>());
+            factory.CreateLogger<ExceptionHandlingMiddleware>(), _production);
 
         // Act
         await middleware.InvokeAsync(context);
@@ -69,9 +73,12 @@ public class ExceptionHandlingMiddlewareTests
         var entry = Assert.Single(capture.Entries);
         Assert.Null(entry.Exception);
         Assert.DoesNotContain("canary", entry.AllValues);
-        var field = Assert.Single(entry.State, p => p.Key != "{OriginalFormat}");
-        Assert.Equal("TraceId", field.Key);
-        Assert.Equal("safe-trace", field.Value);
+        Assert.Contains(new KeyValuePair<string, object?>("TraceId", "safe-trace"), entry.State);
+        var details = Assert.IsType<string>(Assert.Single(entry.State, p => p.Key == "ExceptionDetails").Value);
+        Assert.Contains($"{failure.GetType().FullName}: [REDACTED]", details);
+        Assert.Contains(nameof(ExceptionHandlingMiddleware.InvokeAsync), details);
+        if (failure.InnerException is { } inner)
+            Assert.Contains($"{inner.GetType().FullName}: [REDACTED]", details);
     }
 
     [Theory]
@@ -90,9 +97,9 @@ public class ExceptionHandlingMiddlewareTests
     }
 
     [Theory]
-    [InlineData(LogLevel.Warning, "[{TraceId}] Conflict")]
-    [InlineData(LogLevel.Error, "[{TraceId}] Unhandled exception")]
-    public async Task InvokeAsync_OnException_LogsStructuredMessageWithoutException(LogLevel level, string template)
+    [InlineData("Development", LogLevel.Warning, "Conflict")]
+    [InlineData("Staging", LogLevel.Error, "Unhandled exception")]
+    public async Task InvokeAsync_OutsideProduction_LogsOriginalException(string environmentName, LogLevel level, string failure)
     {
         // Arrange
         Exception exception = level == LogLevel.Warning
@@ -100,7 +107,7 @@ public class ExceptionHandlingMiddlewareTests
             : new InvalidOperationException("Unexpected");
         var logger = Substitute.For<ILogger<ExceptionHandlingMiddleware>>();
         logger.IsEnabled(level).Returns(true);
-        var middleware = new ExceptionHandlingMiddleware(_ => throw exception, logger);
+        var middleware = new ExceptionHandlingMiddleware(_ => throw exception, logger, CreateEnvironment(environmentName));
         _httpContext.TraceIdentifier = "logging-trace";
 
         // Act
@@ -110,12 +117,13 @@ public class ExceptionHandlingMiddlewareTests
         var call = Assert.Single(logger.ReceivedCalls(), c => c.GetMethodInfo().Name == nameof(ILogger.Log));
         var arguments = call.GetArguments();
         Assert.Equal(level, arguments[0]);
-        Assert.Null(arguments[3]);
+        Assert.Same(exception, arguments[3]);
         var state = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(arguments[2]);
         KeyValuePair<string, object?>[] expectedState =
         [
             new("TraceId", "logging-trace"),
-            new("{OriginalFormat}", template),
+            new("Failure", failure),
+            new("{OriginalFormat}", "[{TraceId}] {Failure}"),
         ];
         Assert.Equal(expectedState, state);
     }
@@ -130,7 +138,7 @@ public class ExceptionHandlingMiddlewareTests
         context.Response.Body = new MemoryStream();
         var failure = new OperationCanceledException("cancelled-canary", cancellation.Token);
         var middleware = new ExceptionHandlingMiddleware(_ => throw failure,
-            NullLogger<ExceptionHandlingMiddleware>.Instance);
+            NullLogger<ExceptionHandlingMiddleware>.Instance, _production);
 
         // Act
         var thrown = await Assert.ThrowsAsync<OperationCanceledException>(() => middleware.InvokeAsync(context));
@@ -150,7 +158,7 @@ public class ExceptionHandlingMiddlewareTests
         await context.Response.WriteAsync("first-chunk", CancellationToken.None);
         var failure = new InvalidOperationException("stream-failure-canary");
         var middleware = new ExceptionHandlingMiddleware(_ => throw failure,
-            NullLogger<ExceptionHandlingMiddleware>.Instance);
+            NullLogger<ExceptionHandlingMiddleware>.Instance, _production);
 
         // Act
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(context));
@@ -159,6 +167,13 @@ public class ExceptionHandlingMiddlewareTests
         Assert.Same(failure, thrown);
         Assert.Equal("first-chunk".Length, context.Response.Body.Length);
         Assert.Equal(200, context.Response.StatusCode);
+    }
+
+    private static IWebHostEnvironment CreateEnvironment(string name)
+    {
+        var environment = Substitute.For<IWebHostEnvironment>();
+        environment.EnvironmentName.Returns(name);
+        return environment;
     }
 
     private sealed class StartedResponseFeature : Microsoft.AspNetCore.Http.Features.HttpResponseFeature
