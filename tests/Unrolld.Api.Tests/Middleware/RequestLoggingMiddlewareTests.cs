@@ -1,172 +1,170 @@
 using System.Text;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.Logging;
-using Unrolld.Api.Tests.Infrastructure;
+using NSubstitute;
 using Unrolld.Middleware;
 
 namespace Unrolld.Api.Tests.Middleware;
 
 public class RequestLoggingMiddlewareTests
 {
-    private static readonly string[] s_completionFields = ["DurationMs", "Method", "Route", "StatusCode", "TraceId"];
+    private readonly ILogger<RequestLoggingMiddleware> _logger = Substitute.For<ILogger<RequestLoggingMiddleware>>();
+    private readonly DefaultHttpContext _httpContext = new();
+    private readonly RequestLoggingMiddleware _middleware;
 
-    [Fact]
-    public async Task InvokeAsync_OnNonSeekableRequest_DoesNotReadOrReplaceBodyStreams()
+    public RequestLoggingMiddlewareTests()
+    {
+        RequestDelegate next = ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status200OK;
+            return Task.CompletedTask;
+        };
+
+        _logger.IsEnabled(LogLevel.Debug).Returns(true);
+        _middleware = new RequestLoggingMiddleware(next, _logger);
+        _httpContext.Response.Body = new MemoryStream();
+    }
+
+    public static TheoryData<string, string> SensitiveFieldCases => new()
+    {
+        { "password", "Secret123!" },
+        { "token", "eyJhbGciOi..." },
+        { "secret", "my-secret-value" },
+        { "apiKey", "ak_12345" },
+        { "accessToken", "access-tok" },
+        { "refreshToken", "refresh-tok" },
+    };
+
+    [Theory]
+    [MemberData(nameof(SensitiveFieldCases))]
+    public async Task InvokeAsync_OnSensitiveField_SanitizesValue(string fieldName, string fieldValue)
     {
         // Arrange
-        using var capture = new CapturedLogs();
-        using var factory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(capture));
-        var context = new DefaultHttpContext();
-        using var request = new UntouchableRequestStream();
-        using var response = new MemoryStream();
-        context.Request.Body = request;
-        context.Request.ContentLength = 64;
-        context.Response.Body = response;
-        var middleware = new RequestLoggingMiddleware(ctx =>
-        {
-            Assert.Same(request, ctx.Request.Body);
-            Assert.Same(response, ctx.Response.Body);
-            return Task.CompletedTask;
-        }, factory.CreateLogger<RequestLoggingMiddleware>());
+        var json = $@"{{""email"":""user@test.com"",""{fieldName}"":""{fieldValue}""}}";
+        SetRequestBody(json);
 
         // Act
-        await middleware.InvokeAsync(context);
+        await _middleware.InvokeAsync(_httpContext);
 
         // Assert
-        Assert.Same(request, context.Request.Body);
-        Assert.Same(response, context.Response.Body);
-        Assert.Single(capture.Entries);
+        var bodyLog = GetLoggedBody();
+        Assert.NotNull(bodyLog);
+        Assert.DoesNotContain(fieldValue, bodyLog);
+        Assert.Contains("***", bodyLog);
     }
 
     [Fact]
-    public async Task InvokeAsync_OnLargeResponse_LogsMetadataWithoutChangingContent()
+    public async Task InvokeAsync_OnNonSensitiveField_PreservesValue()
     {
         // Arrange
-        using var capture = new CapturedLogs();
-        using var factory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(capture));
-        var context = new DefaultHttpContext();
-        using var output = new MemoryStream();
-        context.Response.Body = output;
-        var json = "{\"name\":\"" + new string('a', 100_000) + "\",\"password\":\"secret-value\"}";
-        var middleware = new RequestLoggingMiddleware(
-            ctx => ctx.Response.WriteAsync(json, CancellationToken.None),
-            factory.CreateLogger<RequestLoggingMiddleware>());
+        var json = @"{""email"":""user@test.com"",""name"":""John""}";
+        SetRequestBody(json);
 
         // Act
-        await middleware.InvokeAsync(context);
+        await _middleware.InvokeAsync(_httpContext);
 
         // Assert
-        var entry = Assert.Single(capture.Entries);
-        Assert.DoesNotContain("secret-value", entry.AllValues);
-        Assert.Equal(s_completionFields, entry.State.Where(p => p.Key != "{OriginalFormat}").Select(p => p.Key).Order());
-        Assert.Same(output, context.Response.Body);
+        var bodyLog = GetLoggedBody();
+        Assert.NotNull(bodyLog);
+        Assert.Contains("user@test.com", bodyLog);
+        Assert.Contains("John", bodyLog);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_OnSensitiveFieldCaseInsensitive_SanitizesValue()
+    {
+        // Arrange
+        var json = @"{""Password"":""Secret123!""}";
+        SetRequestBody(json);
+
+        // Act
+        await _middleware.InvokeAsync(_httpContext);
+
+        // Assert
+        var bodyLog = GetLoggedBody();
+        Assert.NotNull(bodyLog);
+        Assert.DoesNotContain("Secret123!", bodyLog);
+        Assert.Contains("***", bodyLog);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_OnSensitiveResponseBody_SanitizesValue()
+    {
+        // Arrange
+        var responseJson = @"{""accessToken"":""eyJhbGci..."",""refreshToken"":""O4LYZZ..."",""expiresAt"":""2026-04-22T21:38:47Z""}";
+        RequestDelegate next = ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status200OK;
+            var bytes = Encoding.UTF8.GetBytes(responseJson);
+            return ctx.Response.Body.WriteAsync(bytes, 0, bytes.Length, CancellationToken.None);
+        };
+        var middleware = new RequestLoggingMiddleware(next, _logger);
+
+        // Act
+        await middleware.InvokeAsync(_httpContext);
+
+        // Assert
+        var bodyLog = GetLoggedBody("Response body:");
+        Assert.NotNull(bodyLog);
+        Assert.DoesNotContain("eyJhbGci", bodyLog);
+        Assert.DoesNotContain("O4LYZZ", bodyLog);
+        Assert.Contains("expiresAt", bodyLog);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_OnLargeResponse_MasksLogsWithoutChangingContent()
+    {
+        // Arrange
+        var json = "{\"name\":\"" + new string('a', 100_000) + "\",\"password\":\"secret-value\"}";
+        var output = (MemoryStream)_httpContext.Response.Body;
+        var middleware = new RequestLoggingMiddleware(
+            ctx => ctx.Response.WriteAsync(json, CancellationToken.None), _logger);
+
+        // Act
+        await middleware.InvokeAsync(_httpContext);
+
+        // Assert
+        var bodyLog = GetLoggedBody("Response body:");
+        Assert.NotNull(bodyLog);
+        Assert.DoesNotContain("secret-value", bodyLog);
+        Assert.Contains("***", bodyLog);
         Assert.Equal(json, Encoding.UTF8.GetString(output.ToArray()));
     }
 
-    private sealed class UntouchableRequestStream : Stream
-    {
-        /// <inheritdoc />
-        public override bool CanRead => true;
-        /// <inheritdoc />
-        public override bool CanSeek => false;
-        /// <inheritdoc />
-        public override bool CanWrite => false;
-        /// <inheritdoc />
-        public override long Length => throw new InvalidOperationException("Body length must not be inspected");
-        /// <inheritdoc />
-        public override long Position
-        {
-            get => throw new InvalidOperationException("Body position must not be inspected");
-            set => throw new InvalidOperationException("Body position must not be changed");
-        }
-        /// <inheritdoc />
-        public override void Flush() => throw new InvalidOperationException("Body must not be flushed");
-        /// <inheritdoc />
-        public override int Read(byte[] buffer, int offset, int count) => throw new InvalidOperationException("Body must not be read");
-        /// <inheritdoc />
-        public override long Seek(long offset, SeekOrigin origin) => throw new InvalidOperationException("Body must not be sought");
-        /// <inheritdoc />
-        public override void SetLength(long value) => throw new InvalidOperationException("Body length must not be changed");
-        /// <inheritdoc />
-        public override void Write(byte[] buffer, int offset, int count) => throw new InvalidOperationException("Body must not be written");
-    }
-
-    [Theory]
-    [InlineData(false, 500)]
-    [InlineData(true, 499)]
-    public async Task InvokeAsync_OnEscapingFailure_LogsSafeCompletionAndRethrows(bool cancelled, int status)
+    [Fact]
+    public void MaskingRegex_OnConstruction_HasFiniteTimeout()
     {
         // Arrange
-        using var capture = new CapturedLogs();
-        using var factory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(capture));
-        var context = new DefaultHttpContext();
-        context.Request.Method = "GET";
-        context.Request.Path = "/failure-path-canary";
-        using var cancellation = new CancellationTokenSource();
-        if (cancelled)
-        {
-            await cancellation.CancelAsync();
-            context.RequestAborted = cancellation.Token;
-        }
-        Exception failure = cancelled ? new OperationCanceledException("failure-canary", cancellation.Token)
-            : new InvalidOperationException("failure-canary");
-        var middleware = new RequestLoggingMiddleware(_ => throw failure,
-            factory.CreateLogger<RequestLoggingMiddleware>());
+        var field = typeof(RequestLoggingMiddleware).GetField("SensitiveBodyFieldsPattern",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
         // Act
-        var thrown = await Assert.ThrowsAnyAsync<Exception>(() => middleware.InvokeAsync(context));
+        var regex = Assert.IsType<System.Text.RegularExpressions.Regex>(field?.GetValue(null));
 
         // Assert
-        Assert.Same(failure, thrown);
-        var entry = Assert.Single(capture.Entries);
-        Assert.Null(entry.Exception);
-        Assert.Equal(status, entry.State.Single(p => p.Key == "StatusCode").Value);
-        Assert.Equal("<unmatched>", entry.State.Single(p => p.Key == "Route").Value);
-        Assert.DoesNotContain("canary", entry.AllValues);
+        Assert.InRange(regex.MatchTimeout, TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(1));
     }
 
-    [Theory]
-    [InlineData(LogLevel.Trace)]
-    [InlineData(LogLevel.Debug)]
-    [InlineData(LogLevel.Information)]
-    public async Task InvokeAsync_OnSecretBearingExchange_LogsOnlyCompletionMetadata(LogLevel level)
+    private void SetRequestBody(string body)
     {
-        // Arrange
-        using var capture = new CapturedLogs();
-        using var factory = LoggerFactory.Create(b => b.SetMinimumLevel(level).AddProvider(capture));
-        var context = new DefaultHttpContext();
-        context.TraceIdentifier = "safe-trace";
-        context.Request.Method = "POST";
-        context.Request.Path = "/api/items/path-canary";
-        context.Request.QueryString = new QueryString("?email=query-canary@example.invalid");
-        context.Request.Headers["X-Custom"] = "header-canary";
-        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("body-canary"));
-        context.Request.ContentLength = context.Request.Body.Length;
-        context.Response.Body = new MemoryStream();
-        context.SetEndpoint(new RouteEndpoint(_ => Task.CompletedTask,
-            RoutePatternFactory.Parse("api/items/{id}"), 0, EndpointMetadataCollection.Empty, "ignored"));
-        var middleware = new RequestLoggingMiddleware(async ctx =>
-        {
-            ctx.Response.StatusCode = 201;
-            await ctx.Response.WriteAsync("response-canary", CancellationToken.None);
-        }, factory.CreateLogger<RequestLoggingMiddleware>());
+        var bytes = Encoding.UTF8.GetBytes(body);
+        _httpContext.Request.Body = new MemoryStream(bytes);
+        _httpContext.Request.ContentLength = bytes.Length;
+        _httpContext.Request.ContentType = "application/json";
+    }
 
-        // Act
-        await middleware.InvokeAsync(context);
+    private string? GetLoggedBody(string marker = "Request body:")
+    {
+        var calls = _logger.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(ILogger.Log))
+            .Where(c =>
+            {
+                var args = c.GetArguments();
+                return args[0] is LogLevel.Debug
+                       && args[2]?.ToString()?.Contains(marker) == true;
+            })
+            .ToList();
 
-        // Assert
-        var entry = Assert.Single(capture.Entries);
-        Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Null(entry.Exception);
-        var state = entry.State.Where(p => p.Key != "{OriginalFormat}").ToDictionary();
-        Assert.Equal(s_completionFields, state.Keys.Order().ToArray());
-        Assert.Equal("POST", state["Method"]);
-        Assert.Equal("api/items/{id}", state["Route"]);
-        Assert.Equal(201, state["StatusCode"]);
-        Assert.Equal("safe-trace", state["TraceId"]);
-        Assert.True(Assert.IsType<double>(state["DurationMs"]) >= 0);
-        Assert.DoesNotContain("canary", entry.AllValues);
+        return calls.FirstOrDefault()?.GetArguments()[2]?.ToString();
     }
 }

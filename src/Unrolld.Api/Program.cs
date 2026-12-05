@@ -3,11 +3,11 @@ using Unrolld.Business;
 using Unrolld.Data;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddApplicationLogging();
+builder.AddProductionConsoleLogging();
 
 builder.Services
     .AddData(builder.Configuration)
-    .AddBusiness(builder.Configuration, includeOperationDetails: !builder.Environment.IsProduction());
+    .AddBusiness(builder.Configuration);
 
 builder.Services.AddJwtAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddAuthorizationPolicies();

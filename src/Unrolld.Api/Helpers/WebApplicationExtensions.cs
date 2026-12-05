@@ -20,9 +20,6 @@ public static class WebApplicationExtensions
         {
             app.UseMiddleware<RequestLoggingMiddleware>();
             app.UseMiddleware<ExceptionHandlingMiddleware>();
-            app.UseRouting();
-            if (!app.Environment.IsProduction())
-                app.UseHttpLogging();
             return app;
         }
 

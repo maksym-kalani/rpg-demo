@@ -83,15 +83,15 @@ public class UsersService(
     /// <inheritdoc />
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Deleting user {UserId}", id);
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (id == actingUserId)
             throw new BusinessValidationException(StringConstants.CannotDeleteSelf);
 
-        var user = await userManager.FindByIdAsync(id);
-        logger.LogDebug("Deleting user {UserId}", user?.Id);
-        if (user is null)
-            throw new NotFoundException(StringConstants.UserNotFound.Format(id));
+        var user = await userManager.FindByIdAsync(id)
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(id));
 
         if (user.DeletedAt is not null)
             throw new ConflictException(StringConstants.UserAlreadyDeleted);
@@ -117,7 +117,8 @@ public class UsersService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id, ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Deleted user {UserId}", user.Id);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Deleted user {UserId}", id);
     }
 
     private static Task EnsureSucceededAsync(IdentityResult result)

@@ -8,10 +8,9 @@ namespace Unrolld.Business;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration, bool includeOperationDetails = false)
+    public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
-        services.Configure<OperationLoggingOptions>(options => options.IncludeDetails = includeOperationDetails);
         services.AddScoped<IGameSystemService, GameSystemService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IBansService, BansService>();
