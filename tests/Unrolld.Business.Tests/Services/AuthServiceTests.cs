@@ -7,9 +7,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using Unrolld.Business.Configuration;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
-using Unrolld.Business.Configuration;
 using Unrolld.Business.Interfaces;
 using Unrolld.Business.Models.Auth;
 using Unrolld.Business.Services;
@@ -18,7 +18,7 @@ using Unrolld.Data.Entities;
 
 namespace Unrolld.Business.Tests.Services;
 
-public class AuthServiceTests : IDisposable
+public sealed class AuthServiceTests : IDisposable
 {
     private readonly AppDbContext _context;
     private readonly UserManager<AppUser> _userManager;
@@ -63,6 +63,7 @@ public class AuthServiceTests : IDisposable
     public void Dispose()
     {
         _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     private static string HashToken(string token)
@@ -440,7 +441,7 @@ public class AuthServiceTests : IDisposable
         Assert.True(response.ExpiresAt > DateTime.UtcNow);
         Assert.Single(_context.RefreshTokens);
         Assert.NotNull(createdUser);
-        Assert.Equal("newuser", createdUser!.UserName);
+        Assert.Equal("newuser", createdUser.UserName);
         Assert.Equal("new@test.com", createdUser.Email);
     }
 

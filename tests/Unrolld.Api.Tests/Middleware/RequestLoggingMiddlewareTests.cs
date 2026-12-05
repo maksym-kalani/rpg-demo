@@ -96,7 +96,7 @@ public class RequestLoggingMiddlewareTests
         {
             ctx.Response.StatusCode = StatusCodes.Status200OK;
             var bytes = Encoding.UTF8.GetBytes(responseJson);
-            return ctx.Response.Body.WriteAsync(bytes, 0, bytes.Length);
+            return ctx.Response.Body.WriteAsync(bytes, 0, bytes.Length, CancellationToken.None);
         };
         var middleware = new RequestLoggingMiddleware(next, _logger);
 
@@ -109,6 +109,40 @@ public class RequestLoggingMiddlewareTests
         Assert.DoesNotContain("eyJhbGci", bodyLog);
         Assert.DoesNotContain("O4LYZZ", bodyLog);
         Assert.Contains("expiresAt", bodyLog);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_OnLargeResponse_MasksLogsWithoutChangingContent()
+    {
+        // Arrange
+        var json = "{\"name\":\"" + new string('a', 100_000) + "\",\"password\":\"secret-value\"}";
+        var output = (MemoryStream)_httpContext.Response.Body;
+        var middleware = new RequestLoggingMiddleware(
+            ctx => ctx.Response.WriteAsync(json, CancellationToken.None), _logger);
+
+        // Act
+        await middleware.InvokeAsync(_httpContext);
+
+        // Assert
+        var bodyLog = GetLoggedBody("Response body:");
+        Assert.NotNull(bodyLog);
+        Assert.DoesNotContain("secret-value", bodyLog);
+        Assert.Contains("***", bodyLog);
+        Assert.Equal(json, Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [Fact]
+    public void MaskingRegex_OnConstruction_HasFiniteTimeout()
+    {
+        // Arrange
+        var field = typeof(RequestLoggingMiddleware).GetField("SensitiveBodyFieldsPattern",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        // Act
+        var regex = Assert.IsType<System.Text.RegularExpressions.Regex>(field?.GetValue(null));
+
+        // Assert
+        Assert.InRange(regex.MatchTimeout, TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(1));
     }
 
     private void SetRequestBody(string body)

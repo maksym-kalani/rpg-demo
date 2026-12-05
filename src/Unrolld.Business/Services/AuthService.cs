@@ -6,11 +6,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Unrolld.Business.Configuration;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Helpers;
 using Unrolld.Business.Interfaces;
-using Unrolld.Business.Configuration;
 using Unrolld.Business.Models.Auth;
 using Unrolld.Data;
 using Unrolld.Data.Entities;
@@ -80,8 +80,8 @@ public class AuthService(
                 throw new AuthenticationException(StringConstants.AccountLockedOut);
 
             throw new AuthenticationException(activeBan.BannedUntil is null
-                ? string.Format(StringConstants.BannedPermanently, activeBan.Reason)
-                : string.Format(StringConstants.BannedTemporarily, activeBan.BannedUntil, activeBan.Reason));
+                ? StringConstants.BannedPermanently.Format(activeBan.Reason)
+                : StringConstants.BannedTemporarily.Format(activeBan.BannedUntil, activeBan.Reason));
         }
 
         if (!result.Succeeded)
@@ -154,14 +154,14 @@ public class AuthService(
     public async Task AssignRoleAsync(AssignRoleRequest request)
     {
         var user = await userManager.FindByNameAsync(request.UserName)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.UserName));
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserName));
 
         var validRoles = new[] { AppRoles.Admin, AppRoles.Moderator, AppRoles.User };
         if (!validRoles.Contains(request.Role))
-            throw new BusinessValidationException(string.Format(StringConstants.InvalidRole, request.Role, string.Join(", ", validRoles)));
+            throw new BusinessValidationException(StringConstants.InvalidRole.Format(request.Role, string.Join(", ", validRoles)));
 
         if (await userManager.IsInRoleAsync(user, request.Role))
-            throw new ConflictException(string.Format(StringConstants.UserAlreadyHasRole, request.Role));
+            throw new ConflictException(StringConstants.UserAlreadyHasRole.Format(request.Role));
 
         var result = await userManager.AddToRoleAsync(user, request.Role);
         if (!result.Succeeded)

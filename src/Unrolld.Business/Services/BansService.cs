@@ -29,7 +29,8 @@ public class BansService(
     /// <inheritdoc />
     public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Banning user {UserId}", request.UserId);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Banning user {UserId}", request.UserId);
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (request.UserId == actingUserId)
@@ -44,7 +45,7 @@ public class BansService(
 
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.UserId));
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserId));
 
         await EnsureCanActOnAsync(actor, target);
 
@@ -82,17 +83,19 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Banned user {UserId}", request.UserId);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Banned user {UserId}", request.UserId);
     }
 
     /// <inheritdoc />
     public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Unbanning user {UserId}", request.UserId);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Unbanning user {UserId}", request.UserId);
         var actingUserId = authContext.GetUserIdOrThrow();
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, request.UserId));
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserId));
 
         await EnsureCanActOnAsync(actor, target);
 
@@ -113,7 +116,8 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Unbanned user {UserId}", request.UserId);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Unbanned user {UserId}", request.UserId);
     }
 
     /// <inheritdoc />
@@ -135,7 +139,8 @@ public class BansService(
             query = query.Active(DateTime.UtcNow);
 
         var result = await query.ToPagedResponseAsync(request, SortMap, b => b.ToResponse(), ct);
-        logger.LogDebug("Retrieved {Count} of {Total} user bans", result.Items.Count, result.TotalCount);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Retrieved {Count} of {Total} user bans", result.Items.Count, result.TotalCount);
         return result;
     }
 

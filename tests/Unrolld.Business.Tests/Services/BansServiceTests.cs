@@ -16,7 +16,7 @@ using AuthorizationException = Unrolld.Business.Exceptions.AuthorizationExceptio
 
 namespace Unrolld.Business.Tests.Services;
 
-public class BansServiceTests : IDisposable
+public sealed class BansServiceTests : IDisposable
 {
     private readonly AppDbContext _context;
     private readonly UserManager<AppUser> _userManager;
@@ -42,6 +42,7 @@ public class BansServiceTests : IDisposable
     public void Dispose()
     {
         _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     [Fact]

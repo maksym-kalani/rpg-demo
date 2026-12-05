@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Unrolld.Business.Constants;
 
 public static class StringConstants
@@ -11,8 +13,8 @@ public static class StringConstants
     public const string InvalidOrExpiredRefreshToken = "Invalid or expired refresh token.";
     public const string TokenDoesNotBelongToUser = "Token does not belong to the current user.";
     public const string UserIdNotFoundInToken = "User ID not found in token.";
-    public const string BannedPermanently = "You are permanently banned. Reason: {0}";
-    public const string BannedTemporarily = "You are banned until {0:u}. Reason: {1}";
+    public static readonly CompositeFormat BannedPermanently = CompositeFormat.Parse("You are permanently banned. Reason: {0}");
+    public static readonly CompositeFormat BannedTemporarily = CompositeFormat.Parse("You are banned until {0:u}. Reason: {1}");
     public const string UserNameClaim = "username";
 
     // Password reset
@@ -34,12 +36,12 @@ public static class StringConstants
 
     // General
     public const string InternalError = "An internal error occurred";
-    public const string UserNotFound = "User '{0}' not found.";
-    public const string InvalidRole = "Invalid role '{0}'. Valid roles: {1}";
-    public const string UserAlreadyHasRole = "User already has role '{0}'.";
+    public static readonly CompositeFormat UserNotFound = CompositeFormat.Parse("User '{0}' not found.");
+    public static readonly CompositeFormat InvalidRole = CompositeFormat.Parse("Invalid role '{0}'. Valid roles: {1}");
+    public static readonly CompositeFormat UserAlreadyHasRole = CompositeFormat.Parse("User already has role '{0}'.");
 
     // Paged queries
-    public const string UnsupportedSortField = "Sort field '{0}' is not supported. Supported fields: {1}.";
+    public static readonly CompositeFormat UnsupportedSortField = CompositeFormat.Parse("Sort field '{0}' is not supported. Supported fields: {1}.");
     public const string PageTooLarge = "Requested page is too large.";
 
     // Bans

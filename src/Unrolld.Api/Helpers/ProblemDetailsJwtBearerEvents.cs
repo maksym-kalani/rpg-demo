@@ -26,7 +26,6 @@ public class ProblemDetailsJwtBearerEvents(UserManager<AppUser> userManager) : J
         if (user is null || user.SecurityStamp != stampInToken)
         {
             context.Fail("Security stamp mismatch.");
-            return;
         }
     }
 

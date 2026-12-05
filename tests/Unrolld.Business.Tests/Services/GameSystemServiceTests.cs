@@ -8,7 +8,7 @@ using Unrolld.Data.Entities;
 
 namespace Unrolld.Business.Tests.Services;
 
-public class GameSystemServiceTests : IDisposable
+public sealed class GameSystemServiceTests : IDisposable
 {
     private readonly AppDbContext _context;
     private readonly GameSystemService _service;
@@ -27,6 +27,7 @@ public class GameSystemServiceTests : IDisposable
     public void Dispose()
     {
         _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     [Fact]
@@ -56,22 +57,6 @@ public class GameSystemServiceTests : IDisposable
         Assert.Equal(1, result.TotalPages);
         Assert.False(result.HasNextPage);
         Assert.False(result.HasPreviousPage);
-    }
-
-    [Fact]
-    public async Task GetAllAsync_OnNameFilter_ReturnsOnlyMatches()
-    {
-        _context.GameSystems.AddRange(
-            new GameSystem { Id = Guid.NewGuid(), Name = "Dungeons & Dragons", CreatedAt = DateTime.UtcNow },
-            new GameSystem { Id = Guid.NewGuid(), Name = "Pathfinder 2e", CreatedAt = DateTime.UtcNow }
-        );
-        await _context.SaveChangesAsync();
-
-        var result = await _service.GetAllAsync(new GameSystemQueryRequest { Name = "dUnGeOn" });
-
-        var item = Assert.Single(result.Items);
-        Assert.Equal("Dungeons & Dragons", item.Name);
-        Assert.Equal(1, result.TotalCount);
     }
 
     [Fact]

@@ -35,11 +35,9 @@ public class UsersService(
             .Include(u => u.UserRoles)
             .ThenInclude(ur => ur.Role);
 
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var search = request.Search.ToLower();
-            query = query.Where(u => u.UserName!.ToLower().Contains(search) || u.Email!.ToLower().Contains(search));
-        }
+        if (PostgresLikePattern.ForLiteralSubstring(request.Search) is { } pattern)
+            query = query.Where(u => EF.Functions.ILike(u.UserName!, pattern, PostgresLikePattern.EscapeCharacter)
+                || EF.Functions.ILike(u.Email!, pattern, PostgresLikePattern.EscapeCharacter));
 
         if (!string.IsNullOrWhiteSpace(request.Role))
             query = query.Where(u => u.UserRoles.Any(ur => ur.Role.Name == request.Role));
@@ -77,21 +75,23 @@ public class UsersService(
             TotalCount = page.TotalCount,
         };
 
-        logger.LogDebug("Retrieved {Count} of {Total} users", result.Items.Count, result.TotalCount);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Retrieved {Count} of {Total} users", result.Items.Count, result.TotalCount);
         return result;
     }
 
     /// <inheritdoc />
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
-        logger.LogDebug("Deleting user {UserId}", id);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Deleting user {UserId}", id);
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (id == actingUserId)
             throw new BusinessValidationException(StringConstants.CannotDeleteSelf);
 
         var user = await userManager.FindByIdAsync(id)
-            ?? throw new NotFoundException(string.Format(StringConstants.UserNotFound, id));
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(id));
 
         if (user.DeletedAt is not null)
             throw new ConflictException(StringConstants.UserAlreadyDeleted);
@@ -117,7 +117,8 @@ public class UsersService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id, ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Deleted user {UserId}", id);
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Deleted user {UserId}", id);
     }
 
     private static Task EnsureSucceededAsync(IdentityResult result)

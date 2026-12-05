@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
+using Unrolld.Business.Helpers;
 using Unrolld.Business.Models.Common;
 
 namespace Unrolld.Business.Services;
@@ -44,8 +45,7 @@ internal static class PagedQueryExtensions
             : (request.SortBy, request.SortDirection);
 
         if (!sortMap.TryGet(field, out var keySelector))
-            throw new BusinessValidationException(string.Format(
-                StringConstants.UnsupportedSortField,
+            throw new BusinessValidationException(StringConstants.UnsupportedSortField.Format(
                 field,
                 string.Join(", ", sortMap.SupportedFields)));
 

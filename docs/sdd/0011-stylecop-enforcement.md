@@ -71,10 +71,5 @@ Builds enforce only the rules in the [implementation record](#implementation-rec
 
 ## Implementation record
 
-This section records the implementation. It is not part of the approved draft.
-
-- [Shared build settings](../../Directory.Build.props) use `StyleCop.Analyzers` 1.3.180 and enable the .NET SDK style rules during builds.
-- [The shared rule settings](../../.editorconfig) select `SA1027`, `SA1300`, `SA1302`, `SA1500`, `IDE0055`, `IDE0065`, and `IDE0161`.
-- `IDE0055` checks C# formatting during builds. Keep `dotnet format --verify-no-changes` as a separate CI check.
-- The build checks tabs, uppercase element initials, interface prefixes, Allman braces, `using` placement, and file-scoped namespaces.
-- The analyzers do not check EF Core designer files or model snapshots. Run the formatter on editable migration files after EF Core creates them.
+The current policy is recorded in [C# analysis and style policy](0012-csharp-analysis-and-style.md).
+Its build and formatter contracts replace the earlier build-only contract and warning policy above.
