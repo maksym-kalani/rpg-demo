@@ -40,6 +40,12 @@ dotnet run --project src/Unrolld.Api
 
 The API starts at `http://localhost:8080`. Database migrations run automatically on startup.
 
+### 5. Run tests
+
+```bash
+dotnet test Unrolld.sln
+```
+
 ## EF Core migrations
 
 Create a new migration:
