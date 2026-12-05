@@ -15,65 +15,60 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         {
             await next(context);
         }
-        catch (Exception) when (context.Response.HasStarted)
-        {
-            throw;
-        }
-        catch (BadHttpRequestException ex)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Invalid HTTP request", GetTraceId(context));
-            await WriteExceptionAsync(context, ex.StatusCode);
-        }
-        catch (PasswordValidationException ex)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Password validation failed", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status400BadRequest,
-                StringConstants.PasswordValidationFailed,
-                new Dictionary<string, object?> { ["errors"] = ex.Errors });
-        }
-        catch (AuthenticationException ex)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Authentication failed", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status401Unauthorized, ex.Message);
-        }
-        catch (AuthorizationException ex)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Access denied", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status403Forbidden, ex.Message);
-        }
-        catch (NotFoundException ex)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Resource not found", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status404NotFound, ex.Message);
-        }
-        catch (ConflictException ex)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Conflict", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status409Conflict, ex.Message);
-        }
-        catch (BusinessValidationException ex)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Validation failed", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status400BadRequest, ex.Message);
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Persistence conflict", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status409Conflict);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "UserNameIndex" or "EmailIndex" } provider)
-        {
-            logger.LogWarning(ex, "[{TraceId}] Registration conflict", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status409Conflict,
-                provider.ConstraintName == "UserNameIndex"
-                    ? StringConstants.UsernameAlreadyInUse
-                    : StringConstants.EmailAlreadyInUse);
-        }
         catch (Exception ex)
         {
-            logger.LogError(ex, "[{TraceId}] Unhandled exception", GetTraceId(context));
-            await WriteExceptionAsync(context, StatusCodes.Status500InternalServerError,
-                StringConstants.InternalError);
+            LogException(context, ex);
+            if (context.Response.HasStarted)
+                throw;
+
+            await (ex switch
+            {
+                BadHttpRequestException request => WriteExceptionAsync(context, request.StatusCode),
+                PasswordValidationException password => WriteExceptionAsync(context, StatusCodes.Status400BadRequest,
+                    StringConstants.PasswordValidationFailed,
+                    new Dictionary<string, object?> { ["errors"] = password.Errors }),
+                AuthenticationException => WriteExceptionAsync(context, StatusCodes.Status401Unauthorized, ex.Message),
+                AuthorizationException => WriteExceptionAsync(context, StatusCodes.Status403Forbidden, ex.Message),
+                NotFoundException => WriteExceptionAsync(context, StatusCodes.Status404NotFound, ex.Message),
+                ConflictException => WriteExceptionAsync(context, StatusCodes.Status409Conflict, ex.Message),
+                BusinessValidationException => WriteExceptionAsync(context, StatusCodes.Status400BadRequest, ex.Message),
+                DbUpdateConcurrencyException => WriteExceptionAsync(context, StatusCodes.Status409Conflict),
+                DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "UserNameIndex" or "EmailIndex" } provider }
+                    => WriteExceptionAsync(context, StatusCodes.Status409Conflict,
+                        provider.ConstraintName == "UserNameIndex"
+                            ? StringConstants.UsernameAlreadyInUse
+                            : StringConstants.EmailAlreadyInUse),
+                _ => WriteExceptionAsync(context, StatusCodes.Status500InternalServerError, StringConstants.InternalError)
+            });
+        }
+    }
+
+    private void LogException(HttpContext context, Exception exception)
+    {
+        var traceId = GetTraceId(context);
+        switch (exception)
+        {
+            case PasswordValidationException:
+                logger.LogWarning(exception, "[{TraceId}] Password validation failed", traceId);
+                break;
+            case AuthenticationException:
+                logger.LogWarning(exception, "[{TraceId}] Authentication failed", traceId);
+                break;
+            case AuthorizationException:
+                logger.LogWarning(exception, "[{TraceId}] Access denied", traceId);
+                break;
+            case NotFoundException:
+                logger.LogWarning(exception, "[{TraceId}] Resource not found", traceId);
+                break;
+            case ConflictException:
+                logger.LogWarning(exception, "[{TraceId}] Conflict", traceId);
+                break;
+            case BusinessValidationException:
+                logger.LogWarning(exception, "[{TraceId}] Validation failed", traceId);
+                break;
+            default:
+                logger.LogError(exception, "[{TraceId}] Unhandled exception", traceId);
+                break;
         }
     }
 

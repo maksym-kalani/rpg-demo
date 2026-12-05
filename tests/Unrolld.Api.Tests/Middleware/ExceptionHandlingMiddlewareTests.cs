@@ -1,8 +1,12 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using NSubstitute;
+using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
 using Unrolld.Middleware;
 using AuthenticationException = Unrolld.Business.Exceptions.AuthenticationException;
@@ -51,21 +55,108 @@ public class ExceptionHandlingMiddlewareTests
         Assert.StartsWith("application/problem+json", _httpContext.Response.ContentType);
     }
 
-    [Fact]
-    public async Task InvokeAsync_OnStartedResponse_RethrowsOriginalException()
+    public static TheoryData<Exception, int, string> MappedErrorCases => new()
+    {
+        { new BadHttpRequestException("private-canary", 400), 400, "Bad Request" },
+        { new BadHttpRequestException("private-canary", 413), 413, "Payload Too Large" },
+        { new DbUpdateConcurrencyException("private-canary"), 409, "Conflict" },
+        { new DbUpdateException("private-canary", new PostgresException("private-canary", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: "UserNameIndex")), 409, StringConstants.UsernameAlreadyInUse },
+        { new DbUpdateException("private-canary", new PostgresException("private-canary", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: "EmailIndex")), 409, StringConstants.EmailAlreadyInUse },
+    };
+
+    [Theory]
+    [MemberData(nameof(MappedErrorCases))]
+    public async Task InvokeAsync_OnMappedError_PreservesErrorLogAndWritesSafeProblem(
+        Exception exception, int status, string title)
     {
         // Arrange
-        var exception = new InvalidOperationException("private-canary");
-        _exceptionToThrow = exception;
-        var feature = Substitute.For<IHttpResponseFeature>();
-        feature.HasStarted.Returns(true);
-        _httpContext.Features.Set(feature);
+        var logger = Substitute.For<ILogger<ExceptionHandlingMiddleware>>();
+        var middleware = new ExceptionHandlingMiddleware(_ => throw exception, logger);
+        _httpContext.TraceIdentifier = "mapped-error-trace";
+        _httpContext.Response.StatusCode = StatusCodes.Status202Accepted;
+        _httpContext.Response.Headers["X-Partial"] = "discard";
+        var output = (MemoryStream)_httpContext.Response.Body;
+        await _httpContext.Response.WriteAsync("partial response", CancellationToken.None);
 
         // Act
-        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() => _middleware.InvokeAsync(_httpContext));
+        await middleware.InvokeAsync(_httpContext);
+
+        // Assert
+        Assert.Equal(status, _httpContext.Response.StatusCode);
+        Assert.StartsWith("application/problem+json", _httpContext.Response.ContentType);
+        Assert.False(_httpContext.Response.Headers.ContainsKey("X-Partial"));
+        using var problem = JsonDocument.Parse(output.ToArray());
+        Assert.Equal(status, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal(title, problem.RootElement.GetProperty("title").GetString());
+        Assert.Equal("mapped-error-trace", problem.RootElement.GetProperty("traceId").GetString());
+        Assert.DoesNotContain("private-canary", problem.RootElement.GetRawText());
+        var arguments = Assert.Single(logger.ReceivedCalls(), call => call.GetMethodInfo().Name == nameof(ILogger.Log))
+            .GetArguments();
+        Assert.Equal(LogLevel.Error, arguments[0]);
+        Assert.Same(exception, arguments[3]);
+        var state = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(arguments[2]);
+        Assert.Equal(new KeyValuePair<string, object?>[]
+        {
+            new("TraceId", "mapped-error-trace"),
+            new("{OriginalFormat}", "[{TraceId}] Unhandled exception"),
+        }, state);
+    }
+
+    public static TheoryData<Exception, LogLevel, string> StartedResponseCases => new()
+    {
+        { new PasswordValidationException(["Too short"]), LogLevel.Warning, "[{TraceId}] Password validation failed" },
+        { new AuthenticationException("Bad creds"), LogLevel.Warning, "[{TraceId}] Authentication failed" },
+        { new AuthorizationException("Forbidden"), LogLevel.Warning, "[{TraceId}] Access denied" },
+        { new NotFoundException("Not found"), LogLevel.Warning, "[{TraceId}] Resource not found" },
+        { new ConflictException("Conflict"), LogLevel.Warning, "[{TraceId}] Conflict" },
+        { new BusinessValidationException("Invalid"), LogLevel.Warning, "[{TraceId}] Validation failed" },
+        { new InvalidOperationException("private-canary"), LogLevel.Error, "[{TraceId}] Unhandled exception" },
+        { new BadHttpRequestException("private-canary", 400), LogLevel.Error, "[{TraceId}] Unhandled exception" },
+        { new DbUpdateConcurrencyException("private-canary"), LogLevel.Error, "[{TraceId}] Unhandled exception" },
+        { new DbUpdateException("private-canary", new PostgresException("private-canary", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: "UserNameIndex")), LogLevel.Error, "[{TraceId}] Unhandled exception" },
+        { new DbUpdateException("private-canary", new PostgresException("private-canary", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: "EmailIndex")), LogLevel.Error, "[{TraceId}] Unhandled exception" },
+    };
+
+    [Theory]
+    [MemberData(nameof(StartedResponseCases))]
+    public async Task InvokeAsync_OnStartedResponse_RethrowsOriginalException(Exception exception, LogLevel level, string template)
+    {
+        // Arrange
+        var logger = Substitute.For<ILogger<ExceptionHandlingMiddleware>>();
+        var loggerFactory = Substitute.For<ILoggerFactory>();
+        loggerFactory.CreateLogger(typeof(ExceptionHandlingMiddleware).FullName!).Returns(logger);
+        var middleware = new RequestLoggingMiddleware(_ => throw exception,
+            NullLogger<RequestLoggingMiddleware>.Instance, loggerFactory);
+        var feature = Substitute.For<IHttpResponseFeature>();
+        feature.HasStarted.Returns(true);
+        feature.StatusCode = StatusCodes.Status202Accepted;
+        feature.Headers = new HeaderDictionary { ["X-Existing"] = "preserved" };
+        _httpContext.Features.Set(feature);
+        var output = new MemoryStream();
+        _httpContext.Response.Body = output;
+        await output.WriteAsync(new byte[] { 1, 2, 3 }, CancellationToken.None);
+        _httpContext.TraceIdentifier = "started-trace";
+        feature.ClearReceivedCalls();
+
+        // Act
+        var actual = await Record.ExceptionAsync(() => middleware.InvokeAsync(_httpContext));
 
         // Assert
         Assert.Same(exception, actual);
+        Assert.Equal(StatusCodes.Status202Accepted, _httpContext.Response.StatusCode);
+        Assert.Equal("preserved", _httpContext.Response.Headers["X-Existing"]);
+        Assert.Equal(new byte[] { 1, 2, 3 }, output.ToArray());
+        Assert.Same(output, _httpContext.Response.Body);
+        Assert.DoesNotContain(feature.ReceivedCalls(), call => call.GetMethodInfo().Name.StartsWith("set_", StringComparison.Ordinal));
+        var arguments = Assert.Single(logger.ReceivedCalls(), call => call.GetMethodInfo().Name == nameof(ILogger.Log)).GetArguments();
+        Assert.Equal(level, arguments[0]);
+        Assert.Same(exception, arguments[3]);
+        var state = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(arguments[2]);
+        Assert.Equal(new KeyValuePair<string, object?>[]
+        {
+            new("TraceId", "started-trace"),
+            new("{OriginalFormat}", template),
+        }, state);
     }
 
     [Theory]

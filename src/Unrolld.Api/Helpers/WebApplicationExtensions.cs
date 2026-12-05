@@ -18,7 +18,6 @@ public static class WebApplicationExtensions
 
         public WebApplication UseAppMiddleware()
         {
-            app.UseMiddleware<ExceptionHandlingMiddleware>();
             app.UseMiddleware<RequestLoggingMiddleware>();
             app.UseStatusCodePages(context => ProblemDetailsHelper.WriteAsync(context.HttpContext,
                 context.HttpContext.Response.StatusCode));
