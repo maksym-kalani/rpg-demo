@@ -6,6 +6,7 @@ using NSubstitute;
 using Unrolld.Business.Configuration;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Interfaces;
+using Unrolld.Business.Models.Auth;
 using Unrolld.Business.Models.Bans;
 using Unrolld.Business.Models.GameSystem;
 using Unrolld.Business.Services;
@@ -38,40 +39,51 @@ public class SecretSafeOperationLoggingTests
         await service.DeleteAsync(created.Id);
 
         // Assert
-        if (includeDetails)
-        {
-            var messages = logger.ReceivedCalls().Where(c => c.GetMethodInfo().Name == nameof(ILogger.Log))
-                .Select(c => c.GetArguments()[2]!.ToString()).ToArray();
-            Assert.Contains($"Created game system {created.Id} with name {name}", messages);
-        }
-        else
-        {
-            AssertSafe(logger, name, created.Id.ToString());
-        }
+        var messages = GetLogMessages(logger);
+        Assert.Contains($"Created game system {created.Id} with name {(includeDetails ? name : "[REDACTED]")}", messages);
+        if (!includeDetails)
+            Assert.All(messages, message => Assert.DoesNotContain(name, message));
     }
 
     [Theory]
-    [InlineData("delete")]
-    [InlineData("ban")]
-    [InlineData("unban")]
-    public async Task AccountOperations_OnUntrustedIdentifier_LogOnlyOperationMetadata(string operation)
+    [InlineData("delete", false)]
+    [InlineData("ban", false)]
+    [InlineData("unban", false)]
+    [InlineData("delete", true)]
+    [InlineData("ban", true)]
+    [InlineData("unban", true)]
+    public async Task AccountOperations_OnSubmittedIdentifier_LogOnlyStoredUserId(string operation, bool accountExists)
     {
         // Arrange
         await using var context = CreateContext();
         using var users = Substitute.For<UserManager<AppUser>>(
             Substitute.For<IUserStore<AppUser>>(), null, null, null, null, null, null, null, null);
         var auth = Substitute.For<IAuthContext>();
-        auth.UserId.Returns("actor");
-        users.FindByIdAsync("actor").Returns(new AppUser { Id = "actor" });
+        var actor = new AppUser { Id = "actor" };
+        auth.UserId.Returns(actor.Id);
+        users.FindByIdAsync(actor.Id).Returns(actor);
         const string id = "submitted-secret-canary@example.invalid";
+        var target = new AppUser { Id = "stored-user-id", DeletedAt = DateTime.UtcNow };
+        if (accountExists)
+        {
+            users.FindByIdAsync(id).Returns(target);
+            users.GetRolesAsync(actor).Returns(new List<string> { AppRoles.User });
+            users.GetRolesAsync(target).Returns(new List<string> { AppRoles.User });
+        }
+
         var userLogger = Substitute.For<ILogger<UsersService>>();
         var banLogger = Substitute.For<ILogger<BansService>>();
-        var loggingOptions = Options.Create(new OperationLoggingOptions());
-        var userService = new UsersService(context, users, auth, userLogger, loggingOptions);
-        var banService = new BansService(users, context, banLogger, auth, loggingOptions);
+        var userService = new UsersService(context, users, auth, userLogger);
+        var banService = new BansService(users, context, banLogger, auth);
+        var expectedError = (accountExists, operation) switch
+        {
+            (false, _) => typeof(NotFoundException),
+            (true, "delete") => typeof(ConflictException),
+            _ => typeof(AuthorizationException),
+        };
 
         // Act
-        await Assert.ThrowsAsync<NotFoundException>(() => operation switch
+        await Assert.ThrowsAsync(expectedError, () => operation switch
         {
             "delete" => userService.DeleteAsync(id),
             "ban" => banService.BanUserAsync(new BanUserRequest { UserId = id, Reason = id }),
@@ -79,22 +91,22 @@ public class SecretSafeOperationLoggingTests
         });
 
         // Assert
-        if (operation == "delete") AssertSafe(userLogger, id);
-        else AssertSafe(banLogger, id);
+        var message = Assert.Single(GetLogMessages(operation == "delete" ? userLogger : banLogger));
+        Assert.DoesNotContain(id, message);
+        if (accountExists) Assert.Contains(target.Id, message);
+        else Assert.DoesNotContain(target.Id, message);
     }
 
     private static AppDbContext CreateContext() => new(new DbContextOptionsBuilder<AppDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static void AssertSafe<T>(ILogger<T> logger, params string[] prohibited)
-    {
-        var entries = logger.ReceivedCalls().Where(c => c.GetMethodInfo().Name == nameof(ILogger.Log)).ToArray();
-        Assert.NotEmpty(entries);
-        foreach (var entry in entries)
+    private static string[] GetLogMessages(ILogger logger) => logger.ReceivedCalls()
+        .Where(call => call.GetMethodInfo().Name == nameof(ILogger.Log))
+        .Select(call =>
         {
-            var args = entry.GetArguments();
+            var args = call.GetArguments();
             Assert.Null(args[3]);
-            foreach (var value in prohibited) Assert.DoesNotContain(value, args[2]!.ToString()!);
-        }
-    }
+            return args[2]!.ToString()!;
+        })
+        .ToArray();
 }

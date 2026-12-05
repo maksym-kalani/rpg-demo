@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Unrolld.Business.Configuration;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Helpers;
@@ -21,8 +19,7 @@ public class BansService(
     UserManager<AppUser> userManager,
     AppDbContext dbContext,
     ILogger<BansService> logger,
-    IAuthContext authContext,
-    IOptions<OperationLoggingOptions> loggingOptions) : IBansService
+    IAuthContext authContext) : IBansService
 {
     private static readonly SortMap<UserBan> SortMap =
         new SortMap<UserBan>(nameof(UserBan.BannedAt), SortDirection.Desc, b => b.Id)
@@ -32,7 +29,6 @@ public class BansService(
     /// <inheritdoc />
     public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Banning user {UserId}", loggingOptions.Value.Mask(request.UserId));
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (request.UserId == actingUserId)
@@ -46,8 +42,10 @@ public class BansService(
             throw new BusinessValidationException(StringConstants.BannedUntilMustBeFuture);
 
         var actor = await GetUserAsync(actingUserId);
-        var target = await userManager.FindByIdAsync(request.UserId)
-            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserId));
+        var target = await userManager.FindByIdAsync(request.UserId);
+        logger.LogDebug("Banning user {UserId}", target?.Id);
+        if (target is null)
+            throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserId));
 
         await EnsureCanActOnAsync(actor, target);
 
@@ -85,17 +83,18 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Banned user {UserId}", loggingOptions.Value.Mask(request.UserId));
+        logger.LogDebug("Banned user {UserId}", target.Id);
     }
 
     /// <inheritdoc />
     public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Unbanning user {UserId}", loggingOptions.Value.Mask(request.UserId));
         var actingUserId = authContext.GetUserIdOrThrow();
         var actor = await GetUserAsync(actingUserId);
-        var target = await userManager.FindByIdAsync(request.UserId)
-            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserId));
+        var target = await userManager.FindByIdAsync(request.UserId);
+        logger.LogDebug("Unbanning user {UserId}", target?.Id);
+        if (target is null)
+            throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserId));
 
         await EnsureCanActOnAsync(actor, target);
 
@@ -116,7 +115,7 @@ public class BansService(
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Unbanned user {UserId}", loggingOptions.Value.Mask(request.UserId));
+        logger.LogDebug("Unbanned user {UserId}", target.Id);
     }
 
     /// <inheritdoc />

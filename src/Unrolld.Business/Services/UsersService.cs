@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Unrolld.Business.Configuration;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Helpers;
@@ -19,8 +17,7 @@ public class UsersService(
     AppDbContext dbContext,
     UserManager<AppUser> userManager,
     IAuthContext authContext,
-    ILogger<UsersService> logger,
-    IOptions<OperationLoggingOptions> loggingOptions) : IUsersService
+    ILogger<UsersService> logger) : IUsersService
 {
     private static readonly SortMap<AppUser> SortMap =
         new SortMap<AppUser>(nameof(AppUser.UserName), SortDirection.Asc, u => u.Id)
@@ -86,14 +83,15 @@ public class UsersService(
     /// <inheritdoc />
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
-        logger.LogDebug("Deleting user {UserId}", loggingOptions.Value.Mask(id));
         var actingUserId = authContext.GetUserIdOrThrow();
 
         if (id == actingUserId)
             throw new BusinessValidationException(StringConstants.CannotDeleteSelf);
 
-        var user = await userManager.FindByIdAsync(id)
-            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(id));
+        var user = await userManager.FindByIdAsync(id);
+        logger.LogDebug("Deleting user {UserId}", user?.Id);
+        if (user is null)
+            throw new NotFoundException(StringConstants.UserNotFound.Format(id));
 
         if (user.DeletedAt is not null)
             throw new ConflictException(StringConstants.UserAlreadyDeleted);
@@ -119,7 +117,7 @@ public class UsersService(
         await RefreshTokenOps.RevokeAllActiveAsync(dbContext, user.Id, ct);
 
         await transaction.CommitAsync(ct);
-        logger.LogDebug("Deleted user {UserId}", loggingOptions.Value.Mask(id));
+        logger.LogDebug("Deleted user {UserId}", user.Id);
     }
 
     private static Task EnsureSucceededAsync(IdentityResult result)

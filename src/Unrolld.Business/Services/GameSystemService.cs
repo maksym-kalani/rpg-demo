@@ -41,10 +41,10 @@ public class GameSystemService(
     /// <inheritdoc />
     public async Task<GameSystemResponse?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        logger.LogDebug("Retrieving game system {Id}", loggingOptions.Value.Mask(id));
+        logger.LogDebug("Retrieving game system {Id}", id);
         var entity = await context.GameSystems.FindAsync([id], ct);
         if (entity is null)
-            logger.LogDebug("Game system {Id} not found", loggingOptions.Value.Mask(id));
+            logger.LogDebug("Game system {Id} not found", id);
         return entity?.ToResponse();
     }
 
@@ -62,18 +62,18 @@ public class GameSystemService(
         context.GameSystems.Add(entity);
         await context.SaveChangesAsync(ct);
         logger.LogDebug("Created game system {Id} with name {Name}",
-            loggingOptions.Value.Mask(entity.Id), loggingOptions.Value.Mask(entity.Name));
+            entity.Id, loggingOptions.Value.Mask(entity.Name));
         return entity.ToResponse();
     }
 
     /// <inheritdoc />
     public async Task<GameSystemResponse?> UpdateAsync(Guid id, UpdateGameSystemRequest request, CancellationToken ct = default)
     {
-        logger.LogDebug("Updating game system {Id}", loggingOptions.Value.Mask(id));
+        logger.LogDebug("Updating game system {Id}", id);
         var existing = await context.GameSystems.FindAsync([id], ct);
         if (existing is null)
         {
-            logger.LogDebug("Game system {Id} not found for update", loggingOptions.Value.Mask(id));
+            logger.LogDebug("Game system {Id} not found for update", id);
             return null;
         }
 
@@ -82,24 +82,24 @@ public class GameSystemService(
         existing.CoverImageUrl = request.CoverImageUrl;
 
         await context.SaveChangesAsync(ct);
-        logger.LogDebug("Updated game system {Id}", loggingOptions.Value.Mask(id));
+        logger.LogDebug("Updated game system {Id}", id);
         return existing.ToResponse();
     }
 
     /// <inheritdoc />
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        logger.LogDebug("Deleting game system {Id}", loggingOptions.Value.Mask(id));
+        logger.LogDebug("Deleting game system {Id}", id);
         var existing = await context.GameSystems.FindAsync([id], ct);
         if (existing is null)
         {
-            logger.LogDebug("Game system {Id} not found for deletion", loggingOptions.Value.Mask(id));
+            logger.LogDebug("Game system {Id} not found for deletion", id);
             return false;
         }
 
         context.GameSystems.Remove(existing);
         await context.SaveChangesAsync(ct);
-        logger.LogDebug("Deleted game system {Id}", loggingOptions.Value.Mask(id));
+        logger.LogDebug("Deleted game system {Id}", id);
         return true;
     }
 }

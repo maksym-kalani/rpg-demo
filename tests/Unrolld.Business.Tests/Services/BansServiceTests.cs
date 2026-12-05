@@ -2,9 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using NSubstitute;
-using Unrolld.Business.Configuration;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
 using Unrolld.Business.Interfaces;
@@ -37,8 +35,7 @@ public sealed class BansServiceTests : IDisposable
         _userManager = Substitute.For<UserManager<AppUser>>(
             userStore, null, null, null, null, null, null, null, null);
         _authContext = Substitute.For<IAuthContext>();
-        _service = new BansService(_userManager, _context, Substitute.For<ILogger<BansService>>(), _authContext,
-            Options.Create(new OperationLoggingOptions()));
+        _service = new BansService(_userManager, _context, Substitute.For<ILogger<BansService>>(), _authContext);
     }
 
     /// <inheritdoc />
