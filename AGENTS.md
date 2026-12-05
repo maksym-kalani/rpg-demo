@@ -25,6 +25,14 @@
 - Limit XML documentation to 100 physical columns, including indentation and `///`. Shorten text instead of exceeding this limit.
 - Use `// Arrange`, `// Act`, and `// Assert` to mark unit test stages. Separate the stages with blank lines. Combine labels when stages share one step.
 
+## Logging
+
+CA1873 is intentionally disabled. Use standard structured `ILogger.Log*` calls.
+Guard only expensive log-only preparation (serialization, dumps, collection
+processing) with `IsEnabled` for the same logger and level. Pass cheap or
+already-computed values directly. Never put required business operations
+inside logging guards.
+
 ## Git conventions
 
 - Before each commit, run `dotnet format Unrolld.sln --severity error` from the repository root. Check its changes. Stage relevant formatting changes. Do not commit if the command fails.

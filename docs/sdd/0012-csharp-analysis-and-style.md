@@ -21,7 +21,7 @@ The current contracts replace the earlier build-only contract and warning policy
 | Use Microsoft Recommended and Sonar default rules. | Shared quality checks cover different findings. Neither package defines the entire style policy. | [Shared build settings](../../Directory.Build.props). |
 | Pin the dotnet/docs style source. | Native settings provide a Microsoft-compatible base without enabling conflicting StyleCop defaults. | [Shared rule settings](../../.editorconfig) and the source snapshot below. |
 | Retain only StyleCop SA1300. | Native and installed Sonar rules leave an enum-member naming gap. | [Shared rule settings](../../.editorconfig) and the documented gate coverage below. |
-| Use direct ILogger calls with a CA1848 exception. | Logging does not require a separate generated method for each message. Other quality checks remain active. | [Shared rule settings](../../.editorconfig) and [exception logging](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs). |
+| Use direct ILogger calls with CA1848 and CA1873 exceptions. | Logging does not require a separate generated method for each message. Other quality checks remain active. | [Shared rule settings](../../.editorconfig) and [exception logging](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs). |
 
 ## Components and data
 
@@ -96,6 +96,9 @@ Exceptions in `.editorconfig` have these limits:
 
 - `CA1848` is off for C# files. Logs use direct `ILogger` calls instead of
   separate source-generated methods for each message.
+- `CA1873` is intentionally off for C# files. This policy avoids guards for cheap or already-computed values.
+  Guard expensive log-only preparation as required by
+  [AGENTS.md Logging](../../AGENTS.md#logging).
 - `CA1707` is off only for test source files. Test names use
   `Method_OnCondition_DoesThat`, as required by the project standard.
 
