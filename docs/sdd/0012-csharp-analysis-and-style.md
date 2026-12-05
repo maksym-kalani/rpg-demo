@@ -106,12 +106,12 @@ Catalog name and username/email searches use parameterized Npgsql `ILike` with
 an explicit escape character. Request text keeps its `CurrentCulture` lowercase
 conversion. The pattern escapes backslash, `%`, and `_` to keep literal substring
 matching. Null, empty, and whitespace-only filters add no predicate. Other spaces
-stay unchanged. PostgreSQL tests cover these cases, nullable account fields,
-Unicode, Turkish request casing, and server-side count and page queries.
+stay unchanged. Unit tests check blank input, escape characters, spaces, and
+Turkish casing in the search pattern.
 
 `AddAppUserRoleNavigation.Up` and `Down` reject a null `MigrationBuilder` with
-`ArgumentNullException`. Tests check this guard and zero operations for valid
-builders. The migration ID, designer, snapshot, and database operations stay unchanged.
+`ArgumentNullException`. Neither method adds database operations. The migration
+ID, designer, and snapshot stay unchanged.
 
 Body masking has a one-second regex timeout. A timeout throws; it does not
 log an unmasked body.
@@ -147,18 +147,15 @@ The table describes verification methods, not a new execution report.
 | Enum-member names retain mandatory coverage. | Style policy. | Build a lowercase enum-member fixture; require SA1300. Remove the fixture. |
 | Compiler and quality findings fail builds. | Quality checks. | Check Debug and Release builds with temporary CS8602, S2190, and S1764 violations. Remove the fixtures. |
 | Exceptions preserve their documented limits. | Quality checks. | Compare the logging and test-name exceptions with their scopes. |
-| Search remains literal and runs on PostgreSQL. | Quality checks. | Run [SearchQueryTests](../../tests/Unrolld.Business.Tests/Services/SearchQueryTests.cs) with the devenv PostgreSQL tools. |
-| The empty migration rejects invalid builders without adding operations. | Quality checks. | Run [AddAppUserRoleNavigationTests](../../tests/Unrolld.Business.Tests/Migrations/AddAppUserRoleNavigationTests.cs). |
+| Search patterns escape characters that have a special meaning in `ILike`. | Quality checks. | Run [PostgresLikePatternTests](../../tests/Unrolld.Business.Tests/Helpers/PostgresLikePatternTests.cs). |
+| The empty migration rejects invalid builders without adding operations. | Quality checks. | Inspect `Up` and `Down` in [AddAppUserRoleNavigation](../../src/Unrolld.Data/Migrations/20260713164247_AddAppUserRoleNavigation.cs). |
 | Body masking keeps a finite timeout. | Quality checks. | Inspect [MaskingRegex_OnConstruction_HasFiniteTimeout](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs) and run the test. |
 | Direct logs retain structured exceptions. | Quality checks. | Run [InvokeAsync_OnException_LogsStructuredMessageAndSameException](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs). |
 
 ## Open questions and risks
 
-The PostgreSQL fixture uses `initdb` and `pg_ctl` from the pinned devenv shell.
-It creates a temporary cluster with a private Unix socket, no TCP listener, and
-`en_US.utf8` collation. It stops the cluster and removes its files after the tests.
-Other database collations retain provider-specific behavior; these tests do not
-promise universal Unicode equivalence.
+The unit tests do not run PostgreSQL. They do not verify SQL translation or how
+PostgreSQL matches text under different collations.
 Analyzer or SDK upgrades can change coverage. Repeat negative controls before replacing rules.
 Body masking alone does not establish complete protection of secrets in logs.
 
