@@ -1,8 +1,8 @@
 # User moderation — SDD 0008
 
 - Feature: `user-moderation`
-- Status: Approved
-- Approved design: Draft Git blob `78dd014a49ef116906cedd06975bfba2d27a5e6a`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `78dd014a49ef116906cedd06975bfba2d27a5e6a`, approved by the user under REVIEW-01.
 - PRD: [User moderation PRD](../prd/0007-user-moderation.md)
 - PRD source revision: Approved PRD Git blob `07361f4be2448410db38af2c0f1af2261551e411`.
 - Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809`
@@ -264,8 +264,8 @@ One evaluation time prevents clock disagreement but does not freeze concurrent h
 An existing active ban is replaced, not rejected merely because it exists.
 TECH-10 requires one explicit Problem Details contract with `traceId` across these errors, validation, authentication, and HTTP 429.
 Expected write and Identity conflicts must not disclose constraint names or raw internal errors.
-TECH-11 limits HTTP logs to method, safe route template, status, duration, and `traceId`.
-No reason bodies, raw queries, or header values belong in HTTP logs. Administrative audit remains separate.
+[API infrastructure](0010-api-infrastructure.md#request-logging) defines the Production formatter and its limits under TECH-11.
+Administrative audit stays separate from HTTP logs.
 
 ## Migration and rollout
 
@@ -303,7 +303,7 @@ Earlier unit results recorded in the register do not prove this revised target.
 | US-0007-AC-15 | [Active status and natural expiry](#active-status-and-natural-expiry), [History query and order](#history-query-and-order). | Expiry during response construction with one captured time; PostgreSQL Unicode, null, UUID, and timestamp cases without portability claims. |
 
 Shared verification must cover committed replay termination before failure and successful rotation despite post-commit cleanup failure.
-Secret-safe logging checks must include ban reasons, password inputs, reset tokens, and staff history queries.
+Account-access checks still cover password and reset-token secrecy under DEC-04.
 Email-adapter eligibility tests remain approved future scope; SMTP details stay deferred under TECH-12.
 No real email is sent and no reset-link fragment mechanism is approved by this document.
 
@@ -342,6 +342,6 @@ This sequence describes future dependencies, not implementation authorization.
 4. Implement atomic ban replacement, stamp revocation, and refresh revocation after separate authorization.
 5. Implement lifting and expiry without clearing independent restrictions or restoring old sessions.
 6. Add stable non-deleted participant IDs and anonymous deleted-participant mapping.
-7. Apply one evaluation time, retained list semantics, safe validation, errors, and metadata-only logging.
+7. Apply one evaluation time, retained list semantics, safe validation, and shared errors.
 8. Add approved future PostgreSQL, real Identity, HTTP, race, rollback, and logging checks after implementation authorization.
 9. Recheck the exact approved PRD binding before release work.

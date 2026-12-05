@@ -1,11 +1,11 @@
 # Project standards — SDD 0001
 
 - Feature: `project-standards`
-- Status: Approved
-- Approved design: Draft Git blob `83aee239da0c49a1772710e65b4d3bd21c78a984`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `83aee239da0c49a1772710e65b4d3bd21c78a984`, approved by the user under REVIEW-01.
 - PRD: Not applicable. This document defines shared technical standards, not a business story.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `4e76979`
+- Codebase inspected at: `4e76979` (baseline), `bcbfe96` (logging).
 - Related PRDs/SDDs: [Shared list queries](0009-shared-list-queries.md), [API infrastructure](0010-api-infrastructure.md).
 
 ## Context and constraints
@@ -46,7 +46,7 @@ The selected technical choices do not approve this exact document revision.
 | Keep account-wide stamps without logical-session records. | Logout ends access everywhere. No count cap, `sid`, or session cache applies. | TECH-01; TECH-02; AUTH-09. |
 | Coordinate conflicting account writes with EF Core optimistic concurrency and bounded retries. | Per-account versions differ from security stamps. Cross-account Admin protection needs shared coordination. | TECH-04. |
 | Commit each business operation atomically. | Partial account, role, or credential changes must not become successful results. | TECH-15. |
-| Use metadata-only HTTP logs and common Problem Details errors. | Secrets stay out of logs. Clients keep meaningful statuses. | TECH-10; TECH-11. |
+| Use common Problem Details errors and mask named fields in Production console logs. | Clients keep meaningful statuses. The formatter does not mask raw text. | TECH-10; revised TECH-11. |
 | Plan automated PostgreSQL, real Identity, and full HTTP tests. | These tests prove guarantees that current substituted and InMemory tests cannot establish. | TECH-16; approved future test scope. |
 
 ## Components and data
@@ -133,8 +133,8 @@ These requirements do not introduce a session table, `sid`, external session cac
 - Primary constructors inject dependencies.
 - Use `UserManager<AppUser>.FindByIdAsync` to look up an account by ID. Use EF Core for account lists and filters.
 - Business failures use typed exceptions. Normal absent-result cases can return null or false where the contract defines that behavior.
-- Structured operation messages use placeholders, not string interpolation. They must not include passwords, tokens, or prohibited HTTP payload data.
-- HTTP logs allow only method, safe route template, status, duration, and `traceId`. Administrative audit remains separate.
+- Structured operation messages use placeholders, not string interpolation. Do not add passwords or tokens to operation messages.
+- [API infrastructure](0010-api-infrastructure.md#request-logging) defines HTTP logging and Production console masking. Administrative audit remains separate.
 - Follow the code comment and interface documentation rules in `AGENTS.md`.
 - Transactions cover writes that must succeed together. Password change, refresh rotation, bans, and account deletion have transaction code.
 
@@ -169,9 +169,8 @@ These requirements do not introduce a session table, `sid`, external session cac
 - The recognized roles are `Admin`, `Moderator`, and `User`.
 - Endpoint policies control role access. Moderation also checks the target's role rank.
 - Identity configuration owns password strength and failed-sign-in lockout settings.
-- HTTP logging must exclude bodies, raw queries, and header values on every route and at every level.
-- Secret protection also applies to notification, application, exception, proxy, and analytics logging paths.
-- Current selected-field masking is insufficient. [API infrastructure](0010-api-infrastructure.md#request-logging) defines the target.
+- Production console masking covers named structured fields, not raw HTTP data or exception text. [API infrastructure](0010-api-infrastructure.md#request-logging) lists the limits.
+- DEC-04 and [account access](0002-account-access.md) retain separate password and recovery credential secrecy requirements.
 - Production `appsettings.json` holds empty secret fields. Development values do not belong in new documentation.
 
 ### Naming
@@ -240,7 +239,7 @@ Story SDDs own their business-criterion coverage.
 - `AuthResponse` uses inline construction. Some auth request limits do not match storage limits.
 - Password reset does not wrap all writes in one transaction.
 - The production key guard counts characters, not UTF-8 bytes.
-- Request masking omits `currentPassword` and `newPassword`. The recovery notifier logs the raw reset token.
+- Request body masking omits `currentPassword` and `newPassword`. Production console masking does not inspect request body strings.
 - The validator rejects a JWT with an old security stamp. It does not stop a request that is already running.
 - See [account access](0002-account-access.md#jwt-validation), [role assignment](0003-role-administration.md#existing-and-new-credentials), and [user deletion](0007-user-deletion.md#refresh-tokens-and-access-limits) for the source findings and remaining test gaps.
 - Confirmed decisions now define target corrections. Existing differences remain implementation work, not accepted standards exceptions.
@@ -253,7 +252,7 @@ Story SDDs own their business-criterion coverage.
 2. Add cross-account coordination for the last working Admin safeguard.
 3. Apply the shared protocol to every conflicting account path and atomic business operation.
 4. Align auth cancellation, explicit mapping, field validation, and safe structured operation logging with these standards.
-5. Implement common error and metadata-only HTTP logging contracts.
+5. Implement the common error contract. Verify the separate account credential secrecy requirements.
 6. Preserve startup migrations and the selected seed policy during schema rollout.
 7. Add the approved provider, real Identity, and complete HTTP tests during separately authorized implementation.
 

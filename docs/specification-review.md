@@ -95,7 +95,7 @@ This review does not authorize implementation, deployment, database changes, or 
 | DEC-46 | Retain current substring, casing, and spacing rules. PostgreSQL defines provider-specific ordering and matching behavior. Use one ban-evaluation time per response. | Current ban filtering and mapping can use different clock readings. Unicode, null, and UUID behavior need PostgreSQL verification, not an assumed universal contract. |
 | DEC-47 | Reject invalid enum values, NUL text, and overlong mapped fields before persistence. Validate positive credential lifetimes at startup. | Existing NUL and field-length checks are incomplete. The removed session-count setting stays removed; cover-address format validation remains outside scope. |
 | DEC-48 | Use one explicit Problem Details response for errors, validation failures, authentication failures, and HTTP 429. Include traceId and preserve meaningful HTTP statuses without internal details. | Existing response paths differ. HTTP serialization and content types require end-to-end verification. |
-| DEC-49 | HTTP logs contain only method, safe route template, status, duration, and traceId. Exclude bodies, raw queries, and header values. | Current logging includes raw queries and Debug bodies. Administrative audit remains a separate requirement; secret protection applies across all logging paths. |
+| DEC-49 | The [revised TECH-11](#tech-11--how-much-request-and-response-data-may-logs-contain) supersedes the metadata-only HTTP logging decision. | Production console masking covers named structured fields. Administrative audit stays separate. DEC-04 remains in force. |
 | DEC-50 | Keep INotificationService and use a configurable SMTP adapter with a configured sender and trusted external HTTPS reset page. Delivery remains synchronous under AUTH-06. | SMTP refinements are deferred. Token handoff, including the proposed fragment mechanism, is not approved; TECH-12 remains partially answered. |
 | DEC-51 | Target one API instance with ten auth requests per minute per IP and no queue. Preserve DataProtection keys across restarts; require protected JWT keys, HTTPS, and trusted proxy handling. | The local limiter already has these numerical settings. Deployment-wide persistence and correct proxy behavior have not been verified. |
 | DEC-52 | Keep startup migrations and the existing Admin seed. Require a manual Admin password change once at the first production launch. | This rejects the proposed separate migration and replacement-bootstrap design. The known seed remains a risk until the password changes; no production account was inspected or changed. |
@@ -858,7 +858,11 @@ DEC-04 already prohibits password and reset-token logging in every environment.
 **Recommendation:** A as the smallest safe default. This is not a request to permit secret logging.
 Both choices must protect application, proxy, notification, exception, and analytics paths.
 
-**Answer:** Confirmed option A. Use metadata-only HTTP logging for all routes: method, safe route template, status, duration, and traceId. Do not log bodies, raw query parameters, or header values. Administrative audit is separate. Protect secrets across application, proxy, notification, exception, and analytics paths.
+**Previous answer (superseded):** Option A required metadata-only HTTP logs on all routes and separate administrative audit records.
+
+**Revised answer:** Keep the current request logging and use named structured field masking in the Production console formatter. Development and Staging do not use this formatter.
+[SDD 0010](sdd/0010-api-infrastructure.md#request-logging) specifies the formatter and its limits. [IMP-16](docs-alignment-tasks/IMP-16.md) is closed as superseded.
+Administrative audit stays separate. DEC-04 and the account-access requirements for password and recovery credential secrecy remain in force.
 
 ### TECH-12 — Which email and reset-page contract completes recovery?
 
