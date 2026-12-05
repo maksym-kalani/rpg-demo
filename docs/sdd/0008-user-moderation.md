@@ -280,32 +280,8 @@ Use startup migrations under TECH-14, without rewriting deployed migration histo
 
 ## Requirements coverage and verification
 
-TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests under SDD 0001.
-No target tests were implemented or executed in this documentation task.
-Earlier unit results recorded in the register do not prove this revised target.
-
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| US-0007-AC-01 | [Endpoints and target hierarchy](#endpoints-and-target-hierarchy). | Complete HTTP role matrix and all ban/lift rank pairs; history reads across every target rank. |
-| US-0007-AC-02 | [Endpoints and target hierarchy](#endpoints-and-target-hierarchy), [Failures](#failures). | Self-ban, self-unban, missing actor, missing target, and no-write assertions. |
-| US-0007-AC-03 | [Request validation](#request-validation). | Complete HTTP required/blank, 500/501-character, NUL, mapped identifier length, invalid enum, page, and exact-end validation. |
-| US-0007-AC-04 | [Coordinated ban creation and replacement](#coordinated-ban-creation-and-replacement). | Real Identity permanent and temporary bans; PostgreSQL persisted fields and rollback after each injected multiwrite failure. |
-| US-0007-AC-05 | [Coordinated ban creation and replacement](#coordinated-ban-creation-and-replacement), [Shared concurrency and atomicity](#shared-concurrency-and-atomicity). | PostgreSQL concurrent ban/ban and ban/lift schedules; replacement attribution; at most one active ban; finite retries and exhausted 409. |
-| US-0007-AC-06 | [Access invalidation and login feedback](#access-invalidation-and-login-feedback). | HTTP login, refresh, and bearer rejection after commit; issuance races; no old-token revival after lift/expiry; already-running request boundary. |
-| US-0007-AC-07 | [Coordinated lifting and independent restrictions](#coordinated-lifting-and-independent-restrictions). | Real Identity lift metadata, counter reset, no-active rejection, and preservation of independent failed-lockout/deletion restrictions. |
-| US-0007-AC-08 | [Active status and natural expiry](#active-status-and-natural-expiry). | Fixed-clock exact-end and just-before/after cases; no lift metadata; real Identity expiry and independent restriction checks. |
-| US-0007-AC-09 | [History mapping and deletion privacy](#history-mapping-and-deletion-privacy), [History query and order](#history-query-and-order). | Combined target/issuer/active filters; complete fields; current details after edits; stable participant IDs and no old-email snapshots. |
-| US-0007-AC-10 | [History query and order](#history-query-and-order). | PostgreSQL sort fields/directions, equal keys, null ends, UUID order, page bounds, empty pages, and concurrent non-snapshot reads. |
-| US-0007-AC-11 | [Access invalidation and login feedback](#access-invalidation-and-login-feedback). | Real Identity correct/wrong-password feedback; HTTP ten-per-minute IP policy, queue zero, trusted-proxy handling, and explicit 429 Problem Details. |
-| US-0007-AC-12 | [Coordinated lifting and independent restrictions](#coordinated-lifting-and-independent-restrictions), [Failures](#failures). | Ban/lift on deleted targets before writes; concurrent deletion transitions; unchanged account and history on denial. |
-| US-0007-AC-13 | [History mapping and deletion privacy](#history-mapping-and-deletion-privacy). | Delete target, issuer, and lift actor; assert exact `deleted user`, retained rows, no former IDs or filter-resolvable identity bridges. |
-| US-0007-AC-14 | [Shared concurrency and atomicity](#shared-concurrency-and-atomicity). | PostgreSQL races with deletion, roles, login, refresh, password, failed lockout, and recovery; rollback; independent restrictions; shared Admin-availability coordination. |
-| US-0007-AC-15 | [Active status and natural expiry](#active-status-and-natural-expiry), [History query and order](#history-query-and-order). | Expiry during response construction with one captured time; PostgreSQL Unicode, null, UUID, and timestamp cases without portability claims. |
-
-Shared verification must cover committed replay termination before failure and successful rotation despite post-commit cleanup failure.
-Account-access checks still cover password and reset-token secrecy under DEC-04.
-Email-adapter eligibility tests remain approved future scope; SMTP details stay deferred under TECH-12.
-No real email is sent and no reset-link fragment mechanism is approved by this document.
+The deferred checks for `US-0007-AC-01` through `US-0007-AC-15` are in [SDD 0014](0014-integration-test-policy.md#moderation).
+The register's earlier test results do not establish the revised moderation guarantees.
 
 ### Existing verification evidence
 
@@ -343,5 +319,4 @@ This sequence describes future dependencies, not implementation authorization.
 5. Implement lifting and expiry without clearing independent restrictions or restoring old sessions.
 6. Add stable non-deleted participant IDs and anonymous deleted-participant mapping.
 7. Apply one evaluation time, retained list semantics, safe validation, and shared errors.
-8. Add approved future PostgreSQL, real Identity, HTTP, race, rollback, and logging checks after implementation authorization.
-9. Recheck the exact approved PRD binding before release work.
+8. Recheck the exact approved PRD binding before release work.

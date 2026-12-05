@@ -189,14 +189,7 @@ This revision does not start the application, apply migrations, access PostgreSQ
 
 ## Requirements coverage and verification
 
-TECH-16 approves future automated PostgreSQL and full HTTP tests for this feature under SDD 0001 test conventions.
-This approval covers planned verification only, not test implementation or successful results.
-Use xUnit, `Assert.*`, NSubstitute, and existing test-folder and test-name conventions.
-Planned full HTTP checks include Problem Details content types, `traceId`, and preserved statuses.
-The table maps every PRD criterion exactly once.
-Existing tests identify current coverage.
-The table also records checks that the current suite does not cover.
-Checks marked as gaps remain planned verification.
+The deferred checks for `US-GSD-AC-01` through `US-GSD-AC-12` are in [SDD 0014](0014-integration-test-policy.md#catalog-discovery).
 
 Source test files:
 
@@ -206,20 +199,16 @@ Source test files:
 - [PagedQueryExtensionsTests](../../tests/Unrolld.Business.Tests/Services/PagedQueryExtensionsTests.cs)
 - [PagedResponseTests](../../tests/Unrolld.Business.Tests/Models/PagedResponseTests.cs)
 
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| US-GSD-AC-01 | Contracts and access control | Inspect `RequireUser` and both read actions. Gap: exercise both endpoints with each recognized role through HTTP. |
-| US-GSD-AC-02 | Contracts and access control | Inspect authentication and policy handling. Gap: exercise unauthenticated and unrecognized-role discovery requests through HTTP. |
-| US-GSD-AC-03 | Components and data; Contracts and access control | Existing: `GetAllAsync_WhenItemsExist_ReturnsAllItemsWithEnvelopeMetadata`, `GetAll_PassesRequestThrough_ReturnsEnvelopeFromService`, and `ToResponse_OnEntity_MapsAllFields`. |
-| US-GSD-AC-04 | Contracts and access control | Existing: `GetAllAsync_OnNameFilter_ReturnsOnlyMatches`. Gap: check blank input, retained spaces, and exclusion of description-only matches. |
-| US-GSD-AC-05 | Components and data; Contracts and access control | Existing: `GetByIdAsync_WhenItemExists_ReturnsItem`, `GetById_OnFound_ReturnsItem`, and `ToResponse_OnEntity_MapsAllFields`. |
-| US-GSD-AC-06 | Contracts and access control | Existing: `GetByIdAsync_WhenItemNotFound_ReturnsNull` and `GetById_OnNotFound_ReturnsNotFound`. |
-| US-GSD-AC-07 | Contracts and access control | Existing: `ToPagedResponseAsync_OnNoSortBy_UsesDefaultFieldAndDirection`, `ToPagedResponseAsync_OnSortByWithDesc_OrdersDescending`, `ToPagedResponseAsync_OnSortByDifferentCasing_Matches`, and `ToPagedResponseAsync_OnEqualSortKeys_OrdersDeterministicallyById`. Gap: check the complete catalog sort matrix. |
-| US-GSD-AC-08 | Contracts and access control | Existing: `GetAllAsync_WhenItemsExist_ReturnsAllItemsWithEnvelopeMetadata` and `ToPagedResponseAsync_OnSecondPage_ReturnsCorrectSliceAndMetadata`. Gap: exercise API size boundaries and the 100-entry limit. |
-| US-GSD-AC-09 | Contracts and access control | Existing: `GetAllAsync_WhenNoData_ReturnsEmptyEnvelope`, `ToPagedResponseAsync_OnPageBeyondLast_ReturnsEmptyItemsWithTotalCount`, `TotalPages_OnVariousCounts_RoundsUpToFullPages`, and `HasNextAndPreviousPage_OnPagePosition_ReflectNeighbouringPages`. |
-| US-GSD-AC-10 | Contracts and access control | Existing: `ToPagedResponseAsync_OnUnknownSortBy_ThrowsBusinessValidationException` and `ToPagedResponseAsync_OnPageOffsetOverflow_ThrowsBusinessValidationException`. Planned HTTP: verify invalid binding, ranges, sorts, and offsets. |
-| US-GSD-AC-11 | List response and totals | Planned PostgreSQL: exercise writes between reads and pages. Verify count-derived metadata without asserting a shared snapshot or frozen membership. |
-| US-GSD-AC-12 | Catalog query fields; Access and failures | Planned HTTP: reject NUL in query text and undefined enum values, including blank `SortBy`. Verify validation precedes provider execution. |
+| PRD criterion | Inspected evidence |
+|---|---|
+| US-GSD-AC-01–02 | `RequireUser`, both read actions, and authentication and policy handling were inspected. |
+| US-GSD-AC-03 | `GetAllAsync_WhenItemsExist_ReturnsAllItemsWithEnvelopeMetadata`, `GetAll_PassesRequestThrough_ReturnsEnvelopeFromService`, and `ToResponse_OnEntity_MapsAllFields`. |
+| US-GSD-AC-04 | `GetAllAsync_OnNameFilter_ReturnsOnlyMatches`. |
+| US-GSD-AC-05–06 | `GetByIdAsync_WhenItemExists_ReturnsItem`, `GetById_OnFound_ReturnsItem`, `ToResponse_OnEntity_MapsAllFields`, `GetByIdAsync_WhenItemNotFound_ReturnsNull`, and `GetById_OnNotFound_ReturnsNotFound`. |
+| US-GSD-AC-07 | `ToPagedResponseAsync_OnNoSortBy_UsesDefaultFieldAndDirection`, `ToPagedResponseAsync_OnSortByWithDesc_OrdersDescending`, `ToPagedResponseAsync_OnSortByDifferentCasing_Matches`, and `ToPagedResponseAsync_OnEqualSortKeys_OrdersDeterministicallyById`. |
+| US-GSD-AC-08 | `GetAllAsync_WhenItemsExist_ReturnsAllItemsWithEnvelopeMetadata` and `ToPagedResponseAsync_OnSecondPage_ReturnsCorrectSliceAndMetadata`. |
+| US-GSD-AC-09 | `GetAllAsync_WhenNoData_ReturnsEmptyEnvelope`, `ToPagedResponseAsync_OnPageBeyondLast_ReturnsEmptyItemsWithTotalCount`, `TotalPages_OnVariousCounts_RoundsUpToFullPages`, and `HasNextAndPreviousPage_OnPagePosition_ReflectNeighbouringPages`. |
+| US-GSD-AC-10 | `ToPagedResponseAsync_OnUnknownSortBy_ThrowsBusinessValidationException` and `ToPagedResponseAsync_OnPageOffsetOverflow_ThrowsBusinessValidationException`. |
 
 Service and query-helper tests use EF InMemory.
 Controller tests directly call controllers with mocked services.
@@ -247,6 +236,4 @@ This sequence defines future work. Document approval does not authorize implemen
 3. Keep lowercase substring matching and current blank-input and no-trim rules.
 4. Keep separate count and page reads with ascending ID ties.
 5. Integrate shared Problem Details changes.
-6. Add approved PostgreSQL checks for Unicode, null, UUID, ordering, and concurrent page changes.
-7. Add approved full HTTP checks for roles, binding, routing, validation, serialization, and empty results.
-8. Roll out validation changes without promising snapshot traversal or universal provider equivalence.
+6. Roll out validation changes without promising snapshot traversal or universal provider equivalence.

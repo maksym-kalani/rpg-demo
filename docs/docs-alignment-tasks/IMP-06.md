@@ -17,8 +17,9 @@
 **Acceptance:**
 
 - [ ] The identified TECH-12 refinement is approved before adapter implementation starts.
-- [ ] Adapter tests use controlled transport doubles or an isolated test SMTP endpoint, not real recipient delivery.
 - [ ] Configuration and message construction use the approved trusted HTTPS page and sender.
 - [ ] Success/failure, cancellation, and transport faults preserve the public privacy contract and expose no tokens or SMTP credentials in logs.
+
+See [SDD 0014](../sdd/0014-integration-test-policy.md#api-infrastructure) for deferred SMTP checks.
 
 **Current evidence:** [INotificationService.cs](../../src/Unrolld.Business/Interfaces/INotificationService.cs); [ConsoleNotificationService.cs](../../src/Unrolld.Business/Services/ConsoleNotificationService.cs); [ServiceCollectionExtensions.cs](../../src/Unrolld.Business/ServiceCollectionExtensions.cs).

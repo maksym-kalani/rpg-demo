@@ -100,7 +100,7 @@ Exceptions in `.editorconfig` have these limits:
   Guard expensive log-only preparation as required by
   [AGENTS.md Logging](../../AGENTS.md#logging).
 - `CA1707` is off only for test source files. Test names use
-  `Method_OnCondition_DoesThat`, as required by the project standard.
+  the naming rule in [SDD 0013](0013-unit-test-policy.md#components-and-data).
 
 Catalog name and username/email searches use parameterized Npgsql `ILike` with
 an explicit escape character. Request text keeps its `CurrentCulture` lowercase

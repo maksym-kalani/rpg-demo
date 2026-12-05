@@ -175,14 +175,8 @@ Existing update behavior is replacement, not PATCH.
 
 ## Requirements coverage and verification
 
-TECH-16 approves future automated PostgreSQL and full HTTP tests for this feature under SDD 0001 test conventions.
-This approval covers planned verification only, not code, test implementation, or executed results.
-Use xUnit, `Assert.*`, NSubstitute, and the existing test-folder and test-name conventions.
-Planned full HTTP checks include Problem Details content types, `traceId`, and preserved statuses.
-The table maps every PRD criterion exactly once.
-Existing tests identify current coverage.
-The table also records checks that the current suite does not cover.
-Checks marked as gaps remain planned verification.
+The deferred checks for `US-GSM-AC-01` through `US-GSM-AC-15` are in [SDD 0014](0014-integration-test-policy.md#catalog-management).
+For `US-GSM-AC-13`, staff review covers system and edition eligibility and duplicate avoidance. No classifier or uniqueness test is required.
 
 Source test files:
 
@@ -191,23 +185,15 @@ Source test files:
 - [GameSystemMapperTests](../../tests/Unrolld.Business.Tests/Mappers/GameSystemMapperTests.cs)
 - [ExceptionHandlingMiddlewareTests](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs)
 
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| US-GSM-AC-01 | Contracts and access control | Planned HTTP: Admin and Moderator can create and replace entries, without ownership checks. Current actions lack staff policies. |
-| US-GSM-AC-02 | Contracts and access control | Inspect JWT and policy handling. Gap: exercise unauthenticated and unrecognized-role management requests through HTTP. |
-| US-GSM-AC-03 | Components and data | Existing: `CreateAsync_WhenCalled_AddsToDbAndSetsIdAndCreatedAt`, `Create_OnSuccess_ReturnsCreatedAtAction`, and `ToResponse_OnEntity_MapsAllFields`. Gap: check omitted optional fields and the HTTP Location header. |
-| US-GSM-AC-04 | Components and data; Contracts and access control | Inspect both request models. Gap: exercise required-name cases and exact field-length boundaries through API model validation. |
-| US-GSM-AC-05 | Components and data | Existing: `UpdateAsync_WhenItemExists_UpdatesFields` and `Update_OnFound_ReturnsUpdatedItem`. Gap: check optional-field clearing and preserved `Id` and `CreatedAt`. |
-| US-GSM-AC-06 | Contracts and access control | Existing: `UpdateAsync_WhenItemNotFound_ReturnsNull` and `Update_OnNotFound_ReturnsNotFound`. |
-| US-GSM-AC-07 | Components and data; Contracts and access control | Existing: `DeleteAsync_WhenItemExists_ReturnsTrue` asserts an empty entity set; `Delete_OnSuccess_ReturnsNoContent` checks the controller. Gap: check later discovery access. |
-| US-GSM-AC-08 | Contracts and access control | Existing: `DeleteAsync_WhenItemNotFound_ReturnsFalse` and `Delete_OnNotFound_ReturnsNotFound`. |
-| US-GSM-AC-09 | Components and data | Inspect service assignments and the model snapshot. Gap: verify duplicate-name creation and update against PostgreSQL. |
-| US-GSM-AC-10 | Components and data | Inspect request attributes and service assignments. Gap: exercise a length-valid cover image reference without an address format. |
-| US-GSM-AC-11 | Contracts and access control | `Delete_RequiresAdminPolicy` checks the action policy. Planned HTTP: Moderator and User receive 403; stored data remains unchanged. |
-| US-GSM-AC-12 | Content and concurrent writes | Planned PostgreSQL: accept sequential stale-copy replacement. Exercise overlapping updates and deletes without asserting version rejection or serialized outcomes. |
-| US-GSM-AC-13 | Content and concurrent writes | Planned staff review: confirm published-system and edition eligibility and duplicate-avoidance responsibility. No classifier or uniqueness test is required. |
-| US-GSM-AC-14 | Request fields; Authentication and failures | Planned HTTP and PostgreSQL: reject NUL in each editable field before persistence; verify unchanged stored rows. |
-| US-GSM-AC-15 | Management endpoints | Planned HTTP: ordinary Users receive 403 for create and update; catalog data remains unchanged, and reads remain authorized. |
+| PRD criterion | Inspected evidence |
+|---|---|
+| US-GSM-AC-01–02 | The inspected create and update actions lacked staff policies. The JWT and policy setup was inspected. |
+| US-GSM-AC-03 | `CreateAsync_WhenCalled_AddsToDbAndSetsIdAndCreatedAt`, `Create_OnSuccess_ReturnsCreatedAtAction`, and `ToResponse_OnEntity_MapsAllFields`. |
+| US-GSM-AC-04 | Both request models were inspected. |
+| US-GSM-AC-05–06 | `UpdateAsync_WhenItemExists_UpdatesFields`, `Update_OnFound_ReturnsUpdatedItem`, `UpdateAsync_WhenItemNotFound_ReturnsNull`, and `Update_OnNotFound_ReturnsNotFound`. |
+| US-GSM-AC-07–08 | `DeleteAsync_WhenItemExists_ReturnsTrue`, `Delete_OnSuccess_ReturnsNoContent`, `DeleteAsync_WhenItemNotFound_ReturnsFalse`, and `Delete_OnNotFound_ReturnsNotFound`. |
+| US-GSM-AC-09–10 | The service assignments, model snapshot, and request attributes were inspected. |
+| US-GSM-AC-11 | `Delete_RequiresAdminPolicy` checks the action policy. |
 
 Service tests use EF InMemory.
 Controller tests directly call controllers with mocked services.
@@ -235,6 +221,4 @@ This sequence defines future work. Document approval does not authorize implemen
 3. Add NUL validation to both write models without changing field limits or valid text.
 4. Retain replacement, duplicate acceptance, permanent deletion, and the absence of version checks.
 5. Integrate shared Problem Details changes.
-6. Add approved PostgreSQL and full HTTP checks from the coverage table.
-7. Verify read access, replacement clearing, unchanged timestamps, and stored data after denied or invalid writes.
-8. Deploy the staff-only contract and retain provider-dependent race limits in client guidance.
+6. Deploy the staff-only contract and retain provider-dependent race limits in client guidance.

@@ -4,7 +4,8 @@ This board records implementation status against the revised target, not documen
 Seven target stories remain partially implemented. Their earlier completion labels described narrower baseline behavior.
 Question-free specifications are Approved under REVIEW-01. PRD 0001, SDD 0002, and SDD 0010 remain Draft for deferred SMTP details.
 Inherited Approved SDD 0011, StyleCop enforcement, remains unchanged.
-Existing unit tests do not prove complete HTTP, PostgreSQL, email, or production behavior.
+[SDD 0013](sdd/0013-unit-test-policy.md) is the only unit test standard.
+[SDD 0014](sdd/0014-integration-test-policy.md) records deferred integration checks. Do not start IMP-22 through IMP-26.
 
 [Specification review](specification-review.md) records confirmed choices, current evidence, and the pending exact-revision approval.
 The alignment tickets contain 26 pending tasks: 17 implementation, five verification, three operations, and one deferred SMTP task.

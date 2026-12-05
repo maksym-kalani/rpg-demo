@@ -229,28 +229,8 @@ Log and backup work remains separate, without a selected retention schedule.
 
 ## Requirements coverage and verification
 
-TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests under SDD 0001.
-No target tests were implemented or executed in this documentation task. No real email delivery is authorized.
-The register's earlier unit results are not proof of these revised deletion guarantees.
-
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| US-0006-AC-01 | [Deletion endpoint](#deletion-endpoint). | HTTP caller/target matrix with real Identity; reject every Admin target, including mixed memberships. |
-| US-0006-AC-02 | [Deletion endpoint](#deletion-endpoint), [Deletion flow](#deletion-flow). | HTTP self-deletion for User, Moderator, and Admin; forged identity and target-substitution attempts; no anonymous success. |
-| US-0006-AC-03 | [Deletion inventory and invariants](#deletion-inventory-and-invariants), [Failures and transaction limits](#failures-and-transaction-limits). | Missing and repeated deletion HTTP results; PostgreSQL check that repeated-deletion detection retains no identity-to-resource bridge. |
-| US-0006-AC-04 | [Deletion inventory and invariants](#deletion-inventory-and-invariants). | Seed every inventoried PII field and relationship; inspect persisted data for original/normalized values, deterministic names, and former-ID bridges. |
-| US-0006-AC-05 | [Deletion inventory and invariants](#deletion-inventory-and-invariants), [Deletion flow](#deletion-flow). | Real Identity password, roles, claims, login, token, authenticator, recovery, and historical refresh checks. Assert no usable credential remains. |
-| US-0006-AC-06 | [Refresh tokens and access limits](#refresh-tokens-and-access-limits). | Complete HTTP login, refresh, and bearer rejection after commit; concurrent issuance barriers; distinguish already-running requests. |
-| US-0006-AC-07 | [Attribution across retained histories](#attribution-across-retained-histories). | PostgreSQL count and content checks for all inventoried resources; no cascades; exact `deleted user`; unchanged existing visibility. |
-| US-0006-AC-08 | [Attribution across retained histories](#attribution-across-retained-histories). | Deleted target/issuer/lift/audit actors; no former ID or email snapshots; unchanged embedded PII text; current non-deleted actor details. |
-| US-0006-AC-09 | [Last working Admin coordination](#last-working-admin-coordination). | PostgreSQL concurrent self-deletions on different accounts; last Admin, role-only unusable Admin, locked Admin, and relevant eligibility races. |
-| US-0006-AC-10 | [Shared account-write coordination](#shared-account-write-coordination). | Deterministic PostgreSQL races with role, ban, lift, login, refresh, password, lockout, and recovery; verify finite retries and final 409. |
-| US-0006-AC-11 | [Deletion flow](#deletion-flow), [Deletion inventory and invariants](#deletion-inventory-and-invariants). | Inject failure at each Identity, attribution, and credential write; prove rollback. Force normalized replacement collisions and assert safe outcomes. |
-| US-0006-AC-12 | [Deletion flow](#deletion-flow), [Refresh tokens and access limits](#refresh-tokens-and-access-limits). | HTTP ban/lift on deleted targets; no state changes, no restoration action, and no reset/lift/expiry path that revives the account. |
-
-Shared tests must also cover stamp/revocation commit before replay failure and cleanup failure after successful rotation.
-Email-adapter eligibility and secret-safe logging checks remain approved future scope under TECH-16.
-Detailed SMTP cases depend on deferred TECH-12 refinements; no token-handoff proposal is selected here.
+The deferred checks for `US-0006-AC-01` through `US-0006-AC-12` are in [SDD 0014](0014-integration-test-policy.md#account-deletion).
+The register's earlier test results do not establish the revised deletion guarantees.
 
 ### Existing verification evidence
 
@@ -287,5 +267,4 @@ This sequence describes future dependencies, not authorization to implement them
 4. Add participating account, role, auth, lockout, and recovery transitions to that protocol.
 5. Define administrative and actor-derived self-service contracts without restoration.
 6. Implement atomic cleanup, stamp revocation, resource preservation, and attribution rewriting after separate authorization.
-7. Add approved future PostgreSQL, real Identity, HTTP, failure-injection, and secret-safe logging checks.
-8. Review migration safety, exact PRD binding, and final approval before release work.
+7. Review migration safety, exact PRD binding, and final approval before release work.

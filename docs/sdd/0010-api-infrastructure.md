@@ -29,7 +29,7 @@ SMTP refinement remains deferred under TECH-12. No reset-page UI forms part of t
 | Keep the fixed-window auth limiter. | Shared client IP addresses share ten requests per minute, with no queue. | TECH-13. |
 | Keep one API instance with persistent keys and trusted proxy handling. | Local rate-limit state does not provide a global multi-instance limit. | TECH-13. |
 | Keep startup migrations and the existing privileged seed. | Each fresh production database needs a manual first-launch Admin password change. | TECH-14. |
-| Plan automated PostgreSQL, real Identity, and complete HTTP verification. | Direct controller and InMemory tests do not prove the target contracts. | TECH-16; future test scope explicitly approved. |
+| Defer provider, real Identity, and full HTTP verification. | Existing tests do not establish the target contracts. | [SDD 0014](0014-integration-test-policy.md#api-infrastructure). |
 
 ## Components and data
 
@@ -167,22 +167,8 @@ SMTP release work remains blocked on TECH-12 refinement.
 ## Requirements coverage and verification
 
 No standalone business PRD applies to this shared technical topic.
-TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests for this target.
-The approval does not claim implementation or test execution.
-
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| Not applicable: account-wide access cutoff. | Authentication and role policies. | Use real Identity and PostgreSQL. Send old JWTs after each terminating operation and race renewal against termination. |
-| Not applicable: common errors. | Errors and validation. | Exercise validation, binding, 401, 403, 404, 409, 429, and 500 through HTTP. Check content type, body, status, and trace ID. |
-| Not applicable: protected directory inputs. | Errors and validation. | Send ordinary-user protected filters and sorts. Confirm 403 without data or count disclosure. |
-| Not applicable: Production console masking. | Request logging. | Check formatter selection by environment. Check named password, token, and email fields in the message, state, and scopes. |
-| Not applicable: account credential secrecy. | Request logging; DEC-04. | Check account-access output paths separately. Do not use formatter tests as proof of credential secrecy on those paths. |
-| Not applicable: auth throttle. | Auth rate limit. | Exercise the fixed window, shared-IP partition, no-queue rejection, and trusted versus untrusted forwarded headers. |
-| Not applicable: keys and startup. | Configuration and key protection. | Restart a test host with persisted keys. Check reset-token validity, invalid lifetime rejection, and protected configuration. |
-| Not applicable: retained provisioning policy. | Migration and rollout. | Verify startup migration behavior and the manual first-launch checklist without changing the seed migration. |
-
-SMTP adapter tests require the deferred refinement. They must use a controlled test transport, not real mailbox delivery.
-Provider tests do not replace separate deployment checks.
+See [SDD 0014](0014-integration-test-policy.md#api-infrastructure) for deferred checks.
+Retain the separate deployment checks in [Migration and rollout](#migration-and-rollout).
 
 ### Sources
 
@@ -215,5 +201,4 @@ The previous audit recorded an OpenAPI dependency update. It was not a fresh dep
 4. Validate credential options at startup without restoring the removed count setting.
 5. Configure trusted proxy handling, HTTPS, protected signing material, and persistent DataProtection keys.
 6. Preserve startup migrations and record the manual first-production-launch Admin password change requirement.
-7. Add the approved PostgreSQL, real Identity, and complete HTTP checks.
-8. Refine TECH-12 before implementing its remaining SMTP and token-handoff details.
+7. Refine TECH-12 before implementing its remaining SMTP and token-handoff details.

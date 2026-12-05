@@ -1,7 +1,7 @@
 # Shared list queries — SDD 0009
 
 - Feature: `shared-list-queries`
-- Status: Approved
+- Status: Approved baseline; verification references revised.
 - Approved design: Draft Git blob `3b43490d7d5b70eefa3a2d2a92055ef9284ae258`, approved by the user under REVIEW-01.
 - PRD: Not applicable. This shared technical topic supports several business stories.
 - PRD source revision: Not applicable.
@@ -143,22 +143,14 @@ This document revision performs no deployment, migration, code change, or test e
 
 This technical topic has no standalone business PRD.
 Its consumers retain business-criterion coverage in their feature SDDs.
-TECH-16 approves planned PostgreSQL and full HTTP verification; feature SDDs record the approval required by SDD 0001.
-Use the existing xUnit, `Assert.*`, NSubstitute, test-folder, and test-name conventions.
-Approval of future verification does not assert implementation or executed results.
+See [SDD 0014](0014-integration-test-policy.md#shared-list-queries) for deferred checks.
 
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| Not applicable: page shape. | Components and data. | Existing `PagedResponseTests` and page-slice tests; planned HTTP envelope serialization. |
-| Not applicable: sort defaults. | Sorting and page validation. | Existing `ToPagedResponseAsync_OnNoSortBy_UsesDefaultFieldAndDirection`; planned valid-direction and blank-field matrix. |
-| Not applicable: equal primary values. | Sorting and page validation. | Existing `ToPagedResponseAsync_OnEqualSortKeys_OrdersDeterministicallyById`; planned PostgreSQL UUID ties in both primary directions. |
-| Not applicable: invalid sort and offset. | Sorting and page validation. | Existing unknown-sort and offset-overflow tests; planned HTTP range, binding, NUL, and enum failures. |
-| Not applicable: empty later page. | Sorting and page validation. | Existing `ToPagedResponseAsync_OnPageBeyondLast_ReturnsEmptyItemsWithTotalCount`; planned HTTP empty results. |
-| Not applicable: non-snapshot reads. | Time and consistency. | Planned PostgreSQL interleaved writes; do not assert frozen totals or page membership. |
-| Not applicable: provider semantics. | Search and provider semantics. | Planned PostgreSQL Unicode, spaces, nullable `BannedUntil`, and UUID checks; no universal equivalence assertion. |
-| Not applicable: one evaluation time. | Time and consistency. | Planned controlled-clock and PostgreSQL expiry-boundary checks; filters and mapping use one supplied time. |
-| Not applicable: protected capabilities. | Resource settings. | Planned full HTTP ordinary-User 403 cases; protected inputs never affect totals or items. |
-| Not applicable: mapped-field validation. | Sorting and page validation. | Planned feature HTTP boundary tests and persisted-state checks; no silent truncation or cover-format validation. |
+| Topic | Inspected evidence |
+|---|---|
+| Page shape. | `PagedResponseTests` and page-slice tests. |
+| Sort defaults and equal keys. | `ToPagedResponseAsync_OnNoSortBy_UsesDefaultFieldAndDirection` and `ToPagedResponseAsync_OnEqualSortKeys_OrdersDeterministicallyById`. |
+| Invalid sort and offset. | Unknown-sort and offset-overflow tests. |
+| Empty later page. | `ToPagedResponseAsync_OnPageBeyondLast_ReturnsEmptyItemsWithTotalCount`. |
 
 ### Sources
 
@@ -176,7 +168,7 @@ These references identify inspected code and existing tests, not new execution r
 
 - TECH-07–TECH-09 resolve consistency, provider semantics, and validation policy. The user approved this question-free document under REVIEW-01.
 - Count and item reads intentionally have no shared snapshot; concurrent changes remain visible.
-- PostgreSQL translation, Unicode, null placement, UUID order, and concurrent reads still need approved future provider tests.
+- PostgreSQL translation, Unicode, null placement, UUID order, and concurrent reads remain unverified.
 - Current NUL guards cover only user `Search` and `Role`, not all request text.
 - Current `SortDirection` lacks explicit enum validation, and the helper silently treats undefined directions as ascending.
 - Current user discovery lacks the target audience-specific typed contracts and protected-capability rejection.
@@ -194,5 +186,4 @@ This sequence defines future work. Document approval does not authorize implemen
 4. Pass one UTC ban-evaluation time through each response's filters, lookups, and mappers.
 5. Keep separate count and page reads with ascending ID ties and existing metadata calculations.
 6. Integrate shared Problem Details without weakening resource authorization or account-security coordination.
-7. Add approved feature-level PostgreSQL and full HTTP checks under existing standards.
-8. Roll out contract and validation changes with explicit non-snapshot and provider-specific limits.
+7. Roll out contract and validation changes with explicit non-snapshot and provider-specific limits.

@@ -931,8 +931,10 @@ This requirement does not claim those failure cases have been reproduced.
 
 ### TECH-16 — Which future verification scope is approved?
 
-**Current evidence:** Existing tests use substituted Identity services, EF InMemory, and direct controller calls.
-SDD 0001 requires explicit approval before automated PostgreSQL integration tests are added.
+**Current disposition:** [SDD 0013](sdd/0013-unit-test-policy.md) is the only unit test standard. The user deferred integration tests. Do not add them.
+[SDD 0014](sdd/0014-integration-test-policy.md) records the deferred scope. The earlier answer below is historical.
+
+**Evidence at the review:** Existing tests used substituted Identity services, EF InMemory, and direct controller calls.
 
 **Choices:**
 
