@@ -2,9 +2,9 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using NSubstitute;
-using Unrolld.Api.Helpers;
+using Unrolld.Api.Auth;
 
-namespace Unrolld.Api.Tests.Helpers;
+namespace Unrolld.Api.Tests.Auth;
 
 public class AuthContextTests
 {

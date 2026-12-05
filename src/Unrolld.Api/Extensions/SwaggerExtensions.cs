@@ -1,6 +1,6 @@
 using Microsoft.OpenApi;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Extensions;
 
 public static class SwaggerExtensions
 {
@@ -28,5 +28,21 @@ public static class SwaggerExtensions
         });
 
         return services;
+    }
+
+    extension(WebApplication app)
+    {
+        public WebApplication UseSwaggerInDevelopment()
+        {
+            if (app.Environment.IsDevelopment())
+            {
+                app.MapOpenApi();
+                app.UseSwagger();
+                app.UseSwaggerUI();
+                app.MapSwagger();
+            }
+
+            return app;
+        }
     }
 }

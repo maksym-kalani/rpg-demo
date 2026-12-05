@@ -1,8 +1,8 @@
 # Role administration — SDD 0003
 
 - Feature: `role-administration`
-- Status: Approved
-- Approved design: Draft Git blob `dff416bee528a5b48cdb63c4f96954b16c002f7e`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `dff416bee528a5b48cdb63c4f96954b16c002f7e`, approved by the user under REVIEW-01.
 - PRD: [Role administration](../prd/0002-role-administration.md)
 - PRD source revision: Approved PRD Git blob `3021d1de6c8167554a0a108366bc501f1cc775a0`.
 - Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809`
@@ -17,7 +17,7 @@ This revision authorizes documentation and future task descriptions, not applica
 
 [Project standards](0001-project-standards.md) remain binding.
 Account access owns credential issuance and the shared account-concurrency protocol.
-Infrastructure owns JWT authentication, named policies, uniform errors, and metadata-only HTTP logs.
+Infrastructure owns JWT authentication, named policies, uniform errors, and [shared logging](0010-api-infrastructure.md#request-logging).
 Deletion owns identity removal and shared protection for the last working Admin.
 No role-removal, demotion, user-notification, or audit-query story is added.
 
@@ -156,7 +156,7 @@ Within the authorized service boundary, retain target lookup before exact-role v
 
 Use shared Problem Details with `application/problem+json`, `status`, `title`, `type`, and `traceId`.
 Authentication, authorization, validation, conflict, and unexpected-error paths must use that contract.
-TECH-11 metadata-only HTTP logs remain separate from the durable administrative audit.
+HTTP logs remain separate from the durable administrative audit.
 
 ### Authorization hierarchy
 
@@ -234,10 +234,10 @@ These facts describe source at the recorded revision. They do not override the t
 | [AuthService](../../src/Unrolld.Business/Services/AuthService.cs), lines 154–172. | Target lookup precedes the exact allowlist, duplicate check, and Identity addition. |
 | `AuthService.AssignRoleAsync`, lines 154–172. | Has no actor lookup, self/deleted-target guard, durable audit, encompassing transaction, or explicit shared concurrency retry. |
 | [AppUserRoleConfiguration](../../src/Unrolld.Data/Configurations/AppUserRoleConfiguration.cs); [model snapshot](../../src/Unrolld.Data/Migrations/AppDbContextModelSnapshot.cs). | Maps required relationships, composite membership key, and account concurrency stamp. This does not prove coordinated assignment races. |
-| [AuthorizationExtensions](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs), lines 9–15. | Defines the Admin/Moderator/User effective policy hierarchy. |
-| `AuthService`, lines 249–265; [bearer events](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs), lines 12–29. | Issuance reads current roles. Bearer validation checks the stored stamp without reloading roles into issued JWT claims. |
+| [AuthorizationExtensions](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs), lines 9–15. | Defines the Admin/Moderator/User effective policy hierarchy. |
+| `AuthService`, lines 249–265; [bearer events](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs), lines 13–30. | Issuance reads current roles. Bearer validation checks the stored stamp without reloading roles into issued JWT claims. |
 | [UsersService](../../src/Unrolld.Business/Services/UsersService.cs), lines 83–118. | Deletion removes roles but retains identifying account links. It lacks self-service and last-working-Admin coordination. |
-| [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs); [ProblemDetailsHelper](../../src/Unrolld.Api/Helpers/ProblemDetailsHelper.cs). | Maps business failures and adds trace IDs. Other HTTP error paths still need the selected uniform contract. |
+| [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs); [ProblemDetailsHelper](../../src/Unrolld.Api/Errors/ProblemDetailsHelper.cs). | Maps business failures and adds trace IDs. Other HTTP error paths still need the selected uniform contract. |
 
 ### Existing test definitions and limits
 

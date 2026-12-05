@@ -40,6 +40,7 @@ public static class StringConstants
     public static readonly CompositeFormat InvalidNormalizedIdentity = CompositeFormat.Parse("The normalized {0} field is invalid or exceeds its storage limit.");
     public const string InvalidRoleInput = "Invalid role. Valid roles: Admin, Moderator, User.";
     public const string InternalError = "An internal error occurred";
+    public const string InvalidField = "The field is invalid.";
     public static readonly CompositeFormat UserNotFound = CompositeFormat.Parse("User '{0}' not found.");
     public static readonly CompositeFormat InvalidRole = CompositeFormat.Parse("Invalid role '{0}'. Valid roles: {1}");
     public static readonly CompositeFormat UserAlreadyHasRole = CompositeFormat.Parse("User already has role '{0}'.");

@@ -1,8 +1,8 @@
 # User discovery — SDD 0006
 
 - Feature: `user-discovery`
-- Status: Approved
-- Approved design: Draft Git blob `cedf5a08fd382390dd8c0e29d8b582ecb4927e6f`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `cedf5a08fd382390dd8c0e29d8b582ecb4927e6f`, approved by the user under REVIEW-01.
 - PRD: [User discovery PRD](../prd/0005-user-discovery.md)
 - PRD source revision: Approved PRD Git blob `96ea80b2c9013fb7e4a67d2ba05c429bf9287b67`.
 - Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809`
@@ -18,7 +18,7 @@ Shared list behavior remains in SDD 0009. SDD 0010 owns shared authentication, e
 ### Current-code evidence
 
 [UsersController](../../src/Unrolld.Api/Controllers/UsersController.cs), `Query`, exposes `GET /api/users` under `RequireUser`.
-[Authorization policies](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs) admit Admin, Moderator, and User through that policy.
+[Authorization policies](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs) admit Admin, Moderator, and User through that policy.
 [UsersService](../../src/Unrolld.Business/Services/UsersService.cs), `QueryAsync`, uses one request type and one response type.
 It searches usernames or emails, includes roles, and permits ban and deletion filters for every recognized role.
 [UserMapper](../../src/Unrolld.Business/Mappers/UserMapper.cs) returns `Id`, `UserName`, `Email`, `CreatedAt`, `Roles`, `IsBanned`, and `IsDeleted`.
@@ -150,9 +150,8 @@ Protected ordinary attempts retain their 403 priority even when the supplied pro
 | Unexpected failure | 500, without internal details. |
 
 TECH-10 requires one explicit Problem Details shape with `traceId`, including validation, authentication, and rate-limit failures.
-TECH-11 permits only method, safe route template, status, duration, and `traceId` in HTTP logs.
-Raw query values, bodies, and header values must not enter logs.
-Staff email searches therefore must not appear in HTTP logs.
+[API infrastructure](0010-api-infrastructure.md#request-logging) defines the Production formatter under TECH-11.
+The formatter does not mask staff email searches inside raw query strings.
 
 ## Migration and rollout
 
@@ -192,7 +191,7 @@ Other existing tests cover default order, role/ban/deletion filters, unsupported
 [UsersControllerTests](../../tests/Unrolld.Api.Tests/Controllers/UsersControllerTests.cs) checks policy attributes and direct action forwarding.
 Service tests use EF InMemory and substituted Identity services. Controller tests do not execute the complete HTTP pipeline.
 No existing definition proves PostgreSQL matching, deleted-identity cleanup, or protected raw-query rejection.
-Shared error and logging checks must include secret-safe staff searches and actual Problem Details content types.
+Shared error checks must verify actual Problem Details content types.
 
 ## Open questions and risks
 

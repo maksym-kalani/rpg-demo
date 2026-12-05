@@ -1,8 +1,8 @@
 # Game system management — SDD 0004
 
 - Feature: `game-system-management`
-- Status: Approved
-- Approved design: Draft Git blob `7a36be69a37fd759dff62d452311d34b29974e48`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `7a36be69a37fd759dff62d452311d34b29974e48`, approved by the user under REVIEW-01.
 - PRD: [Game system management](../prd/0003-game-system-management.md)
 - PRD source revision: Approved PRD Git blob `804b1d2c32d9c8c0d445477576e739a88ad2097c`.
 - Codebase inspected at: `4e76979`
@@ -119,7 +119,7 @@ TECH-04 account-security coordination does not extend to catalog writes.
 The controller retains `[ApiController]` and `[Authorize(Policy = AppPolicies.RequireUser)]`.
 The target adds `[Authorize(Policy = AppPolicies.RequireModerator)]` to `Create` and `Update`.
 The delete action retains `[Authorize(Policy = AppPolicies.RequireAdmin)]`.
-[AuthorizationExtensions](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs) accepts `Admin`, `Moderator`, and `User` for `RequireUser`.
+[AuthorizationExtensions](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs) accepts `Admin`, `Moderator`, and `User` for `RequireUser`.
 `RequireModerator` accepts `Admin` or `Moderator`; `RequireAdmin` accepts only `Admin`.
 Current create and update actions lack the staff policy and still accept ordinary Users.
 The service does not compare an actor with an entry owner.
@@ -139,17 +139,17 @@ No ownership boundary is required; future callers still need an authorized bound
 | Cover image reference without a valid address format | No format-specific rejection. Length limits still apply. |
 | Unexpected exception | Generic 500 through `ExceptionHandlingMiddleware`. |
 
-[ProblemDetailsJwtBearerEvents](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) checks required claims, user existence, and security-stamp equality.
-[AuthenticationExtensions](../../src/Unrolld.Api/Helpers/AuthenticationExtensions.cs) configures JWT signature, issuer, audience, and lifetime checks.
+[ProblemDetailsJwtBearerEvents](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs) checks required claims, user existence, and security-stamp equality.
+[AuthenticationExtensions](../../src/Unrolld.Api/Extensions/AuthenticationExtensions.cs) configures JWT signature, issuer, audience, and lifetime checks.
 The [exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs) handles unexpected failures.
 The shared [API infrastructure SDD](0010-api-infrastructure.md) describes these mechanisms.
 
 Target errors use the shared explicit Problem Details contract with `traceId` under TECH-10.
 Meaningful statuses remain unchanged, without internal exception details.
-Current custom errors use [ProblemDetailsHelper](../../src/Unrolld.Api/Helpers/ProblemDetailsHelper.cs), while direct `NotFound()` uses framework processing.
+Current custom errors use [ProblemDetailsHelper](../../src/Unrolld.Api/Errors/ProblemDetailsHelper.cs), while direct `NotFound()` uses framework processing.
 The helper calls `WriteAsJsonAsync`; existing middleware tests expect `application/json`.
 Uniform HTTP serialization and problem content types remain implementation and verification gaps.
-TECH-11 requires metadata-only HTTP logs; bodies, raw queries, and header values remain excluded.
+[API infrastructure](0010-api-infrastructure.md#request-logging) defines the Production formatter and its limits under TECH-11.
 
 ## Migration and rollout
 
@@ -178,7 +178,7 @@ Existing update behavior is replacement, not PATCH.
 TECH-16 approves future automated PostgreSQL and full HTTP tests for this feature under SDD 0001 test conventions.
 This approval covers planned verification only, not code, test implementation, or executed results.
 Use xUnit, `Assert.*`, NSubstitute, and the existing test-folder and test-name conventions.
-Planned full HTTP checks include Problem Details content types, `traceId`, preserved statuses, and metadata-only logging.
+Planned full HTTP checks include Problem Details content types, `traceId`, and preserved statuses.
 The table maps every PRD criterion exactly once.
 Existing tests identify current coverage.
 The table also records checks that the current suite does not cover.
@@ -234,7 +234,7 @@ This sequence defines future work. Document approval does not authorize implemen
 2. Add `RequireModerator` to create and update actions.
 3. Add NUL validation to both write models without changing field limits or valid text.
 4. Retain replacement, duplicate acceptance, permanent deletion, and the absence of version checks.
-5. Integrate shared Problem Details and metadata-only HTTP logging changes.
+5. Integrate shared Problem Details changes.
 6. Add approved PostgreSQL and full HTTP checks from the coverage table.
 7. Verify read access, replacement clearing, unchanged timestamps, and stored data after denied or invalid writes.
 8. Deploy the staff-only contract and retain provider-dependent race limits in client guidance.

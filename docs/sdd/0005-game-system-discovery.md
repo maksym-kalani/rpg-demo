@@ -1,8 +1,8 @@
 # Game system discovery — SDD 0005
 
 - Feature: `game-system-discovery`
-- Status: Approved
-- Approved design: Draft Git blob `125aaa6ebe61762c7a2114322e659f0e0dac8798`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `125aaa6ebe61762c7a2114322e659f0e0dac8798`, approved by the user under REVIEW-01.
 - PRD: [Game system discovery](../prd/0004-game-system-discovery.md)
 - PRD source revision: Approved PRD Git blob `615208155aa0d4549be9457329e85f441f94beb0`.
 - Codebase inspected at: `4e76979`
@@ -148,7 +148,7 @@ The [shared list query SDD](0009-shared-list-queries.md) owns the common impleme
 ### Access and failures
 
 The controller applies `[Authorize(Policy = AppPolicies.RequireUser)]` to both read actions.
-[AuthorizationExtensions](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs) accepts `Admin`, `Moderator`, and `User` for this policy.
+[AuthorizationExtensions](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs) accepts `Admin`, `Moderator`, and `User` for this policy.
 The service applies no ownership or extra role restriction.
 
 | Condition | Target contract |
@@ -167,13 +167,13 @@ The unsupported-field message is `Sort field '{0}' is not supported. Supported f
 The catalog map supplies `Name, CreatedAt` as supported fields.
 The page-offset message is `Requested page is too large.`.
 
-[ProblemDetailsJwtBearerEvents](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) checks required claims, user existence, and security-stamp equality.
+[ProblemDetailsJwtBearerEvents](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs) checks required claims, user existence, and security-stamp equality.
 The [API infrastructure SDD](0010-api-infrastructure.md) owns JWT checks and shared error output.
 Target failures use the explicit Problem Details contract with `traceId` under TECH-10 and the API infrastructure SDD.
 Current business errors use [ExceptionHandlingMiddleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs); direct `NotFound()` uses framework processing.
 The helper calls `WriteAsJsonAsync`; existing middleware tests expect `application/json`.
 Uniform serialization and problem content types remain implementation and full HTTP verification gaps.
-TECH-11 requires metadata-only HTTP logs without bodies, raw queries, or header values.
+[API infrastructure](0010-api-infrastructure.md#request-logging) defines the Production formatter and its limits under TECH-11.
 
 ## Migration and rollout
 
@@ -192,7 +192,7 @@ This revision does not start the application, apply migrations, access PostgreSQ
 TECH-16 approves future automated PostgreSQL and full HTTP tests for this feature under SDD 0001 test conventions.
 This approval covers planned verification only, not test implementation or successful results.
 Use xUnit, `Assert.*`, NSubstitute, and existing test-folder and test-name conventions.
-Planned full HTTP checks include Problem Details content types, `traceId`, preserved statuses, and metadata-only logging.
+Planned full HTTP checks include Problem Details content types, `traceId`, and preserved statuses.
 The table maps every PRD criterion exactly once.
 Existing tests identify current coverage.
 The table also records checks that the current suite does not cover.
@@ -235,7 +235,7 @@ No test result in this document represents a new execution.
 - PostgreSQL is authoritative. SQL translation, Unicode case folding, null ordering, and UUID ordering need provider tests.
 - Count and page reads intentionally remain separate. Concurrent writes can change their relationship.
 - The identifier tie-breaker stabilizes unchanged data, not traversal during writes.
-- Shared uniform errors and metadata-only HTTP logging remain implementation dependencies.
+- Shared uniform errors remain an implementation dependency.
 - No PostgreSQL, full HTTP, application, or test execution occurred during this document revision.
 
 ## Implementation sequence
@@ -246,7 +246,7 @@ This sequence defines future work. Document approval does not authorize implemen
 2. Add NUL checks to catalog query text and enum validation to the shared request boundary.
 3. Keep lowercase substring matching and current blank-input and no-trim rules.
 4. Keep separate count and page reads with ascending ID ties.
-5. Integrate shared Problem Details and metadata-only HTTP logging changes.
+5. Integrate shared Problem Details changes.
 6. Add approved PostgreSQL checks for Unicode, null, UUID, ordering, and concurrent page changes.
 7. Add approved full HTTP checks for roles, binding, routing, validation, serialization, and empty results.
 8. Roll out validation changes without promising snapshot traversal or universal provider equivalence.

@@ -2,10 +2,11 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Unrolld.Api.Errors;
 using Unrolld.Business.Constants;
 using Unrolld.Data.Entities;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Auth;
 
 public class ProblemDetailsJwtBearerEvents(UserManager<AppUser> userManager) : JwtBearerEvents
 {
@@ -33,6 +34,7 @@ public class ProblemDetailsJwtBearerEvents(UserManager<AppUser> userManager) : J
     public override async Task Challenge(JwtBearerChallengeContext context)
     {
         context.HandleResponse();
+        context.Response.Headers.WWWAuthenticate = "Bearer";
         await ProblemDetailsHelper.WriteAsync(context.HttpContext,
             StatusCodes.Status401Unauthorized, StringConstants.AuthenticationRequired);
     }

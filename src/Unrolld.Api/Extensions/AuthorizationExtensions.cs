@@ -1,6 +1,6 @@
 using Unrolld.Business.Models.Auth;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Extensions;
 
 public static class AuthorizationExtensions
 {

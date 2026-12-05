@@ -21,4 +21,4 @@
 - [ ] Startup errors contain no signing key or configuration secret values.
 - [ ] Refresh-token rows hold hashes only, and issued credentials retain their confirmed lifetimes.
 
-**Current evidence:** [AuthenticationExtensions.cs](../../src/Unrolld.Api/Helpers/AuthenticationExtensions.cs); [JwtSettings.cs](../../src/Unrolld.Business/Configuration/JwtSettings.cs); [ServiceCollectionExtensions.cs](../../src/Unrolld.Business/ServiceCollectionExtensions.cs); [AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs).
+**Current evidence:** [AuthenticationExtensions.cs](../../src/Unrolld.Api/Extensions/AuthenticationExtensions.cs); [JwtSettings.cs](../../src/Unrolld.Business/Configuration/JwtSettings.cs); [ServiceCollectionExtensions.cs](../../src/Unrolld.Business/ServiceCollectionExtensions.cs); [AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs).

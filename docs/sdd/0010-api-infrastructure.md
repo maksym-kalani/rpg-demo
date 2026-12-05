@@ -4,7 +4,7 @@
 - Status: Draft
 - PRD: Not applicable. This document groups shared API components.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `4e76979`
+- Codebase inspected at: `4e76979` (baseline), `bcbfe96` (logging and JWT configuration).
 - Related PRDs/SDDs: [Standards](0001-project-standards.md), [Account access](0002-account-access.md), [Shared list queries](0009-shared-list-queries.md).
 
 ## Context and constraints
@@ -25,7 +25,7 @@ SMTP refinement remains deferred under TECH-12. No reset-page UI forms part of t
 | Compose services through extension methods. | The entry point stays short. | Existing composition and SDD 0001. |
 | Keep bearer authentication and named role policies. | Account state controls access validity. Existing role claims change only after login or renewal. | TECH-01; ROLE-02. |
 | Use one Problem Details contract for all error paths. | Clients retain meaningful statuses without different public error envelopes. | TECH-10. |
-| Log HTTP metadata only on every route. | Request and response payloads cannot expose secrets through HTTP logging. | TECH-11; DEC-04. |
+| Mask named structured fields in Production console logs. | Framework logs stay available. The formatter does not mask values inside raw text. | Revised TECH-11; see [Request logging](#request-logging). |
 | Keep the fixed-window auth limiter. | Shared client IP addresses share ten requests per minute, with no queue. | TECH-13. |
 | Keep one API instance with persistent keys and trusted proxy handling. | Local rate-limit state does not provide a global multi-instance limit. | TECH-13. |
 | Keep startup migrations and the existing privileged seed. | Each fresh production database needs a manual first-launch Admin password change. | TECH-14. |
@@ -35,12 +35,10 @@ SMTP refinement remains deferred under TECH-12. No reset-page UI forms part of t
 
 - `AddData()` registers PostgreSQL and Identity stores.
 - `AddBusiness()` registers scoped feature services and binds configuration.
-- API helpers register authentication, named policies, rate limiting, controllers, OpenAPI, and development tools.
+- API extension methods register authentication, named policies, rate limiting, controllers, OpenAPI, and development tools.
 - Startup continues to apply database migrations before requests reach controllers.
 - Trusted proxy processing must establish the client IP and scheme before IP-based rate limiting uses them.
-- Routing must supply safe route templates for metadata logging. Unmatched requests must not log their raw paths.
 - Exception handling, automatic validation, bearer events, authorization, and rate-limit rejection share the public error contract.
-- Metadata logging must not read or buffer request or response bodies.
 - Development Swagger and static test tools remain conditional. Their existence does not establish implemented external-provider login.
 
 ### Configuration and key protection
@@ -57,6 +55,7 @@ No specific production proxy addresses, key-store paths, or credentials are sele
 ### Authentication and role policies
 
 JWT validation retains issuer, audience, lifetime, signing-key, and HMAC-SHA256 checks.
+Both `appsettings.json` and `appsettings.Development.json` set the default JWT issuer and audience to `unrolld`.
 Inbound claim mapping remains disabled. Clock skew remains zero.
 The bearer validator requires `sub` and `stamp` and compares the stamp with committed account state.
 A stale stamp must fail authentication after the terminating operation completes.
@@ -113,18 +112,29 @@ Invalid enums, NUL text, and overlong mapped fields fail before persistence.
 
 ### Request logging
 
-HTTP logs allow only method, safe route template, status, duration, and `traceId`.
-They exclude bodies, raw paths with identifiers, raw queries, and header values at every log level.
-Unmatched routes need a safe fixed description, not a copy of the request target.
-The logger must not buffer bodies solely for logging.
-Errors and cancelled requests must not cause secret-bearing fallback logs.
+The runtime environment selects the logging settings independently of the build configuration.
+`appsettings.json` sets the default level to `Information`. `appsettings.Development.json` overrides it to `Debug` in Development.
+Category-specific levels still apply.
 
-This policy covers all routes, not only authentication.
-Passwords and reset or session credentials must also stay out of application, notification, exception, proxy, and analytics logs.
-Removing a field from HTTP logs does not sanitize another logging path.
+In Production, `AddProductionConsoleLogging` replaces the default providers with the console provider and selects the `redacting-json` formatter.
+The formatter keeps application and framework categories. It masks fields in the rendered message, structured state, and structured scopes when scopes are enabled.
+
+| Structured field | Production output |
+|---|---|
+| Known password and token names, such as `CurrentPassword`, `NewPassword`, `Token`, and `RefreshToken`. | `[REDACTED]`. Names match without regard to case. |
+| Extra names in `Logging:Console:FormatterOptions:AdditionalSecretProperties`. | `[REDACTED]`. These names also match without regard to case. |
+| String fields with names that end in `Email` or `EmailAddress`. | The first character and domain remain, for example `m***@example.com`. For a one-character local part, the formatter hides that character. An invalid address becomes `[REDACTED]`. |
+
+The formatter does not scan raw URLs, request or response bodies, header text, or exception text for secrets.
+The request middleware still logs raw paths and queries at `Information`. At `Debug`, it can also log selected headers and bodies.
+The middleware still buffers responses. The formatter does not change HTTP request processing.
+The console recovery notifier writes structured `Email` and `Token` fields. The Production formatter masks them. The notifier does not deliver email.
+
+[IMP-16](../docs-alignment-tasks/IMP-16.md) is closed as superseded. The former metadata-only HTTP logging design no longer applies.
+DEC-04 and [account access](0002-account-access.md) still require password and recovery credential secrecy. Formatter coverage does not prove that requirement.
+The formatter does not protect proxy, analytics, or other output paths. Development and Staging do not use it.
 A role-change audit remains separate from HTTP logging under [role administration](0003-role-administration.md).
-Deletion privacy also applies to retained audit attribution.
-No log or backup retention period is selected by this design.
+Deletion privacy still applies to retained audit attribution. This design sets no log or backup retention period.
 
 ### Current implementation evidence
 
@@ -133,8 +143,6 @@ No log or backup retention period is selected by this design.
 - The configured limiter already permits ten requests per minute per IP, without a queue.
 - Limiter rejection has no custom common problem response.
 - `ProblemDetailsHelper` and framework error paths do not establish a uniform envelope or content type.
-- HTTP logging records raw queries, selected headers, and Debug bodies. It buffers responses even without Debug logging.
-- The separate recovery notifier logs the reset token. HTTP field masking does not protect that logger.
 - Source inspection does not establish trusted proxy configuration or DataProtection key persistence.
 
 These are implementation gaps or verification limits, not accepted exceptions to the target.
@@ -167,8 +175,8 @@ The approval does not claim implementation or test execution.
 | Not applicable: account-wide access cutoff. | Authentication and role policies. | Use real Identity and PostgreSQL. Send old JWTs after each terminating operation and race renewal against termination. |
 | Not applicable: common errors. | Errors and validation. | Exercise validation, binding, 401, 403, 404, 409, 429, and 500 through HTTP. Check content type, body, status, and trace ID. |
 | Not applicable: protected directory inputs. | Errors and validation. | Send ordinary-user protected filters and sorts. Confirm 403 without data or count disclosure. |
-| Not applicable: secret-safe HTTP logs. | Request logging. | Capture every enabled log level with secret canaries in bodies, queries, headers, identifiers, and exception paths. |
-| Not applicable: independent logging paths. | Request logging. | Capture notification, application, proxy, and exception output. Confirm that no password or token canary appears. |
+| Not applicable: Production console masking. | Request logging. | Check formatter selection by environment. Check named password, token, and email fields in the message, state, and scopes. |
+| Not applicable: account credential secrecy. | Request logging; DEC-04. | Check account-access output paths separately. Do not use formatter tests as proof of credential secrecy on those paths. |
 | Not applicable: auth throttle. | Auth rate limit. | Exercise the fixed window, shared-IP partition, no-queue rejection, and trusted versus untrusted forwarded headers. |
 | Not applicable: keys and startup. | Configuration and key protection. | Restart a test host with persisted keys. Check reset-token validity, invalid lifetime rejection, and protected configuration. |
 | Not applicable: retained provisioning policy. | Migration and rollout. | Verify startup migration behavior and the manual first-launch checklist without changing the seed migration. |
@@ -178,12 +186,13 @@ Provider tests do not replace separate deployment checks.
 
 ### Sources
 
-- [Entry point](../../src/Unrolld.Api/Program.cs) and [pipeline helpers](../../src/Unrolld.Api/Helpers/WebApplicationExtensions.cs).
-- [Authentication](../../src/Unrolld.Api/Helpers/AuthenticationExtensions.cs) and [policies](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs).
-- [Bearer events](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) and [rate limit](../../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs).
-- [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs) and [error helper](../../src/Unrolld.Api/Helpers/ProblemDetailsHelper.cs).
+- [Entry point](../../src/Unrolld.Api/Program.cs) and [pipeline extensions](../../src/Unrolld.Api/Extensions/WebApplicationExtensions.cs).
+- [Authentication](../../src/Unrolld.Api/Extensions/AuthenticationExtensions.cs) and [policies](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs).
+- [Bearer events](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs) and [rate limit](../../src/Unrolld.Api/Extensions/RateLimitingExtensions.cs).
+- [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs) and [error helper](../../src/Unrolld.Api/Errors/ProblemDetailsHelper.cs).
 - [Request logging](../../src/Unrolld.Api/Middleware/RequestLoggingMiddleware.cs) and [recovery notifier](../../src/Unrolld.Business/Services/ConsoleNotificationService.cs).
-- [Exception tests](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs), [logging tests](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs), and [auth-context tests](../../tests/Unrolld.Api.Tests/Helpers/AuthContextTests.cs).
+- [Production console setup](../../src/Unrolld.Api/Extensions/ProductionLoggingExtensions.cs), [formatter](../../src/Unrolld.Api/Logging/RedactingConsoleFormatter.cs), and [formatter tests](../../tests/Unrolld.Api.Tests/Logging/RedactingConsoleFormatterTests.cs).
+- [Exception tests](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs), [logging tests](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs), and [auth-context tests](../../tests/Unrolld.Api.Tests/Auth/AuthContextTests.cs).
 
 These references identify existing code and tests, not successful execution of the planned checks.
 The previous audit recorded an OpenAPI dependency update. It was not a fresh dependency-security scan.
@@ -192,7 +201,7 @@ The previous audit recorded an OpenAPI dependency update. It was not a fresh dep
 
 - TECH-12 still defers SMTP transport and client token-handoff details. No URL-fragment handoff is approved.
 - REVIEW-01 has not approved this exact document revision.
-- Existing raw-query, body, and notifier logging violates the target secret-protection policy.
+- Raw HTTP data and exception text can still contain credentials. The Production formatter covers only named structured fields.
 - Existing error paths, proxy handling, and key persistence do not establish the target HTTP or deployment guarantees.
 - Character-count validation alone does not establish signing-key entropy or safe operational handling.
 - The fixed privileged seed remains a known risk before the required manual password change.
@@ -202,7 +211,7 @@ The previous audit recorded an OpenAPI dependency update. It was not a fresh dep
 
 1. Implement the shared account-state coordination and access checks from the feature SDDs.
 2. Standardize every application error path on explicit Problem Details responses.
-3. Replace HTTP payload logging with metadata-only logging and remove secret-bearing notification logs.
+3. Verify password and recovery credential secrecy separately from the Production formatter.
 4. Validate credential options at startup without restoring the removed count setting.
 5. Configure trusted proxy handling, HTTPS, protected signing material, and persistent DataProtection keys.
 6. Preserve startup migrations and record the manual first-production-launch Admin password change requirement.
