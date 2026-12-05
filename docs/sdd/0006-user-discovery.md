@@ -164,23 +164,8 @@ Startup migrations remain the selected deployment mechanism under TECH-14.
 
 ## Requirements coverage and verification
 
-TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests under SDD 0001.
-This approval is for planned scope only. No target tests were implemented or executed during this revision.
-The register records earlier unit-test results; those results do not establish the revised target.
-
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| US-0005-AC-01 | [Directory contract](#directory-contract). | Complete HTTP matrix: anonymous, invalid token, no recognized role, User, Moderator, and Admin on both contracts. |
-| US-0005-AC-02 | [Target query separation](#target-query-separation). | Assert exact ordinary JSON keys and typed schema; assert staff private fields only on the staff contract. |
-| US-0005-AC-03 | [Matching and ban status](#matching-and-ban-status). | PostgreSQL username-only ordinary search; staff email matches; blank, case, Unicode, and surrounding-space cases. Compare totals as well as items. |
-| US-0005-AC-04 | [Matching and ban status](#matching-and-ban-status). | PostgreSQL exact role matching, blank staff values, unknown roles, casing, and combined filters. |
-| US-0005-AC-05 | [Matching and ban status](#matching-and-ban-status). | Fixed-clock active, expired, lifted, permanent, and exact-end cases. Assert one time for filters and flags. |
-| US-0005-AC-06 | [Deleted entries and attribution](#deleted-entries-and-attribution), [Protected-input gate](#protected-input-gate). | HTTP ordinary 403; staff deleted-only, false, and default queries. Check ordinary totals never include deleted entries. |
-| US-0005-AC-07 | [Ordering and pagination](#ordering-and-pagination). | PostgreSQL every permitted field and direction; repeated equal-key ordering; default direction; email-sort denial for ordinary Users. |
-| US-0005-AC-08 | [Ordering and pagination](#ordering-and-pagination). | Page bounds, empty pages, envelope totals, and concurrent writes without asserting shared snapshots. |
-| US-0005-AC-09 | [Validation, errors, and logs](#validation-errors-and-logs). | Complete HTTP 256/257-character, NUL, invalid enum, unsupported sort, page-size, page-number, and overflow cases. |
-| US-0005-AC-10 | [Protected-input gate](#protected-input-gate). | HTTP protected-key casing, empty, whitespace, false, repeated, and malformed values; assert 403 and no count/item execution. |
-| US-0005-AC-11 | [Deleted entries and attribution](#deleted-entries-and-attribution). | PostgreSQL deletion fixtures and HTTP staff output; assert exact `deleted user`, no old IDs, email snapshots, or resolvable identity bridges. |
+The deferred checks for `US-0005-AC-01` through `US-0005-AC-11` are in [SDD 0014](0014-integration-test-policy.md#account-discovery).
+The register records earlier unit-test results. They do not establish the revised target.
 
 ### Existing verification evidence
 
@@ -213,5 +198,4 @@ This sequence describes future dependencies. It authorizes no implementation dur
 3. Add protected-input authorization before binding failures and query execution.
 4. Apply audience-specific search, deletion rules, projections, and sort maps.
 5. Preserve shared paging and one ban-evaluation time per response.
-6. Add the planned PostgreSQL, real Identity, HTTP, error, and logging checks after implementation authorization.
-7. Review compatibility and exact PRD binding before requesting final approval.
+6. Review compatibility and exact PRD binding before requesting final approval.

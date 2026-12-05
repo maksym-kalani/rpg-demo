@@ -9,15 +9,15 @@ namespace Unrolld.Api.Tests.Auth;
 public class AuthContextTests
 {
     private readonly IHttpContextAccessor _httpContextAccessor = Substitute.For<IHttpContextAccessor>();
-    private readonly AuthContext _authContext;
+    private readonly AuthContext sut;
 
     public AuthContextTests()
     {
-        _authContext = new AuthContext(_httpContextAccessor);
+        sut = new AuthContext(_httpContextAccessor);
     }
 
     [Fact]
-    public void UserId_WhenSubClaimPresent_ReturnsClaimValue()
+    public void UserId_OnSubjectClaim_ReturnsClaimValue()
     {
         // Arrange
         var identity = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, "user-1")]);
@@ -25,34 +25,34 @@ public class AuthContextTests
             new DefaultHttpContext { User = new ClaimsPrincipal(identity) });
 
         // Act
-        var userId = _authContext.UserId;
+        var userId = sut.UserId;
 
         // Assert
         Assert.Equal("user-1", userId);
     }
 
     [Fact]
-    public void UserId_WhenSubClaimMissing_ReturnsNull()
+    public void UserId_OnMissingSubjectClaim_ReturnsNull()
     {
         // Arrange
         _httpContextAccessor.HttpContext.Returns(
             new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity()) });
 
         // Act
-        var userId = _authContext.UserId;
+        var userId = sut.UserId;
 
         // Assert
         Assert.Null(userId);
     }
 
     [Fact]
-    public void UserId_WhenNoHttpContext_ReturnsNull()
+    public void UserId_OnMissingHttpContext_ReturnsNull()
     {
         // Arrange
         _httpContextAccessor.HttpContext.Returns((HttpContext?)null);
 
         // Act
-        var userId = _authContext.UserId;
+        var userId = sut.UserId;
 
         // Assert
         Assert.Null(userId);

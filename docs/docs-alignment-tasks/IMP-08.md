@@ -19,6 +19,6 @@
 - [ ] Ordinary JSON contains exactly the three approved account fields and excludes deleted accounts.
 - [ ] Every protected query input, including false-valued status filters and protected sort names, fails with 403 before result evaluation.
 - [ ] Email-only matches do not affect ordinary items or totals. Staff contracts retain permitted search and filters.
-- [ ] All recognized roles receive only their authorized contract through complete HTTP tests.
+- [ ] All recognized roles receive only their authorized contract.
 
 **Current evidence:** [UsersController.cs](../../src/Unrolld.Api/Controllers/UsersController.cs); [UsersService.cs](../../src/Unrolld.Business/Services/UsersService.cs); [UserMapper.cs](../../src/Unrolld.Business/Mappers/UserMapper.cs).

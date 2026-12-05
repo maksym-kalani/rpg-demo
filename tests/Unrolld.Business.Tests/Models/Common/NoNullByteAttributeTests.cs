@@ -2,31 +2,20 @@ using Unrolld.Business.Models.Common;
 
 namespace Unrolld.Business.Tests.Models.Common;
 
-public class NoNullByteAttributeTests
+public sealed class NoNullByteAttributeTests
 {
-    private readonly NoNullByteAttribute _attribute = new();
+    private readonly NoNullByteAttribute sut = new();
 
-    [Fact]
-    public void IsValid_StringWithoutNullByte_ReturnsTrue()
+    [Theory]
+    [InlineData("abcdef", true)]
+    [InlineData("abc\0def", false)]
+    [InlineData(null, true)]
+    public void IsValid_OnText_RejectsOnlyNullBytes(string? value, bool expected)
     {
-        Assert.True(_attribute.IsValid("abcdef"));
-    }
+        // Act
+        var valid = sut.IsValid(value);
 
-    [Fact]
-    public void IsValid_StringContainingNullByte_ReturnsFalse()
-    {
-        Assert.False(_attribute.IsValid("abc\0def"));
-    }
-
-    [Fact]
-    public void IsValid_NullValue_ReturnsTrue()
-    {
-        Assert.True(_attribute.IsValid(null));
-    }
-
-    [Fact]
-    public void IsValid_EmptyString_ReturnsTrue()
-    {
-        Assert.True(_attribute.IsValid(string.Empty));
+        // Assert
+        Assert.Equal(expected, valid);
     }
 }

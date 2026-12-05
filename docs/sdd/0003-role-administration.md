@@ -33,7 +33,7 @@ No role-removal, demotion, user-notification, or audit-query story is added.
 | Commit a durable audit with each membership addition. | Actor ID, target ID, role, and time are required. Operational logs do not replace this record. | ROLE-06; TECH-15. |
 | Use shared EF optimistic concurrency and bounded retries. | All conflicting account transitions participate. No handwritten-SQL exception is approved. | TECH-04. |
 | Apply deletion privacy to audit participants. | Deleted attribution is exactly `deleted user`, without former-identity links. No retention period is selected. | USER-01 and USER-02. |
-| Approve future PostgreSQL, real Identity, and complete HTTP tests. | This records SDD 0001's required feature-specific PostgreSQL-test approval, not successful execution. | TECH-16. |
+| Defer provider and full HTTP verification. | These checks remain unexecuted. | [SDD 0014](0014-integration-test-policy.md#role-administration). |
 
 ## Components and data
 
@@ -202,26 +202,7 @@ Shared last-working-Admin protection must include role transitions before the re
 
 ## Requirements coverage and verification
 
-TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests for this feature.
-This is the approval required by SDD 0001 before automated PostgreSQL integration tests are added.
-The approved scope includes concurrency, transactions, stamp behavior, access isolation, and secret-safe logging.
-No tests were implemented or executed during this revision.
-The following checks remain planned.
-
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| US-0002-AC-01 | Roles and membership; Assignment and failure order. | Use real Identity/PostgreSQL to add each missing role and confirm all existing memberships remain. Verify 204 through HTTP. |
-| US-0002-AC-02 | Authorization hierarchy; Request and result. | Exercise anonymous, User, Moderator, and Admin HTTP callers. Verify 401/403, actor context, and no unauthorized writes. |
-| US-0002-AC-03 | Assignment and failure order. | Check missing target 404 and retained lookup precedence for otherwise valid requests with unsupported roles. |
-| US-0002-AC-04 | Request and result; Assignment and failure order. | Check exact names, alternate casing, leading/trailing spaces, missing values, NUL, and overlong mapped input through HTTP. |
-| US-0002-AC-05 | Concurrency and atomicity. | Race duplicate assignments in PostgreSQL. Assert one membership, one successful audit, and ordinary duplicate 409 for the loser. |
-| US-0002-AC-06 | Durable administrative audit; Existing and new credentials. | Inject membership/audit failures and prove rollback. Verify unchanged security stamp, old JWT claims, and retained refresh credentials after success. |
-| US-0002-AC-07 | Existing and new credentials. | Assign a role, then perform real login and refresh. Verify added claims and newly permitted HTTP actions. |
-| US-0002-AC-08 | Assignment and failure order. | Test self-assignment of every role, including missing lower roles and alternate username casing resolving to the actor. |
-| US-0002-AC-09 | Assignment and failure order; Concurrency and atomicity. | Check deleted targets and deletion/assignment races. Assert no role recreation or access restoration after deletion commits. |
-| US-0002-AC-10 | Durable administrative audit. | Assert exact actor/target IDs, canonical role, UTC time, durable commit, retry deduplication, restricted access, and no notification. |
-| US-0002-AC-11 | Concurrency and atomicity. | Race assignment with issuance, revocation, password, lockout, moderation, and deletion. Include cross-account last-working-Admin coordination and exhausted retry responses. |
-| US-0002-AC-12 | Durable administrative audit; Migration and rollout. | Delete actor or target and inspect retained audit attribution, joins, and exports. Require `deleted user` without former-identity links. |
+The deferred checks for `US-0002-AC-01` through `US-0002-AC-12` are in [SDD 0014](0014-integration-test-policy.md#role-administration).
 
 ### Current implementation evidence
 
@@ -287,5 +268,4 @@ The sequence records required future work and authorizes no implementation durin
 5. Preserve duplicate 409 behavior under races and map expected failures without provider details.
 6. Preserve existing security stamps and credentials while including new roles after login or refresh.
 7. Apply cancellation support, safe operation logging, and uniform Problem Details without adding user notifications.
-8. Add the approved PostgreSQL, real Identity, HTTP, audit, privacy, and secret-safe logging checks.
-9. Verify deletion integration and working-Admin invariants before release review.
+8. Review deletion and working-Admin verification gaps before release.

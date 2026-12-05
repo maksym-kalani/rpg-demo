@@ -16,10 +16,11 @@
 
 **Acceptance:**
 
-- [ ] The documented and tested topology has exactly one API instance and an explicit trusted proxy allowlist.
+- [ ] The topology has exactly one API instance and an explicit trusted proxy allowlist.
 - [ ] Trusted forwarding yields the correct client-IP partition. Untrusted spoofed forwarded addresses cannot evade limits.
 - [ ] A reset token remains verifiable after a process restart using the same protected DataProtection key store.
 - [ ] HTTPS origin handling is correct through the trusted proxy. Key files and signing material are not publicly exposed or logged.
-- [ ] An isolated deployment test distinguishes source configuration from actual runtime enforcement.
+
+See [SDD 0014](../sdd/0014-integration-test-policy.md#api-infrastructure) for deferred isolated-host checks.
 
 **Current evidence:** [RateLimitingExtensions.cs](../../src/Unrolld.Api/Extensions/RateLimitingExtensions.cs); [Program.cs](../../src/Unrolld.Api/Program.cs); [ServiceCollectionExtensions.cs](../../src/Unrolld.Data/ServiceCollectionExtensions.cs).

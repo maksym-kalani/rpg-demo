@@ -11,6 +11,8 @@ namespace Unrolld.Api.Tests.Errors;
 
 public class ProblemDetailsResultFilterTests
 {
+    private readonly ProblemDetailsResultFilter sut = new();
+
     [Theory]
     [InlineData(400, "Bad Request")]
     [InlineData(401, "Unauthorized")]
@@ -29,10 +31,9 @@ public class ProblemDetailsResultFilterTests
             Extensions = { ["internal"] = "private-canary" }
         });
         var context = CreateContext(original);
-        var filter = new ProblemDetailsResultFilter();
 
         // Act
-        filter.OnResultExecuting(context);
+        sut.OnResultExecuting(context);
 
         // Assert
         var result = Assert.IsType<ObjectResult>(context.Result);
@@ -67,10 +68,9 @@ public class ProblemDetailsResultFilterTests
             Name = "input",
             ParameterType = typeof(LoginRequest)
         });
-        var filter = new ProblemDetailsResultFilter();
 
         // Act
-        filter.OnResultExecuting(context);
+        sut.OnResultExecuting(context);
 
         // Assert
         var result = Assert.IsType<ObjectResult>(context.Result);
@@ -94,10 +94,9 @@ public class ProblemDetailsResultFilterTests
     {
         // Arrange
         var context = CreateContext(new StatusCodeResult(status));
-        var filter = new ProblemDetailsResultFilter();
 
         // Act
-        filter.OnResultExecuting(context);
+        sut.OnResultExecuting(context);
 
         // Assert
         var result = Assert.IsType<ObjectResult>(context.Result);
@@ -111,10 +110,9 @@ public class ProblemDetailsResultFilterTests
         // Arrange
         var original = new OkObjectResult(new { Name = "unchanged" });
         var context = CreateContext(original);
-        var filter = new ProblemDetailsResultFilter();
 
         // Act
-        filter.OnResultExecuting(context);
+        sut.OnResultExecuting(context);
 
         // Assert
         Assert.Same(original, context.Result);

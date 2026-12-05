@@ -18,7 +18,7 @@
 
 - [ ] The production runbook names the manual change and responsible operator without embedding credentials.
 - [ ] An authorized first-launch check confirms that the seeded password was changed and older access was terminated.
-- [ ] Fresh-database and restart test scenarios preserve existing seeding/migration behavior.
+- [ ] Existing seed and migration behavior stays unchanged on fresh databases and restarts.
 - [ ] No claim of production inspection or password change is made before authorized execution.
 
 **Current evidence:** [20260421184522_SeedAdminUser.cs](../../src/Unrolld.Data/Migrations/20260421184522_SeedAdminUser.cs); [Program.cs](../../src/Unrolld.Api/Program.cs).

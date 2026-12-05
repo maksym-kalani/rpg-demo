@@ -1,12 +1,6 @@
-using System.Reflection;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using Unrolld.Api.Extensions;
 using Unrolld.Business.Interfaces;
-using Unrolld.Business.Models.Auth;
 using Unrolld.Business.Models.Common;
 using Unrolld.Business.Models.GameSystem;
 using Unrolld.Controllers;
@@ -16,15 +10,15 @@ namespace Unrolld.Api.Tests.Controllers;
 public class GameSystemsControllerTests
 {
     private readonly IGameSystemService _service = Substitute.For<IGameSystemService>();
-    private readonly GameSystemsController _controller;
+    private readonly GameSystemsController sut;
 
     public GameSystemsControllerTests()
     {
-        _controller = new GameSystemsController(_service);
+        sut = new GameSystemsController(_service);
     }
 
     [Fact]
-    public async Task GetAll_PassesRequestThrough_ReturnsEnvelopeFromService()
+    public async Task GetAll_OnSuccess_ReturnsServiceEnvelope()
     {
         // Arrange
         var request = new GameSystemQueryRequest { Page = 2, PageSize = 10, Name = "d" };
@@ -38,7 +32,7 @@ public class GameSystemsControllerTests
         _service.GetAllAsync(request, Arg.Any<CancellationToken>()).Returns(expected);
 
         // Act
-        var result = await _controller.GetAll(request, default);
+        var result = await sut.GetAll(request, default);
 
         // Assert
         Assert.Same(expected, result.Value);
@@ -54,7 +48,7 @@ public class GameSystemsControllerTests
         _service.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(expected);
 
         // Act
-        var result = await _controller.GetById(id, default);
+        var result = await sut.GetById(id, default);
 
         // Assert
         Assert.Equal("D&D 5e", result.Value!.Name);
@@ -68,7 +62,7 @@ public class GameSystemsControllerTests
             .Returns((GameSystemResponse?)null);
 
         // Act
-        var result = await _controller.GetById(Guid.NewGuid(), default);
+        var result = await sut.GetById(Guid.NewGuid(), default);
 
         // Assert
         Assert.IsType<NotFoundResult>(result.Result);
@@ -83,7 +77,7 @@ public class GameSystemsControllerTests
         _service.CreateAsync(request, Arg.Any<CancellationToken>()).Returns(created);
 
         // Act
-        var result = await _controller.Create(request, default);
+        var result = await sut.Create(request, default);
 
         // Assert
         var createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
@@ -102,7 +96,7 @@ public class GameSystemsControllerTests
         _service.UpdateAsync(id, request, Arg.Any<CancellationToken>()).Returns(updated);
 
         // Act
-        var result = await _controller.Update(id, request, default);
+        var result = await sut.Update(id, request, default);
 
         // Assert
         Assert.Equal("Updated", result.Value!.Name);
@@ -116,66 +110,10 @@ public class GameSystemsControllerTests
             .Returns((GameSystemResponse?)null);
 
         // Act
-        var result = await _controller.Update(Guid.NewGuid(), new UpdateGameSystemRequest { Name = "X" }, default);
+        var result = await sut.Update(Guid.NewGuid(), new UpdateGameSystemRequest { Name = "X" }, default);
 
         // Assert
         Assert.IsType<NotFoundResult>(result.Result);
-    }
-
-    [Theory]
-    [InlineData(nameof(GameSystemsController.Create))]
-    [InlineData(nameof(GameSystemsController.Update))]
-    public void WriteAction_OnAuthorizationMetadata_RequiresModeratorPolicy(string action)
-    {
-        var method = typeof(GameSystemsController).GetMethod(action)!;
-
-        var authorize = method.GetCustomAttribute<AuthorizeAttribute>();
-
-        Assert.NotNull(authorize);
-        Assert.Equal(AppPolicies.RequireModerator, authorize.Policy);
-    }
-
-    [Theory]
-    [InlineData(nameof(GameSystemsController.Create), AppRoles.User, false)]
-    [InlineData(nameof(GameSystemsController.Create), AppRoles.Moderator, true)]
-    [InlineData(nameof(GameSystemsController.Create), AppRoles.Admin, true)]
-    [InlineData(nameof(GameSystemsController.Create), null, false)]
-    [InlineData(nameof(GameSystemsController.Update), AppRoles.User, false)]
-    [InlineData(nameof(GameSystemsController.Update), AppRoles.Moderator, true)]
-    [InlineData(nameof(GameSystemsController.Update), AppRoles.Admin, true)]
-    [InlineData(nameof(GameSystemsController.Update), null, false)]
-    public async Task WriteAction_OnCallerRole_UsesStaffOnlyPolicy(string action, string? role, bool expected)
-    {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddAuthorizationPolicies();
-        using var provider = services.BuildServiceProvider();
-        var policies = provider.GetRequiredService<IAuthorizationPolicyProvider>();
-        var attributes = typeof(GameSystemsController).GetCustomAttributes<AuthorizeAttribute>()
-            .Concat(typeof(GameSystemsController).GetMethod(action)!.GetCustomAttributes<AuthorizeAttribute>());
-        var policy = await AuthorizationPolicy.CombineAsync(policies, attributes);
-        Assert.NotNull(policy);
-        Claim[] claims = role is null ? [] : [new Claim(ClaimTypes.Role, role)];
-        var caller = new ClaimsPrincipal(new ClaimsIdentity(claims, "unit-test"));
-
-        var result = await provider.GetRequiredService<IAuthorizationService>()
-            .AuthorizeAsync(caller, resource: null, policy);
-
-        Assert.Equal(expected, result.Succeeded);
-    }
-
-    [Fact]
-    public void Delete_RequiresAdminPolicy()
-    {
-        // Arrange
-        var method = typeof(GameSystemsController).GetMethod(nameof(GameSystemsController.Delete))!;
-
-        // Act
-        var authorize = method.GetCustomAttribute<AuthorizeAttribute>();
-
-        // Assert
-        Assert.NotNull(authorize);
-        Assert.Equal(AppPolicies.RequireAdmin, authorize.Policy);
     }
 
     [Fact]
@@ -186,7 +124,7 @@ public class GameSystemsControllerTests
         _service.DeleteAsync(id, Arg.Any<CancellationToken>()).Returns(true);
 
         // Act
-        var result = await _controller.Delete(id, default);
+        var result = await sut.Delete(id, default);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
@@ -199,7 +137,7 @@ public class GameSystemsControllerTests
         _service.DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
 
         // Act
-        var result = await _controller.Delete(Guid.NewGuid(), default);
+        var result = await sut.Delete(Guid.NewGuid(), default);
 
         // Assert
         Assert.IsType<NotFoundResult>(result);

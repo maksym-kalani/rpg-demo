@@ -20,7 +20,7 @@
 - [ ] After logout or replay termination completes, old JWTs and active refresh credentials fail on all devices. In-flight requests are not cancelled.
 - [ ] A replay at or after original expiry cannot terminate later sessions. Retained expired history does not extend this window.
 - [ ] An explicitly revoked non-rotated token fails without an unintended replay side effect.
-- [ ] Concurrent refresh/refresh and refresh/termination tests cannot return access usable after the committed cutoff.
+- [ ] Concurrent refresh or termination cannot return credentials that work after the committed cutoff.
 - [ ] A cleanup fault returns the committed rotation response and leaves cleanup retryable without secret logs.
 
 **Current evidence:** [AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs); [AuthController.cs](../../src/Unrolld.Api/Controllers/AuthController.cs); [ProblemDetailsJwtBearerEvents.cs](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs).

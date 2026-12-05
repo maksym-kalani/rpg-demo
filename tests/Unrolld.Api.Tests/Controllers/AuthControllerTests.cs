@@ -10,11 +10,11 @@ namespace Unrolld.Api.Tests.Controllers;
 public class AuthControllerTests
 {
     private readonly IAuthService _authService = Substitute.For<IAuthService>();
-    private readonly AuthController _controller;
+    private readonly AuthController sut;
 
     public AuthControllerTests()
     {
-        _controller = new AuthController(_authService);
+        sut = new AuthController(_authService);
     }
 
     private static AuthResponse MakeAuthResponse() => new()
@@ -33,7 +33,7 @@ public class AuthControllerTests
         _authService.RegisterAsync(request).Returns(expected);
 
         // Act
-        var result = await _controller.Register(request);
+        var result = await sut.Register(request);
 
         // Assert
         var objectResult = Assert.IsType<ObjectResult>(result.Result);
@@ -50,7 +50,7 @@ public class AuthControllerTests
         _authService.LoginAsync(request).Returns(expected);
 
         // Act
-        var result = await _controller.Login(request);
+        var result = await sut.Login(request);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -66,7 +66,7 @@ public class AuthControllerTests
         _authService.RefreshTokenAsync(request).Returns(expected);
 
         // Act
-        var result = await _controller.Refresh(request);
+        var result = await sut.Refresh(request);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -80,7 +80,7 @@ public class AuthControllerTests
         var request = new RefreshTokenRequest { RefreshToken = "some-token" };
 
         // Act
-        var result = await _controller.Revoke(request);
+        var result = await sut.Revoke(request);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
@@ -94,7 +94,7 @@ public class AuthControllerTests
         var request = new ChangePasswordRequest { CurrentPassword = "Old!Pass1", NewPassword = "New!Pass1" };
 
         // Act
-        var result = await _controller.ChangePassword(request);
+        var result = await sut.ChangePassword(request);
 
         // Assert
         Assert.IsType<NoContentResult>(result);

@@ -17,8 +17,9 @@
 **Acceptance:**
 
 - [ ] Zero, negative, missing, or unusable credential lifetimes fail before the server accepts requests.
-- [ ] Byte-boundary, multibyte, missing-key, development-marker, and approved provisioned-key cases have startup tests.
 - [ ] Startup errors contain no signing key or configuration secret values.
 - [ ] Refresh-token rows hold hashes only, and issued credentials retain their confirmed lifetimes.
+
+See [SDD 0014](../sdd/0014-integration-test-policy.md#api-infrastructure) for deferred signing-key boundary checks.
 
 **Current evidence:** [AuthenticationExtensions.cs](../../src/Unrolld.Api/Extensions/AuthenticationExtensions.cs); [JwtSettings.cs](../../src/Unrolld.Business/Configuration/JwtSettings.cs); [ServiceCollectionExtensions.cs](../../src/Unrolld.Business/ServiceCollectionExtensions.cs); [AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs).

@@ -23,7 +23,10 @@
 - Limit each method summary to three nonempty text-bearing lines. Do not count separate XML wrapper lines.
 - Put each `param`, `typeparam`, `returns`, `value`, `exception`, or other tag on one physical line, except `summary`.
 - Limit XML documentation to 100 physical columns, including indentation and `///`. Shorten text instead of exceeding this limit.
-- Use `// Arrange`, `// Act`, and `// Assert` to mark unit test stages. Separate the stages with blank lines. Combine labels when stages share one step.
+
+## Unit tests
+
+- Follow [SDD 0013](docs/sdd/0013-unit-test-policy.md). It is the only unit test standard for this solution.
 
 ## Logging
 

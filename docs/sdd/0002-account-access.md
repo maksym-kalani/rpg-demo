@@ -34,7 +34,7 @@ TECH-12 confirms SMTP direction only. Its deferred refinements prevent final rec
 | Use eligible-account email recovery without separate confirmation. | Reset clears only failed-password lockout. Change and reset terminate all sessions. | AUTH-01–AUTH-04. |
 | Keep synchronous notification through a configurable SMTP adapter. | Sender and trusted external HTTPS page are confirmed. Transport and token handoff remain deferred; no UI is included. | AUTH-06; TECH-12, partially answered. |
 | Use uniform errors and keep account credentials secret. | Public errors omit internal details. Passwords and recovery credentials must not enter logs. | TECH-10 and DEC-04. See [shared logging](0010-api-infrastructure.md#request-logging) for revised TECH-11. |
-| Approve future provider and complete HTTP verification. | This is the feature-specific PostgreSQL-test approval required by SDD 0001, not an executed result. | TECH-16. |
+| Defer provider and full HTTP verification. | These checks remain unexecuted. | [SDD 0014](0014-integration-test-policy.md#account-access). |
 
 ## Components and data
 
@@ -265,35 +265,7 @@ TECH-12 refinement blocks final recovery-design approval and recovery release re
 
 ## Requirements coverage and verification
 
-TECH-16 explicitly approves future automated PostgreSQL, real Identity, and complete HTTP tests for this feature.
-This satisfies SDD 0001's feature-specific approval requirement for adding automated PostgreSQL tests.
-The approval includes concurrency, atomicity, stamp revocation, email-adapter behavior, and secret-safe logging.
-SMTP-specific checks depend on TECH-12. No real email delivery is authorized here.
-Every check below is planned, not executed during this revision.
-
-| PRD criterion | Design section | Planned verification |
-|---|---|---|
-| US-0001-AC-01 | Registration and login; Account concurrency and atomic writes. | Real Identity registration persists independent username, email, default User membership, and credentials in one PostgreSQL transaction. |
-| US-0001-AC-02 | Settings and validation; Registration and login. | Check distinct duplicate errors, normalized-name/email races, strength boundaries, and unique-index conflict mapping through HTTP. |
-| US-0001-AC-03 | Registration and login. | Check real username normalization, successful login claims, wrong passwords, and absence of a separate email-login option. |
-| US-0001-AC-04 | Registration and login; JWT validation. | Check failed-password lockout, permanent/temporary bans, deletion, and correct-password-only disclosure through HTTP. |
-| US-0001-AC-05 | Renewal and revocation. | Check rotation, invalid records, concurrent use, replay stamp persistence, and committed termination before replay failure. |
-| US-0001-AC-06 | Settings and validation; Renewal and revocation. | Issue more than five credentials. Confirm no count rejection, eviction, or hidden replacement cap. |
-| US-0001-AC-07 | Requests and responses; Renewal and revocation. | POST authenticated logout without a body. Check every old bearer and refresh credential fails, while another account remains unaffected. |
-| US-0001-AC-08 | Password change and recovery. | Check current-password proof and transactional password/stamp/refresh changes. Confirm the caller also needs new login. |
-| US-0001-AC-09 | Password change and recovery. | Check eligible notification and indistinguishable ordinary outcomes for absent, banned, and deleted accounts. Complete adapter cases after TECH-12. |
-| US-0001-AC-10 | Password change and recovery. | Check real reset-token validation, invalid/expired/reused tokens, password validation, and termination of every prior credential. |
-| US-0001-AC-11 | Settings and validation; Requests and responses. | Check anonymous logout/change rejection and five real failed-password attempts producing 15-minute lockout. Verify auth throttling through HTTP. |
-| US-0001-AC-12 | Settings and validation. | Check 7/8/128/129-character boundaries across operations, each strength category, and absence of truncation. |
-| US-0001-AC-13 | Settings and validation; Renewal and revocation. | Check JWT and response expiry, fresh seven-day refresh expiry, sliding renewal, and absence of absolute-age rejection. |
-| US-0001-AC-14 | Password change and recovery. | Test both recovery paths before and after ban/deletion, including reset tokens issued before the restriction. |
-| US-0001-AC-15 | Password change and recovery. | Reset a failed-password-locked eligible account. Check cleared counter/lockout and unchanged independent ban/deletion restrictions. |
-| US-0001-AC-16 | Password change and recovery; Registration and login. | Check no confirmation prerequisite, one-hour real token expiry, and one-time reset use with durable DataProtection keys. |
-| US-0001-AC-17 | Account concurrency and atomic writes; JWT validation. | Race login/refresh against logout, replay, change, reset, ban, lift, deletion, role writes, and failed-password writes. Assert cutoff after completion. |
-| US-0001-AC-18 | Error responses and secret protection. | Inspect complete HTTP envelopes and captured logs at all levels, including proxy, adapter, and exception failure paths. |
-| US-0001-AC-19 | Account concurrency and atomic writes; Renewal and revocation. | Inject default-role, credential, password, commit, and cleanup failures. Prove rollback or preserved committed rotation response, as applicable. |
-| US-0001-AC-20 | Password change and recovery; Error responses and secret protection. | After TECH-12, simulate SMTP failures without real email. Compare public outcomes across account existence and eligibility states. |
-| US-0001-AC-21 | Renewal and revocation. | Test replay just before, at, and after original expiry, with retained rows and cleanup. Later credentials survive expired replay. |
+The deferred checks for `US-0001-AC-01` through `US-0001-AC-21` are in [SDD 0014](0014-integration-test-policy.md#account-access).
 
 ### Current implementation evidence
 
@@ -371,5 +343,4 @@ The sequence records required future work. It authorizes no implementation durin
 8. Clear only failed-password lockout on reset and require new login after change or reset.
 9. Apply shared safe logging, uniform Problem Details, cancellation support, and explicit response mapping.
 10. Resume TECH-12 only when requested, then complete the SMTP and external-page handoff design without UI.
-11. Add approved PostgreSQL, real Identity, HTTP, adapter, and secret-safe logging checks. Do not send real email without authorization.
-12. Verify deployment prerequisites and first-launch seed-password handling before release review.
+11. Verify deployment prerequisites and first-launch seed-password handling before release review.

@@ -42,12 +42,11 @@ The selected technical choices do not approve this exact document revision.
 | Use explicit mappers. | Field mapping stays visible. Each change can require mapper changes. | Existing mapper convention. |
 | Use typed business exceptions. | HTTP middleware owns status conversion. | Existing error convention. |
 | Use named role policies. | Endpoint access stays separate from role storage. | Existing authorization convention. |
-| Keep provider limits visible. | In-memory tests do not prove PostgreSQL behavior. | Existing tests and the code audit. |
 | Keep account-wide stamps without logical-session records. | Logout ends access everywhere. No count cap, `sid`, or session cache applies. | TECH-01; TECH-02; AUTH-09. |
 | Coordinate conflicting account writes with EF Core optimistic concurrency and bounded retries. | Per-account versions differ from security stamps. Cross-account Admin protection needs shared coordination. | TECH-04. |
 | Commit each business operation atomically. | Partial account, role, or credential changes must not become successful results. | TECH-15. |
 | Use common Problem Details errors and mask named fields in Production console logs. | Clients keep meaningful statuses. The formatter does not mask raw text. | TECH-10; revised TECH-11. |
-| Plan automated PostgreSQL, real Identity, and full HTTP tests. | These tests prove guarantees that current substituted and InMemory tests cannot establish. | TECH-16; approved future test scope. |
+| Defer integration tests. | Provider, real Identity, and full HTTP behavior remain unverified. | [Integration test draft](0014-integration-test-policy.md). |
 
 ## Components and data
 
@@ -205,24 +204,13 @@ Story SDDs own their business-criterion coverage.
 | Not applicable: layer boundaries. | Components and data. | Check project references and the solution build. |
 | Not applicable: mapping and validation. | Contracts and access control. | Check mapper and request tests. Compare length rules with storage. |
 | Not applicable: access and errors. | Contracts and access control. | Check policy, auth-context, and exception middleware tests. |
-| Not applicable: persistence behavior. | Account-write coordination. | Use approved automated PostgreSQL tests for rollback, unique constraints, retries, access cutoff, and cross-account Admin protection. |
+| Not applicable: persistence behavior. | Account-write coordination. | Deferred. See [integration test policy](0014-integration-test-policy.md#account-access). |
 | Not applicable: key and deployment prerequisites. | Migration and rollout. | Verify persistent DataProtection keys, protected JWT keys, HTTPS, trusted proxies, and the first-launch password-change checklist. |
 
 ### Test conventions
 
-- Tests use xUnit and `Assert.*`, not FluentAssertions.
-- NSubstitute supplies test doubles where a real in-memory implementation is not practical.
-- Service tests use a fresh EF InMemory database per test instance. Test classes dispose of their contexts.
-- Test folders follow source folders.
-- Test names use `Method_OnCondition_DoesThat`. Test bodies use Arrange, Act, and Assert sections.
-- Controller unit tests do not prove the complete HTTP pipeline.
-- In-memory tests do not prove PostgreSQL transactions or query translation.
-- Automated PostgreSQL tests require explicit approval in the feature SDD. TECH-16 supplies that approval for the reviewed target stories.
-- The revised feature SDDs record the approved future PostgreSQL, real Identity, and complete HTTP test scope.
-- Include concurrency, rollback, stamp revocation, directory isolation, email-adapter behavior, and secret-safe logging checks.
-- SMTP cases depend on TECH-12 refinement. Controlled test delivery does not authorize real email.
-- Existing unit tests remain useful. Planned integration coverage is not an executed result.
-- PostgreSQL defines provider-specific Unicode, null, and UUID behavior. InMemory results do not provide a portable equivalence guarantee.
+[SDD 0013](0013-unit-test-policy.md) is the only standard for unit tests in the solution.
+[SDD 0014](0014-integration-test-policy.md) records deferred integration checks. It does not authorize integration tests.
 
 ### Sources
 
@@ -254,6 +242,5 @@ Story SDDs own their business-criterion coverage.
 4. Align auth cancellation, explicit mapping, field validation, and safe structured operation logging with these standards.
 5. Implement the common error contract. Verify the separate account credential secrecy requirements.
 6. Preserve startup migrations and the selected seed policy during schema rollout.
-7. Add the approved provider, real Identity, and complete HTTP tests during separately authorized implementation.
 
 [Kanban](../kanban.md) records the pending implementation tasks. This document revision does not implement them.

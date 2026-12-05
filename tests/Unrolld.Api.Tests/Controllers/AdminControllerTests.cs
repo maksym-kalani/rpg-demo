@@ -9,11 +9,11 @@ namespace Unrolld.Api.Tests.Controllers;
 public class AdminControllerTests
 {
     private readonly IAuthService _authService = Substitute.For<IAuthService>();
-    private readonly AdminController _controller;
+    private readonly AdminController sut;
 
     public AdminControllerTests()
     {
-        _controller = new AdminController(_authService);
+        sut = new AdminController(_authService);
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public class AdminControllerTests
         var request = new AssignRoleRequest { UserName = "testuser", Role = AppRoles.Admin };
 
         // Act
-        var result = await _controller.AssignRole(request);
+        var result = await sut.AssignRole(request);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
