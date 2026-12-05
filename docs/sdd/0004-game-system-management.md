@@ -1,8 +1,8 @@
 # Game system management — SDD 0004
 
 - Feature: `game-system-management`
-- Status: Approved
-- Approved design: Draft Git blob `7a36be69a37fd759dff62d452311d34b29974e48`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `7a36be69a37fd759dff62d452311d34b29974e48`, approved by the user under REVIEW-01.
 - PRD: [Game system management](../prd/0003-game-system-management.md)
 - PRD source revision: Approved PRD Git blob `804b1d2c32d9c8c0d445477576e739a88ad2097c`.
 - Codebase inspected at: `4e76979`
@@ -149,7 +149,7 @@ Meaningful statuses remain unchanged, without internal exception details.
 Current custom errors use [ProblemDetailsHelper](../../src/Unrolld.Api/Helpers/ProblemDetailsHelper.cs), while direct `NotFound()` uses framework processing.
 The helper calls `WriteAsJsonAsync`; existing middleware tests expect `application/json`.
 Uniform HTTP serialization and problem content types remain implementation and verification gaps.
-TECH-11 requires metadata-only HTTP logs; bodies, raw queries, and header values remain excluded.
+[API infrastructure](0010-api-infrastructure.md#request-logging) defines the Production formatter and its limits under TECH-11.
 
 ## Migration and rollout
 
@@ -178,7 +178,7 @@ Existing update behavior is replacement, not PATCH.
 TECH-16 approves future automated PostgreSQL and full HTTP tests for this feature under SDD 0001 test conventions.
 This approval covers planned verification only, not code, test implementation, or executed results.
 Use xUnit, `Assert.*`, NSubstitute, and the existing test-folder and test-name conventions.
-Planned full HTTP checks include Problem Details content types, `traceId`, preserved statuses, and metadata-only logging.
+Planned full HTTP checks include Problem Details content types, `traceId`, and preserved statuses.
 The table maps every PRD criterion exactly once.
 Existing tests identify current coverage.
 The table also records checks that the current suite does not cover.
@@ -234,7 +234,7 @@ This sequence defines future work. Document approval does not authorize implemen
 2. Add `RequireModerator` to create and update actions.
 3. Add NUL validation to both write models without changing field limits or valid text.
 4. Retain replacement, duplicate acceptance, permanent deletion, and the absence of version checks.
-5. Integrate shared Problem Details and metadata-only HTTP logging changes.
+5. Integrate shared Problem Details changes.
 6. Add approved PostgreSQL and full HTTP checks from the coverage table.
 7. Verify read access, replacement clearing, unchanged timestamps, and stored data after denied or invalid writes.
 8. Deploy the staff-only contract and retain provider-dependent race limits in client guidance.

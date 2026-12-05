@@ -4,7 +4,7 @@
 - Status: Draft
 - PRD: [Account access](../prd/0001-account-access.md)
 - PRD source revision: Draft Git blob `3773c3a2f17dc88ded09d6a0da5e5b05c06fab59`; not an approved revision.
-- Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809`
+- Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809` (baseline), `bcbfe96` (logging).
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md); [Role administration](0003-role-administration.md); [User deletion](0007-user-deletion.md); [User moderation](0008-user-moderation.md); [API infrastructure](0010-api-infrastructure.md).
 
 ## Context and constraints
@@ -33,7 +33,7 @@ TECH-12 confirms SMTP direction only. Its deferred refinements prevent final rec
 | Use one password policy and separate registration conflicts. | Length is 8–128 without truncation. Explicit duplicate-email disclosure remains intentional. | DEC-06; AUTH-05. |
 | Use eligible-account email recovery without separate confirmation. | Reset clears only failed-password lockout. Change and reset terminate all sessions. | AUTH-01–AUTH-04. |
 | Keep synchronous notification through a configurable SMTP adapter. | Sender and trusted external HTTPS page are confirmed. Transport and token handoff remain deferred; no UI is included. | AUTH-06; TECH-12, partially answered. |
-| Use uniform errors and metadata-only HTTP logs. | Internal details and credentials must not enter public errors or logs. Administrative audit is separate. | TECH-10 and TECH-11. |
+| Use uniform errors and keep account credentials secret. | Public errors omit internal details. Passwords and recovery credentials must not enter logs. | TECH-10 and DEC-04. See [shared logging](0010-api-infrastructure.md#request-logging) for revised TECH-11. |
 | Approve future provider and complete HTTP verification. | This is the feature-specific PostgreSQL-test approval required by SDD 0001, not an executed result. | TECH-16. |
 
 ## Components and data
@@ -235,10 +235,9 @@ Password validation may include safe field errors, never supplied values.
 Apply recovery password-policy validation independently of account lookup, so field errors cannot disclose account existence or token validity.
 Recovery errors must not expose existence, eligibility, tokens, SMTP details, or internal exceptions.
 
-HTTP logs contain only method, safe route template, status, duration, and `traceId`.
-Exclude bodies, raw queries, and header values at every log level.
-Protect secrets in application, proxy, notification, exception, and analytics paths.
-Administrative audit is separate from HTTP logging.
+[Shared logging](0010-api-infrastructure.md#request-logging) defines the Production formatter and its limits.
+DEC-04 still requires password and recovery credential secrecy in every environment.
+This requirement covers application, proxy, notification, exception, and analytics output. Administrative audit stays separate.
 
 ## Migration and rollout
 
@@ -314,7 +313,7 @@ The following facts describe inspected source at the recorded revision, not the 
 | [Model snapshot](../../src/Unrolld.Data/Migrations/AppDbContextModelSnapshot.cs), `AppUser` mapping. | Username is unique. Normalized email is not unique. Account `ConcurrencyStamp` is mapped, without complete coordinated-path evidence. |
 | [RefreshTokenConfiguration](../../src/Unrolld.Data/Configurations/RefreshTokenConfiguration.cs); [RefreshTokenOps](../../src/Unrolld.Business/Services/RefreshTokenOps.cs). | Hash index is unique. Bulk revocation updates active refresh rows only. No explicit shared concurrency protocol exists. |
 | [Bearer events](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs), lines 12–29. | Compares account stamps, without independent ban/deletion checks. |
-| [ConsoleNotificationService](../../src/Unrolld.Business/Services/ConsoleNotificationService.cs); [business registration](../../src/Unrolld.Business/ServiceCollectionExtensions.cs). | Registered notifier logs raw reset tokens and email. No SMTP delivery is configured. |
+| [ConsoleNotificationService](../../src/Unrolld.Business/Services/ConsoleNotificationService.cs); [business registration](../../src/Unrolld.Business/ServiceCollectionExtensions.cs). | The notifier writes structured email and token fields. The Production formatter masks them. The notifier does not deliver email. |
 | [Request logging](../../src/Unrolld.Api/Middleware/RequestLoggingMiddleware.cs), lines 14–94. | Logs raw queries and Debug bodies. Masking omits current/new password names. |
 | [Authentication setup](../../src/Unrolld.Api/Helpers/AuthenticationExtensions.cs), lines 18–47. | Uses explicit JWT validation and zero skew. The production key guard counts characters, not bytes or entropy. |
 | [Rate limiting](../../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs); [Program](../../src/Unrolld.Api/Program.cs). | Registers ten-per-minute/IP limiting without a queue and startup migrations. Proxy correctness and deployment keys remain unverified. |
@@ -348,7 +347,7 @@ Do not reopen settled policy choices or treat a deferral as approval.
 Stamp-based logout/replay, no-cap issuance, independent recovery eligibility, atomic registration/reset, and common password validation need implementation.
 Complete account concurrency participation and last-working-Admin coordination are not established by existing transaction code.
 Normalized-email duplicates and legacy password incompatibilities require rollout assessment.
-Secret-bearing notifier and HTTP logs must be replaced before recovery can meet its target.
+Production console masking does not prove DEC-04. Other environments, raw HTTP values, and exception text can still expose credentials.
 Cancellation, explicit mapping, and safe structured operation logging remain standards gaps, not approved exceptions.
 
 ### Verification and operational limits

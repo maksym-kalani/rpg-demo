@@ -1,8 +1,8 @@
 # Role administration — SDD 0003
 
 - Feature: `role-administration`
-- Status: Approved
-- Approved design: Draft Git blob `dff416bee528a5b48cdb63c4f96954b16c002f7e`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `dff416bee528a5b48cdb63c4f96954b16c002f7e`, approved by the user under REVIEW-01.
 - PRD: [Role administration](../prd/0002-role-administration.md)
 - PRD source revision: Approved PRD Git blob `3021d1de6c8167554a0a108366bc501f1cc775a0`.
 - Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809`
@@ -17,7 +17,7 @@ This revision authorizes documentation and future task descriptions, not applica
 
 [Project standards](0001-project-standards.md) remain binding.
 Account access owns credential issuance and the shared account-concurrency protocol.
-Infrastructure owns JWT authentication, named policies, uniform errors, and metadata-only HTTP logs.
+Infrastructure owns JWT authentication, named policies, uniform errors, and [shared logging](0010-api-infrastructure.md#request-logging).
 Deletion owns identity removal and shared protection for the last working Admin.
 No role-removal, demotion, user-notification, or audit-query story is added.
 
@@ -156,7 +156,7 @@ Within the authorized service boundary, retain target lookup before exact-role v
 
 Use shared Problem Details with `application/problem+json`, `status`, `title`, `type`, and `traceId`.
 Authentication, authorization, validation, conflict, and unexpected-error paths must use that contract.
-TECH-11 metadata-only HTTP logs remain separate from the durable administrative audit.
+HTTP logs remain separate from the durable administrative audit.
 
 ### Authorization hierarchy
 

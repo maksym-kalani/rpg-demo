@@ -1,8 +1,8 @@
 # User deletion — SDD 0007
 
 - Feature: `user-deletion`
-- Status: Approved
-- Approved design: Draft Git blob `388711045fd81aaf78493443634b3a0220df1b93`, approved by the user under REVIEW-01.
+- Status: Approved baseline; logging revision draft.
+- Approved baseline: Draft Git blob `388711045fd81aaf78493443634b3a0220df1b93`, approved by the user under REVIEW-01.
 - PRD: [User deletion PRD](../prd/0006-user-deletion.md)
 - PRD source revision: Approved PRD Git blob `903927369d20bbf5aaa11ea6fc1c624b93e9f7a5`.
 - Codebase inspected at: `4e76979d3fb6b8e6a7effe6363ae4258407d0809`
@@ -211,8 +211,7 @@ No restoration action is added.
 
 Expected Identity and database conflicts must map to safe public errors, not raw Identity descriptions or constraint details.
 TECH-10 requires explicit Problem Details with `traceId` for all failure paths.
-TECH-11 restricts HTTP logs to method, safe route template, status, duration, and `traceId`.
-Raw route identifiers, bodies, queries, credentials, and header values must not enter HTTP logs.
+[API infrastructure](0010-api-infrastructure.md#request-logging) defines the Production formatter and its limits under TECH-11.
 Administrative audit remains separate and must follow deleted-participant privacy.
 No new deletion-audit product requirement or retention period is inferred from the old missing-actor finding.
 
