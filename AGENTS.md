@@ -31,7 +31,6 @@
 ## Integration tests
 
 - Follow [SDD 0014](docs/sdd/0014-integration-test-policy.md). Keep integration tests in `Unrolld.IntegrationTests`.
-- The initial scope contains the shared foundation and one catalog update test. Other scenarios remain deferred.
 
 ## Logging
 

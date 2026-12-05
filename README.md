@@ -40,31 +40,6 @@ dotnet run --project src/Unrolld.Api
 
 The API starts at `http://localhost:8080`. Database migrations run automatically on startup.
 
-### 5. Run tests
-
-```bash
-dotnet test Unrolld.sln
-```
-
-Run these commands inside the devenv shell. The solution command includes both unit projects and `Unrolld.IntegrationTests`.
-The integration fixture starts its own isolated PostgreSQL instance. It does not use the development database or require `devenv up`.
-
-For unit tests only:
-
-```bash
-dotnet test tests/Unrolld.Api.Tests/Unrolld.Api.Tests.csproj
-dotnet test tests/Unrolld.Business.Tests/Unrolld.Business.Tests.csproj
-```
-
-For integration tests only:
-
-```bash
-dotnet test tests/Unrolld.IntegrationTests/Unrolld.IntegrationTests.csproj
-```
-
-[SDD 0013](docs/sdd/0013-unit-test-policy.md) defines unit test rules.
-[SDD 0014](docs/sdd/0014-integration-test-policy.md) defines integration rules and separates the initial test from deferred coverage.
-
 ## EF Core migrations
 
 Create a new migration:

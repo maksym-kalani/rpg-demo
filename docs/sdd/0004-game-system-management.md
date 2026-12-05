@@ -5,12 +5,12 @@
 - Approved baseline: Draft Git blob `7a36be69a37fd759dff62d452311d34b29974e48`, approved by the user under REVIEW-01.
 - PRD: [Game system management](../prd/0003-game-system-management.md)
 - PRD source revision: Approved PRD Git blob `804b1d2c32d9c8c0d445477576e739a88ad2097c`.
-- Codebase inspected at: `4e76979`
+- Codebase inspected at: `22e0814edbc41bc20e60f40686d3c462c2fe640b`
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md), all sections; [Discovery](0005-game-system-discovery.md), Components and data; [API infrastructure](0010-api-infrastructure.md), shared authentication and errors.
 
 ## Context and constraints
 
-This document defines target management behavior for `US-GSM` and separates current source evidence from required changes.
+This document defines catalog management behavior for `US-GSM`.
 Only Admin and Moderator can create or update entries under CAT-01.
 Recognized-role discovery and Admin-only permanent deletion remain unchanged.
 The user approved this question-free SDD and its PRD under REVIEW-01.
@@ -59,10 +59,9 @@ The [Discovery SDD](0005-game-system-discovery.md) owns catalog reads and resour
 | `CoverImageUrl` | `string?` | Optional; maximum 500 characters; reject NUL. No address-format check. |
 
 The service copies submitted values without trimming or normalization.
-Current requests have the required and maximum-length attributes but no `NoNullByte` attributes.
-Add NUL validation before persistence under TECH-09.
-The service does not invoke DataAnnotations itself; the API model-validation boundary applies those attributes.
-Future direct service callers must provide equivalent validation and authorization boundaries.
+Both request models apply required, maximum-length, and `NoNullByte` validation.
+The API validates bound requests. The service also calls `RequestValidationHelper.Validate` before storage access.
+Direct service callers must provide an authorized boundary.
 No trimming, URL validation, or uniqueness check is added.
 
 ### Stored and returned fields
@@ -117,11 +116,10 @@ TECH-04 account-security coordination does not extend to catalog writes.
 | `DELETE /api/game-systems/{id:guid}` | GUID path value; no request body contract. | 204; no response body. | 404 from `NotFound()`. |
 
 The controller retains `[ApiController]` and `[Authorize(Policy = AppPolicies.RequireUser)]`.
-The target adds `[Authorize(Policy = AppPolicies.RequireModerator)]` to `Create` and `Update`.
+`Create` and `Update` require `[Authorize(Policy = AppPolicies.RequireModerator)]`.
 The delete action retains `[Authorize(Policy = AppPolicies.RequireAdmin)]`.
 [AuthorizationExtensions](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs) accepts `Admin`, `Moderator`, and `User` for `RequireUser`.
 `RequireModerator` accepts `Admin` or `Moderator`; `RequireAdmin` accepts only `Admin`.
-Current create and update actions lack the staff policy and still accept ordinary Users.
 The service does not compare an actor with an entry owner.
 No ownership boundary is required; future callers still need an authorized boundary.
 
@@ -144,16 +142,13 @@ No ownership boundary is required; future callers still need an authorized bound
 The [exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs) handles unexpected failures.
 The shared [API infrastructure SDD](0010-api-infrastructure.md) describes these mechanisms.
 
-Target errors use the shared explicit Problem Details contract with `traceId` under TECH-10.
-Meaningful statuses remain unchanged, without internal exception details.
-Current custom errors use [ProblemDetailsHelper](../../src/Unrolld.Api/Errors/ProblemDetailsHelper.cs), while direct `NotFound()` uses framework processing.
-The helper calls `WriteAsJsonAsync`; existing middleware tests expect `application/json`.
-Uniform HTTP serialization and problem content types remain implementation and verification gaps.
+Custom errors use [ProblemDetailsHelper](../../src/Unrolld.Api/Errors/ProblemDetailsHelper.cs), which writes `application/problem+json` with `traceId`.
+Direct `NotFound()` uses framework processing. Complete HTTP error coverage remains deferred.
 [API infrastructure](0010-api-infrastructure.md#request-logging) defines the Production formatter and its limits under TECH-11.
 
 ## Migration and rollout
 
-Staff-only creation and update require no schema change.
+Staff-only creation and update use the existing schema.
 Existing ordinary-User clients must stop catalog writes; deployed staff policies return 403 for those requests.
 Admin-only deletion, recognized-role reads, routes, response fields, and replacement semantics remain unchanged.
 NUL rejection tightens invalid-input handling without changing valid-input behavior.
@@ -170,57 +165,37 @@ Existing migration history:
 - [AddStringMaxLengths](../../src/Unrolld.Data/Migrations/20260417150003_AddStringMaxLengths.cs) limits `Description` and `CoverImageUrl`.
 
 Runtime configuration uses PostgreSQL through [AddData](../../src/Unrolld.Data/ServiceCollectionExtensions.cs).
-This review did not start the application, apply migrations, or access a database.
 Existing update behavior is replacement, not PATCH.
 
 ## Requirements coverage and verification
 
-The remaining checks for `US-GSM-AC-01` through `US-GSM-AC-15` are in [SDD 0014](0014-integration-test-policy.md#catalog-management).
-The initial [catalog update integration test](../../tests/Unrolld.IntegrationTests/GameSystems/UpdateGameSystemTests.cs) checks one valid Moderator replacement and its stored result.
-It verifies cleared optional cover data and preserved ID and creation time. Other callers, failures, and concurrency remain deferred.
-For `US-GSM-AC-13`, staff review covers system and edition eligibility and duplicate avoidance. No classifier or uniqueness test is required.
+[SDD 0013](0013-unit-test-policy.md) defines unit tests; [SDD 0014](0014-integration-test-policy.md#catalog-management) lists remaining integration checks.
 
-Source test files:
-
-- [GameSystemServiceTests](../../tests/Unrolld.Business.Tests/Services/GameSystemServiceTests.cs)
-- [GameSystemsControllerTests](../../tests/Unrolld.Api.Tests/Controllers/GameSystemsControllerTests.cs)
-- [GameSystemMapperTests](../../tests/Unrolld.Business.Tests/Mappers/GameSystemMapperTests.cs)
-- [ExceptionHandlingMiddlewareTests](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs)
-
-| PRD criterion | Inspected evidence |
+| PRD criterion | Current evidence |
 |---|---|
-| US-GSM-AC-01–02 | The inspected create and update actions lacked staff policies. The JWT and policy setup was inspected. |
-| US-GSM-AC-03 | `CreateAsync_WhenCalled_AddsToDbAndSetsIdAndCreatedAt`, `Create_OnSuccess_ReturnsCreatedAtAction`, and `ToResponse_OnEntity_MapsAllFields`. |
-| US-GSM-AC-04 | Both request models were inspected. |
-| US-GSM-AC-05–06 | `UpdateAsync_WhenItemExists_UpdatesFields`, `Update_OnFound_ReturnsUpdatedItem`, `UpdateAsync_WhenItemNotFound_ReturnsNull`, and `Update_OnNotFound_ReturnsNotFound`. |
-| US-GSM-AC-07–08 | `DeleteAsync_WhenItemExists_ReturnsTrue`, `Delete_OnSuccess_ReturnsNoContent`, `DeleteAsync_WhenItemNotFound_ReturnsFalse`, and `Delete_OnNotFound_ReturnsNotFound`. |
-| US-GSM-AC-09–10 | The service assignments, model snapshot, and request attributes were inspected. |
-| US-GSM-AC-11 | `Delete_RequiresAdminPolicy` checks the action policy. |
+| US-GSM-AC-01–02, US-GSM-AC-11 | Controller policies restrict writes to the required roles. The HTTP caller matrix remains deferred. |
+| US-GSM-AC-03 | `Create_OnSuccess_ReturnsCreatedAtAction` and `ToResponse_OnEntity_MapsAllFields`. |
+| US-GSM-AC-04, US-GSM-AC-14 | `CreateAsync_OnInvalidText_RejectsBeforeStorage` and `UpdateAsync_OnInvalidText_RejectsBeforeStorage`. |
+| US-GSM-AC-05–06 | `Update_OnFound_ReturnsUpdatedItem`, `Update_OnNotFound_ReturnsNotFound`, and the catalog update integration test. |
+| US-GSM-AC-07–08 | `Delete_OnSuccess_ReturnsNoContent` and `Delete_OnNotFound_ReturnsNotFound`. Persisted deletion checks remain deferred. |
+| US-GSM-AC-09–10 | Service assignments, request attributes, and the model snapshot. Provider checks remain deferred. |
+| US-GSM-AC-12, US-GSM-AC-15 | Concurrency and complete HTTP failure checks remain deferred. |
+| US-GSM-AC-13 | Staff review covers system and edition eligibility and duplicate avoidance. |
 
-The historical service tests used EF InMemory. Current unit tests follow [SDD 0013](0013-unit-test-policy.md).
-Controller unit tests directly call controllers with mocked services.
-They do not verify live HTTP binding, validation, authorization, routing, serialization, or generated Location headers.
-The representative integration test does not establish all PostgreSQL constraints, migrations, SQL behavior, or transaction guarantees.
+Unit tests use mocks and direct method calls. They do not verify HTTP or PostgreSQL behavior.
+The [integration test](../../tests/Unrolld.IntegrationTests/GameSystems/UpdateGameSystemTests.cs) uses real HTTP, Identity, and PostgreSQL.
+It checks one Moderator update: response, stored fields, cleared cover, unchanged ID and creation time.
 
 ## Open questions and risks
 
-- Catalog policy questions are resolved in CAT-01–CAT-06. The user approved this question-free document under REVIEW-01.
-- Current create and update actions lack `RequireModerator`; ordinary Users can still write.
-- Both write requests lack NUL guards. Their existing field lengths already match mapped storage.
-- Current error paths do not establish the uniform Problem Details contract required by TECH-10.
-- Physical deletion has no recovery path; soft deletion must ship separately before reviews.
-- Published-system eligibility and duplicate avoidance depend on staff, not an automatic classifier or uniqueness constraint.
-- Duplicate names and length-valid non-URL covers are accepted intentionally, not validation defects.
-- Accepted overwrites can lose edits. Provider-dependent update and delete races lack direct tests.
-- No PostgreSQL, full HTTP, application, or test execution occurred during this document revision.
+- Catalog policy questions are resolved in CAT-01–CAT-06.
+- Physical deletion has no recovery path. Soft deletion must ship before reviews.
+- Content eligibility and duplicate avoidance depend on staff, not an automatic classifier or uniqueness constraint.
+- Duplicate names and length-valid non-URL covers are accepted intentionally.
+- Overlapping updates and deletes remain provider-dependent and lack integration coverage.
 
 ## Implementation sequence
 
-This sequence defines future work. Document approval does not authorize implementation now.
-
-1. Keep controller-level `RequireUser` and deletion-level `RequireAdmin`.
-2. Add `RequireModerator` to create and update actions.
-3. Add NUL validation to both write models without changing field limits or valid text.
-4. Retain replacement, duplicate acceptance, permanent deletion, and the absence of version checks.
-5. Integrate shared Problem Details changes.
-6. Deploy the staff-only contract and retain provider-dependent race limits in client guidance.
+1. Preserve staff-only writes, Admin-only deletion, and recognized-role reads.
+2. Preserve full replacement, field validation, and duplicate-name acceptance.
+3. Add the remaining integration checks from [SDD 0014](0014-integration-test-policy.md#catalog-management).

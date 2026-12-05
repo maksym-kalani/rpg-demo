@@ -1,17 +1,11 @@
 # Kanban
 
-This board records implementation status against the revised target, not document approval.
-Seven target stories remain partially implemented. Their earlier completion labels described narrower baseline behavior.
-Question-free specifications are Approved under REVIEW-01. PRD 0001, SDD 0002, and SDD 0010 remain Draft for deferred SMTP details.
-Inherited Approved SDD 0011, StyleCop enforcement, remains unchanged.
-[SDD 0013](sdd/0013-unit-test-policy.md) is the only unit test standard.
-[SDD 0014](sdd/0014-integration-test-policy.md) defines integration testing. [IMP-22](docs-alignment-tasks/IMP-22.md) has an authorized initial foundation and one catalog update test.
-IMP-22 remains open. IMP-23 through IMP-26 and the remaining integration scenarios stay deferred.
-
-[Specification review](specification-review.md) records confirmed choices and historical review evidence.
-The alignment tickets track remaining target gaps. Acceptance requires the linked contracts, not merely document approval.
-The initial IMP-22 work does not complete its controls or other alignment tickets.
-Unresolved SMTP details still require TECH-12 refinement.
+The feature stories below are partially implemented.
+Question-free specifications are Approved. PRD 0001, SDD 0002, and SDD 0010 remain Draft for SMTP details.
+[SDD 0013](sdd/0013-unit-test-policy.md) defines unit tests; [SDD 0014](sdd/0014-integration-test-policy.md) defines integration tests.
+[IMP-22](docs-alignment-tasks/IMP-22.md) is in progress: infrastructure and one catalog update test are implemented.
+Remaining integration coverage and IMP-23 through IMP-26 are deferred.
+[Specification review](specification-review.md) records confirmed decisions.
 
 ## Partially implemented
 

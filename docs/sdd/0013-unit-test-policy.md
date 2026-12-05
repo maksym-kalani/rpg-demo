@@ -16,7 +16,7 @@ A unit test calls C# methods directly with typed arguments. It asserts the resul
 Replace dependencies with mocks. Do not start application infrastructure.
 
 This document is the only standard for unit tests in the solution.
-[SDD 0014](0014-integration-test-policy.md) defines the separate integration suite. Its initial scope contains the foundation and one catalog update test.
+[SDD 0014](0014-integration-test-policy.md) defines the separate integration suite.
 
 ## Decisions and alternatives
 

@@ -210,7 +210,7 @@ Story SDDs own their business-criterion coverage.
 ### Test conventions
 
 [SDD 0013](0013-unit-test-policy.md) is the only standard for unit tests in the solution.
-[SDD 0014](0014-integration-test-policy.md) defines integration rules, the initial foundation, and the remaining deferred checks.
+[SDD 0014](0014-integration-test-policy.md) defines integration test rules and remaining coverage.
 Keep integration tests in `Unrolld.IntegrationTests`. Do not add infrastructure or HTTP scenarios to the unit projects.
 
 ### Sources
