@@ -5,12 +5,13 @@ Seven target stories remain partially implemented. Their earlier completion labe
 Question-free specifications are Approved under REVIEW-01. PRD 0001, SDD 0002, and SDD 0010 remain Draft for deferred SMTP details.
 Inherited Approved SDD 0011, StyleCop enforcement, remains unchanged.
 [SDD 0013](sdd/0013-unit-test-policy.md) is the only unit test standard.
-[SDD 0014](sdd/0014-integration-test-policy.md) records deferred integration checks. Do not start IMP-22 through IMP-26.
+[SDD 0014](sdd/0014-integration-test-policy.md) defines integration testing. [IMP-22](docs-alignment-tasks/IMP-22.md) has an authorized initial foundation and one catalog update test.
+IMP-22 remains open. IMP-23 through IMP-26 and the remaining integration scenarios stay deferred.
 
-[Specification review](specification-review.md) records confirmed choices, current evidence, and the pending exact-revision approval.
-The alignment tickets contain 26 pending tasks: 17 implementation, five verification, three operations, and one deferred SMTP task.
-No alignment task is complete or started. Implementation must use approved linked contracts; unresolved SMTP details still require TECH-12 refinement.
-No alignment task is implemented by this documentation revision.
+[Specification review](specification-review.md) records confirmed choices and historical review evidence.
+The alignment tickets track remaining target gaps. Acceptance requires the linked contracts, not merely document approval.
+The initial IMP-22 work does not complete its controls or other alignment tickets.
+Unresolved SMTP details still require TECH-12 refinement.
 
 ## Partially implemented
 
@@ -35,7 +36,7 @@ No alignment task is implemented by this documentation revision.
 
 ## Target alignment tasks
 
-[26 alignment tickets](docs-alignment-tasks/) contain the detailed work, acceptance checks, evidence, and dependencies.
+[Alignment tickets](docs-alignment-tasks/) contain the detailed work, acceptance checks, evidence, and dependencies.
 Dependencies name prerequisite work, not completed work. Acceptance checks are future requirements, not executed results.
 Operational tasks require separate authorization before production access or changes.
 The existing limiter and stamp validator must be retained and completed, not recreated as absent features.

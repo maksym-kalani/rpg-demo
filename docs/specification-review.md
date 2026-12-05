@@ -931,8 +931,11 @@ This requirement does not claim those failure cases have been reproduced.
 
 ### TECH-16 — Which future verification scope is approved?
 
-**Current disposition:** [SDD 0013](sdd/0013-unit-test-policy.md) is the only unit test standard. The user deferred integration tests. Do not add them.
-[SDD 0014](sdd/0014-integration-test-policy.md) records the deferred scope. The earlier answer below is historical.
+**Current disposition:** [SDD 0013](sdd/0013-unit-test-policy.md) remains the only unit test standard.
+[SDD 0014](sdd/0014-integration-test-policy.md) defines the approved integration design and the remaining deferred inventory.
+The initial implementation scope is [IMP-22](docs-alignment-tasks/IMP-22.md)'s foundation and one valid Moderator catalog update test.
+Keep IMP-22 open. Broader scenarios and IMP-23 through IMP-26 require separate authorization.
+The earlier answer below is historical. It does not prohibit this initial slice or authorize all remaining scenarios.
 
 **Evidence at the review:** Existing tests used substituted Identity services, EF InMemory, and direct controller calls.
 

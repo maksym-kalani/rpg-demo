@@ -1,58 +1,169 @@
 # Integration test policy — SDD 0014
 
 - Feature: `integration-test-policy`
-- Status: Draft. Integration tests are deferred and not authorized.
-- PRD: Not applicable. This document collects deferred verification across the solution.
+- Status: Approved design. Initial implementation and feature coverage remain partial.
+- Approved scope: The integration foundation and one representative catalog update test. The remaining scenarios need separate authorization.
+- PRD: Not applicable. This document defines shared integration rules and retains the solution's remaining verification inventory.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `1fa75414ed035539646e45ff604155f2535ddb0c`
+- Codebase inspected at: `db84b4555ba20743cdbbaf2c338c4b38055dc603` before this foundation.
 - Related PRDs/SDDs: [Project standards](0001-project-standards.md#test-conventions), [Unit test policy](0013-unit-test-policy.md), and the feature SDDs linked below.
 
 ## Context and constraints
 
-[SDD 0013](0013-unit-test-policy.md) is the only standard for unit tests in the solution.
-Only unit tests can be added now. Do not add integration tests, fixtures, projects, or CI jobs.
-This draft collects deferred integration checks. It does not authorize their implementation or execution.
-The [TECH-16 record](../specification-review.md#tech-16--which-future-verification-scope-is-approved) describes the earlier scope approval, not present authorization.
+[SDD 0013](0013-unit-test-policy.md) remains the only standard for unit tests in the solution.
+This document is the integration test standard. Keep integration tests outside the unit test projects.
+The initial scope contains the shared foundation and one valid Moderator catalog replacement scenario.
+The remaining checks below stay deferred. Do not complete their tickets or add their scenarios within this initial scope.
+The [TECH-16 record](../specification-review.md#tech-16--which-future-verification-scope-is-approved) preserves the earlier decisions and the current limited authorization.
+This policy changes no product requirement or production behavior. It sets no fixed suite duration limit.
 
 ## Decisions and alternatives
 
 | Decision | Rationale and trade-offs | User-confirmed answer or explicitly adopted source |
 |---|---|---|
-| Defer all integration testing. | The solution can add only unit tests. Behavior that needs real dependencies remains unverified. | User directed that only unit tests can be added. |
-| Keep the deferred checks in this draft. | A later decision can use this inventory without copying rules into each feature SDD. | User confirmed centralization. |
-| Preserve product requirements and source evidence. | Moving a check does not change its expected behavior or show that it passed. | User confirmed the documentation scope. |
-| Keep real-provider and full HTTP checks outside the unit suite. | Unit tests do not establish provider semantics, real Identity behavior, or pipeline behavior. | [SDD 0013](0013-unit-test-policy.md) and the prior TECH-16 scope. |
+| Use a separate `Unrolld.IntegrationTests` project. | Real dependencies stay outside the unit suite. | Approved integration design. |
+| Run the production application through Kestrel in the test process. | Requests use real local HTTP without a separate application process. `TestServer` is not the selected boundary. | Approved integration design. |
+| Create a new API host and database for each test. | Tests cannot inherit another test's application or database state. Startup work repeats. | Approved isolation choice. |
+| Share one isolated PostgreSQL instance for a run. | Tests share the database engine, not database contents or application services. | Approved foundation design. |
+| Apply production migrations once to a fresh template, then clone it. | Each test gets independent migrated storage without repeating schema creation. | Approved migration optimization. |
+| Use real Identity managers and HTTP login. | Bearer requests exercise persisted accounts, token issuance, validation, and authorization. | Approved representative test design. |
+| Keep broader scenarios deferred. | One successful replacement does not establish every feature guarantee. | Initial implementation scope. |
+| Preserve the feature verification inventory. | Later work can use the original criteria without duplicating their rules. | Existing centralization decision. |
 
 ## Components and data
 
+### Project layout
+
+```text
+tests/Unrolld.IntegrationTests/
+  Unrolld.IntegrationTests.csproj
+  Infrastructure/
+    ApiFactory.cs
+    IntegrationEnvironment.cs
+    IntegrationTestBase.cs
+    IntegrationTestFramework.cs
+    PostgresRun.cs
+  GameSystems/
+    UpdateGameSystemTests.cs
+```
+
+Group scenarios by feature. Keep reusable environment, authentication preparation, and lifecycle code under `Infrastructure`.
+Do not add a generic repository or business-service replacement.
+Use xUnit and `Assert.*`. Do not use FluentAssertions.
+Name tests `Method_OnCondition_DoesThat`. Mark Arrange, Act, and Assert stages with their matching comments.
+Use explicit typed requests. Parameterize later cases only when they check the same behavior with different inputs.
+
+### Run and test lifetimes
+
+The run owns one isolated PostgreSQL 16 instance and one migrated template database.
+The initial fixture requires Linux and uses PostgreSQL binaries supplied by devenv, not the shared development database.
+It starts a private cluster with a private Unix socket and no PostgreSQL TCP listener.
+A container is not required for this provisioning mechanism. The API still listens through Kestrel on a dynamic loopback TCP port.
+
+Each test owns a new database clone, application factory, host, clients, and test key directory.
+Use per-test `IAsyncLifetime` setup and cleanup through `IntegrationTestBase`. Do not share the application as an `IClassFixture`.
+The xUnit 2 assembly runner owns run setup and awaited teardown. It does not put all classes in one collection.
+Use bounded parallel execution between independent test classes. Verify actual execution settings before increasing concurrency.
+
+Central configuration is shared code, not a shared application instance or `AppDbContext`.
+Generate distinct names for run resources and test databases. Use the temporary root supplied by `TMPDIR`.
+Validate Unix socket path limits before startup. Do not change process-wide environment variables to configure a test.
+Inject configuration before production registration reads the connection string or signing settings.
+Configure test-only signing material and an isolated DataProtection key directory.
+Never use the account's default key directory or the migration-seeded Admin credentials.
+
+### Migrations and baseline data
+
+Build the template from an empty database on every run. Apply every migration from `Unrolld.Data` in order.
+Do not use `EnsureCreated`, EF InMemory, SQLite, or a separate test schema.
+Do not omit production migrations or their role and privileged-account seeds.
+Treat those seeds as baseline data, not as credentials for test actors.
+
+Close template connections before cloning. Keep the template unchanged after preparation.
+Each test receives a database copy with the migrated schema, seed data, and migration history.
+Production startup still calls `ApplyMigrations` for each test host. It must not find pending migrations in a prepared clone.
+Do not suppress migration warnings or disable startup migration execution to make the fixture pass.
+Administrative SQL is permitted only for the isolated cluster's database lifecycle. Application data setup and reads use EF Core or Identity.
+
+The separate empty-database startup scenario remains required future coverage. Do not add it as a second test in this initial slice.
+That scenario must start the real API on an empty database and verify migration history and unchanged seed behavior.
+
+### Scenario execution
+
+Arrange application data directly through a short-lived `AppDbContext`.
+Create accounts and memberships through real `UserManager` and Identity stores.
+The authentication helper then calls the real login endpoint and returns a client with the issued bearer token.
+Do not replace bearer authentication, manufacture a fixture JWT, or disable authorization and rate limiting.
+Use a separate client for each actor. Do not change shared authorization headers between requests.
+
+The Act stage sends HTTP requests to the endpoint under test. Do not call controllers or business services directly.
+Assert the HTTP status and relevant response contract, then read committed state with a fresh context.
+Use `AsNoTracking` for verification reads. Never assert persistence from the Arrange context's tracked objects.
+For denied or failed writes, future tests must verify unchanged stored state where the contract requires it.
+
+The initial test replaces one catalog entry as a Moderator.
+It verifies the response and stored name, description, cleared cover reference, preserved ID, and preserved creation time.
+It does not establish the complete role matrix, validation boundaries, concurrency, rollback, or other catalog operations.
+
+### Resource ownership and failures
+
+Bound cluster commands, HTTP requests, and cleanup operations. Missing PostgreSQL tools must fail clearly, not skip the test.
+On setup failure, release resources already created before rethrowing the original failure.
+After each test, dispose clients and the application before deleting its database and key directory.
+Release database connections before dropping a clone. Do not clear pools owned by unrelated applications or test runs.
+Stop the private PostgreSQL instance at run completion, including failed test runs.
+Do not rely only on process-exit handlers for normal cleanup.
+Report cleanup failures without replacing the scenario's original failure. Keep useful failure diagnostics outside tracked source files.
+Preserve the production pipeline and diagnostic logging. Do not remove providers or suppress exceptions to simplify tests.
+
 ### Deferred fixtures and controls
 
-The earlier [IMP-22](../docs-alignment-tasks/IMP-22.md) plan assumed these components if work resumes:
+[IMP-22](../docs-alignment-tasks/IMP-22.md) remains open until the required foundation controls and follow-up checks are complete.
+The following capabilities are outside this initial implementation:
 
-- Isolated PostgreSQL databases and real Identity stores and managers. Do not substitute EF InMemory for relational constraints, transactions, or races.
-- An application host with routing, binding, validation, authentication, authorization, middleware, and rate limiting. The host needs real persisted Identity state.
-- Controlled clocks, operation barriers, and failure injection before and after commit. Restart scenarios need preserved test keys.
-- Test-only data, keys, and transport. Do not connect to production or send email to real recipients.
-- Reproducible local and CI execution without production access. The fixture technology, project layout, and execution commands are not selected.
+- Controlled clocks and expiry boundaries without long real-time waits.
+- Operation barriers that establish actual overlapping database operations.
+- Failure injection before and after commit, with fresh persisted-state checks.
+- Host restart with the same isolated database and preserved test keys.
+- Additional callers, failures, access matrices, privacy checks, and feature scenarios from the inventory below.
 
 ## Contracts and access control
 
-This draft does not change API contracts, access rules, schema, or operational requirements.
-The source PRDs and feature SDDs still define those contracts. Do not treat an unexecuted check as evidence.
-No integration fixture may use production credentials or change a live account.
-SMTP adapter checks remain blocked on TECH-12. Use a controlled test transport if authorization is granted later.
-Provider and host tests would not replace the separate deployment checks.
+The source PRDs and feature SDDs retain their API contracts, access rules, and operational requirements.
+No fixture may use production credentials, a development connection string, or a live account.
+No test may send email to real recipients. SMTP adapter scenarios remain deferred under TECH-12.
+A controlled notification transport can be selected when those scenarios receive separate authorization.
+Provider and host tests do not replace deployment checks for proxies, HTTPS, signing material, or persistent production keys.
 
 ## Migration and rollout
 
-No test implementation, build change, deployment, or data migration applies to this documentation change.
-The existing build and unit test commands stay active. There is no separate integration suite or CI job to disable.
-The unit test cleanup removes EF InMemory cases and cases that compose framework services. It retains isolated checks.
+Include `Unrolld.IntegrationTests` in `Unrolld.sln`. Keep the existing unit projects and their policy unchanged.
+Run the separate project for focused integration feedback. The solution test command must also execute it.
+Local and CI execution require the pinned PostgreSQL tools from the project devenv shell.
+Tests create their own cluster; starting the shared development database is not a test prerequisite.
+Keep the existing CI quality gates. A missing dependency or failed setup must not become a silent integration-test skip.
+
+No production migration, seed change, deployment, or live data change is part of this foundation.
+Do not mark deferred feature coverage complete from a successful foundation run.
 
 ## Requirements coverage and verification
 
-No standalone business PRD applies. The tables retain the deferred checks and their source criteria.
-All checks below are deferred. No check is reported as executed or passed.
+No standalone business PRD applies. The tables retain the source criteria and remaining integration checks.
+The initial implementation contains exactly one test: `Update_OnValidModeratorRequest_UpdatesStoredGameSystem`.
+It supplies representative happy-path coverage, not completion of any grouped criterion below.
+The broader inventory remains deferred. Test existence, source inspection, and executed results are separate evidence.
+
+### Foundation verification
+
+| Technical contract | Verification |
+|---|---|
+| Separate suite and real HTTP. | Discover the integration test independently and exercise the production application through Kestrel. |
+| Production schema. | Prepare the template with all production migrations and retain their history in each clone. |
+| Isolated state. | Give each test its own database and host. Check resource isolation and cleanup during implementation verification. |
+| Persisted authentication. | Create a Moderator through Identity and obtain the bearer token through the real login endpoint. |
+| Catalog replacement. | Assert HTTP 200, response fields, and the freshly read committed row in the representative test. |
+| Empty-database startup. | Deferred follow-up test. Start the real API on empty storage and verify migrations and seeds. |
+| Broader feature guarantees. | Deferred inventory below. Add scenarios only after separate authorization. |
 
 ### Account access
 
@@ -219,19 +330,22 @@ Sources: [SDD 0010](0010-api-infrastructure.md#requirements-coverage-and-verific
 
 ## Open questions and risks
 
-Integration tests have no implementation authorization. No fixture, test runner, or CI integration is selected.
-Provider behavior, real Identity behavior, HTTP enforcement, and delivery behavior remain unverified by this draft.
-No product requirement, historical test result, or release condition changes because these checks are deferred.
+The representative test does not establish the remaining provider, Identity, concurrency, privacy, or HTTP guarantees.
+Real login during setup is not full account-access coverage. A migrated template is not proof of empty-database API startup.
+The fixture does not prove deployment behavior or SMTP delivery. Those checks retain their existing boundaries.
+Resource cleanup after abrupt process termination is distinct from normal completion and handled setup failures.
 
-The active suite does not cover these paths removed during cleanup:
+Broader scenarios still require implementation and separate authorization:
 
 - Storage-dependent account issuance, bans at sign-in, refresh rotation and revocation, and successful password changes and resets.
-- Persisted catalog writes and reads, account deletion, moderation writes and history, and list-query execution.
-- API route policy enforcement, rate-limit callback registration, host formatter selection, and combined middleware error and logging behavior.
+- Catalog creation, deletion, failures, access matrices, concurrent operations, and discovery queries beyond the representative replacement.
+- Account deletion, moderation writes and history, and list-query execution.
+- Full API route enforcement, throttling, formatter selection, combined middleware failures, and startup migration scenarios.
 
 ## Implementation sequence
 
-1. Keep integration tests deferred. Add only unit tests under SDD 0013.
-2. If the user authorizes integration tests later, review this draft and select the fixture and execution rules.
-3. If the user approves that design, implement only the authorized checks with isolated test resources.
-4. Report results separately from deferred checks and from source inspection.
+1. Implement the isolated run resources, per-test environment, real HTTP authentication helper, and representative catalog update test.
+2. Run that test and the existing unit suites through the project devenv shell.
+3. Keep IMP-22 open for its remaining controls. Keep IMP-23 through IMP-26 deferred.
+4. Add the remaining scenarios only after separate authorization. Include the required empty-database startup migration test in that follow-up.
+5. Report executed checks separately from deferred inventory, temporary infrastructure probes, and source inspection.

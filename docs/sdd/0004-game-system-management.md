@@ -175,7 +175,9 @@ Existing update behavior is replacement, not PATCH.
 
 ## Requirements coverage and verification
 
-The deferred checks for `US-GSM-AC-01` through `US-GSM-AC-15` are in [SDD 0014](0014-integration-test-policy.md#catalog-management).
+The remaining checks for `US-GSM-AC-01` through `US-GSM-AC-15` are in [SDD 0014](0014-integration-test-policy.md#catalog-management).
+The initial [catalog update integration test](../../tests/Unrolld.IntegrationTests/GameSystems/UpdateGameSystemTests.cs) checks one valid Moderator replacement and its stored result.
+It verifies cleared optional cover data and preserved ID and creation time. Other callers, failures, and concurrency remain deferred.
 For `US-GSM-AC-13`, staff review covers system and edition eligibility and duplicate avoidance. No classifier or uniqueness test is required.
 
 Source test files:
@@ -195,10 +197,10 @@ Source test files:
 | US-GSM-AC-09–10 | The service assignments, model snapshot, and request attributes were inspected. |
 | US-GSM-AC-11 | `Delete_RequiresAdminPolicy` checks the action policy. |
 
-Service tests use EF InMemory.
-Controller tests directly call controllers with mocked services.
+The historical service tests used EF InMemory. Current unit tests follow [SDD 0013](0013-unit-test-policy.md).
+Controller unit tests directly call controllers with mocked services.
 They do not verify live HTTP binding, validation, authorization, routing, serialization, or generated Location headers.
-InMemory tests do not verify PostgreSQL constraints, migrations, SQL behavior, or transaction behavior.
+The representative integration test does not establish all PostgreSQL constraints, migrations, SQL behavior, or transaction guarantees.
 
 ## Open questions and risks
 
