@@ -1,16 +1,11 @@
 # Kanban
 
-This board records implementation status against the revised target, not document approval.
-Seven target stories remain partially implemented. Their earlier completion labels described narrower baseline behavior.
-Question-free specifications are Approved under REVIEW-01. PRD 0001, SDD 0002, and SDD 0010 remain Draft for deferred SMTP details.
-Inherited Approved SDD 0011, StyleCop enforcement, remains unchanged.
-[SDD 0013](sdd/0013-unit-test-policy.md) is the only unit test standard.
-[SDD 0014](sdd/0014-integration-test-policy.md) records deferred integration checks. Do not start IMP-22 through IMP-26.
-
-[Specification review](specification-review.md) records confirmed choices, current evidence, and the pending exact-revision approval.
-The alignment tickets contain 26 pending tasks: 17 implementation, five verification, three operations, and one deferred SMTP task.
-No alignment task is complete or started. Implementation must use approved linked contracts; unresolved SMTP details still require TECH-12 refinement.
-No alignment task is implemented by this documentation revision.
+The feature stories below are partially implemented.
+Question-free specifications are Approved. PRD 0001, SDD 0002, and SDD 0010 remain Draft for SMTP details.
+[SDD 0013](sdd/0013-unit-test-policy.md) defines unit tests; [SDD 0014](sdd/0014-integration-test-policy.md) defines integration tests.
+[IMP-22](docs-alignment-tasks/IMP-22.md) is in progress: infrastructure and one catalog update test are implemented.
+Remaining integration coverage and IMP-23 through IMP-26 are deferred.
+[Specification review](specification-review.md) records confirmed decisions.
 
 ## Partially implemented
 
@@ -35,7 +30,7 @@ No alignment task is implemented by this documentation revision.
 
 ## Target alignment tasks
 
-[26 alignment tickets](docs-alignment-tasks/) contain the detailed work, acceptance checks, evidence, and dependencies.
+[Alignment tickets](docs-alignment-tasks/) contain the detailed work, acceptance checks, evidence, and dependencies.
 Dependencies name prerequisite work, not completed work. Acceptance checks are future requirements, not executed results.
 Operational tasks require separate authorization before production access or changes.
 The existing limiter and stamp validator must be retained and completed, not recreated as absent features.

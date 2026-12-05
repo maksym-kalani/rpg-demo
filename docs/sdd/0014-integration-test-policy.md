@@ -1,58 +1,77 @@
 # Integration test policy — SDD 0014
 
 - Feature: `integration-test-policy`
-- Status: Draft. Integration tests are deferred and not authorized.
-- PRD: Not applicable. This document collects deferred verification across the solution.
+- Status: Approved. Feature coverage is partial.
+- PRD: Not applicable. Shared technical policy.
 - PRD source revision: Not applicable.
-- Codebase inspected at: `1fa75414ed035539646e45ff604155f2535ddb0c`
-- Related PRDs/SDDs: [Project standards](0001-project-standards.md#test-conventions), [Unit test policy](0013-unit-test-policy.md), and the feature SDDs linked below.
+- Codebase inspected at: `22e0814edbc41bc20e60f40686d3c462c2fe640b`.
+- Related PRDs/SDDs: [Project standards](0001-project-standards.md#test-conventions), [Unit test policy](0013-unit-test-policy.md), and the feature SDDs below.
 
 ## Context and constraints
 
-[SDD 0013](0013-unit-test-policy.md) is the only standard for unit tests in the solution.
-Only unit tests can be added now. Do not add integration tests, fixtures, projects, or CI jobs.
-This draft collects deferred integration checks. It does not authorize their implementation or execution.
-The [TECH-16 record](../specification-review.md#tech-16--which-future-verification-scope-is-approved) describes the earlier scope approval, not present authorization.
+Keep integration tests in `Unrolld.IntegrationTests`, separate from unit tests.
+Exercise the production API through real HTTP and PostgreSQL. Do not replace application dependencies with mocks.
 
 ## Decisions and alternatives
 
-| Decision | Rationale and trade-offs | User-confirmed answer or explicitly adopted source |
-|---|---|---|
-| Defer all integration testing. | The solution can add only unit tests. Behavior that needs real dependencies remains unverified. | User directed that only unit tests can be added. |
-| Keep the deferred checks in this draft. | A later decision can use this inventory without copying rules into each feature SDD. | User confirmed centralization. |
-| Preserve product requirements and source evidence. | Moving a check does not change its expected behavior or show that it passed. | User confirmed the documentation scope. |
-| Keep real-provider and full HTTP checks outside the unit suite. | Unit tests do not establish provider semantics, real Identity behavior, or pipeline behavior. | [SDD 0013](0013-unit-test-policy.md) and the prior TECH-16 scope. |
+| Decision | Reason |
+|---|---|
+| Kestrel in the test process, not TestServer. | Requests use a real loopback TCP connection. |
+| One PostgreSQL instance per run; one database and API host per test. | Share engine startup cost without sharing test state. |
+| Migrate a fresh template, then clone it. | Each test gets the production schema without repeating all migrations. |
 
 ## Components and data
 
-### Deferred fixtures and controls
+The fixture uses Linux and PostgreSQL 16 binaries from devenv.
+It starts a private cluster with a Unix socket and no PostgreSQL TCP listener.
+Use `TMPDIR` for temporary resources and validate socket path length before startup.
 
-The earlier [IMP-22](../docs-alignment-tasks/IMP-22.md) plan assumed these components if work resumes:
+The xUnit 2 assembly runner owns run setup and awaited teardown.
+`IntegrationTestBase` manages each test through `IAsyncLifetime`: a database clone, Kestrel host, clients, and key directory.
+Use dynamic loopback ports. Keep independent test classes eligible for bounded parallel execution.
+Do not share an API instance, `AppDbContext`, or mutable fixture data between tests.
 
-- Isolated PostgreSQL databases and real Identity stores and managers. Do not substitute EF InMemory for relational constraints, transactions, or races.
-- An application host with routing, binding, validation, authentication, authorization, middleware, and rate limiting. The host needs real persisted Identity state.
-- Controlled clocks, operation barriers, and failure injection before and after commit. Restart scenarios need preserved test keys.
-- Test-only data, keys, and transport. Do not connect to production or send email to real recipients.
-- Reproducible local and CI execution without production access. The fixture technology, project layout, and execution commands are not selected.
+Inject the connection string and signing settings before production service registration.
+Use isolated signing material and DataProtection keys. Do not change process-wide environment variables.
+
+### Test stages
+
+- Arrange: write application data through short-lived EF Core contexts; create accounts and roles through real Identity managers.
+- Authentication: call the real login endpoint. Use the issued bearer token on a separate client for each actor.
+- Act: send an HTTP request. Do not call controllers or business services directly.
+- Assert: check the HTTP result, then read committed state with a fresh `AsNoTracking` context. For denied writes, verify unchanged stored state.
+
+Use xUnit `Assert.*`, typed requests, and `Method_OnCondition_DoesThat` names.
+Mark Arrange, Act, and Assert stages with matching comments.
+Group tests by feature; keep reusable setup and lifecycle code in `Infrastructure`.
+
+### Cleanup
+
+Bound startup commands, HTTP requests, and teardown. Missing PostgreSQL tools fail the run; they do not skip tests.
+Dispose clients and the host before dropping the test database and key directory.
+Release template connections before cloning. Keep the prepared template unchanged. Do not clear unrelated connection pools.
+Stop PostgreSQL after the run, including failed runs. Release partially created resources after setup failure.
+Report cleanup errors without losing the original test failure.
 
 ## Contracts and access control
 
-This draft does not change API contracts, access rules, schema, or operational requirements.
-The source PRDs and feature SDDs still define those contracts. Do not treat an unexecuted check as evidence.
-No integration fixture may use production credentials or change a live account.
-SMTP adapter checks remain blocked on TECH-12. Use a controlled test transport if authorization is granted later.
-Provider and host tests would not replace the separate deployment checks.
+Keep production routing, binding, validation, authentication, authorization, middleware, rate limiting, and logging.
+Do not manufacture JWTs or use seeded Admin credentials for test actors.
+Use only isolated test storage, credentials, and keys. Never send email to real recipients.
+Feature contracts remain in their linked PRDs and SDDs.
 
 ## Migration and rollout
 
-No test implementation, build change, deployment, or data migration applies to this documentation change.
-The existing build and unit test commands stay active. There is no separate integration suite or CI job to disable.
-The unit test cleanup removes EF InMemory cases and cases that compose framework services. It retains isolated checks.
+Create the template from an empty database on each run. Apply every migration from `Unrolld.Data`, including production seeds.
+Do not use `EnsureCreated`, InMemory, SQLite, or a separate test schema.
+Each clone retains the schema, seed data, and migration history. API startup still runs `ApplyMigrations`.
+Administrative SQL is limited to cluster and database lifecycle operations. Application data uses EF Core or Identity.
 
 ## Requirements coverage and verification
 
-No standalone business PRD applies. The tables retain the deferred checks and their source criteria.
-All checks below are deferred. No check is reported as executed or passed.
+The [catalog update test](../../tests/Unrolld.IntegrationTests/GameSystems/UpdateGameSystemTests.cs) verifies one successful Moderator replacement.
+It checks HTTP 200, stored fields, a cleared cover reference, and unchanged ID and creation time.
+The remaining feature checks below are deferred under [IMP-22](../docs-alignment-tasks/IMP-22.md) through IMP-26.
 
 ### Account access
 
@@ -82,7 +101,7 @@ Source: [SDD 0002](0002-account-access.md#requirements-coverage-and-verification
 | US-0001-AC-20 | Password change and recovery; error responses and secret protection. | After TECH-12, simulate SMTP failures without real email. Compare public results across existence and eligibility states. |
 | US-0001-AC-21 | Renewal and revocation. | Replay just before, at, and after original expiry. Check retained rows, cleanup, and preservation of later credentials after expired replay. |
 
-The earlier [IMP-23](../docs-alignment-tasks/IMP-23.md) plan also covers these shared scenarios:
+[IMP-23](../docs-alignment-tasks/IMP-23.md) plan also covers these shared scenarios:
 
 - Use barriers for refresh/refresh, refresh/logout, refresh/replay, refresh/ban, login/deletion, reset/restriction, and role/moderation races.
 - Inject failures in registration, default membership, credentials, password changes, role audit, deletion, and moderation. Check no partial result commits.
@@ -185,7 +204,7 @@ Source: [SDD 0008](0008-user-moderation.md#requirements-coverage-and-verificatio
 | US-0007-AC-12–13 | Coordinated lifting and independent restrictions; failures; history mapping and deletion privacy. | Deny writes to deleted targets during deletion races. Check retained rows and `deleted user` for target, issuer, and lift actors without former-identity links. |
 | US-0007-AC-14–15 | Shared concurrency and atomicity; active status and natural expiry; history query and order. | Race shared account writes and check rollback, independent restrictions, and Admin access. Check one evaluation time and provider-specific expiry, Unicode, null, and UUID behavior. |
 
-The earlier [IMP-25](../docs-alignment-tasks/IMP-25.md) plan spans HTTP access and privacy across these features.
+[IMP-25](../docs-alignment-tasks/IMP-25.md) plan spans HTTP access and privacy across these features.
 Check denial without leaks in items, totals, sort order, validation, or alternate routes. Check preserved resource content and moderation text after deletion.
 These checks do not add profile, ratings, appeal, catalog UI, or external-login features.
 
@@ -219,19 +238,13 @@ Sources: [SDD 0010](0010-api-infrastructure.md#requirements-coverage-and-verific
 
 ## Open questions and risks
 
-Integration tests have no implementation authorization. No fixture, test runner, or CI integration is selected.
-Provider behavior, real Identity behavior, HTTP enforcement, and delivery behavior remain unverified by this draft.
-No product requirement, historical test result, or release condition changes because these checks are deferred.
-
-The active suite does not cover these paths removed during cleanup:
-
-- Storage-dependent account issuance, bans at sign-in, refresh rotation and revocation, and successful password changes and resets.
-- Persisted catalog writes and reads, account deletion, moderation writes and history, and list-query execution.
-- API route policy enforcement, rate-limit callback registration, host formatter selection, and combined middleware error and logging behavior.
+- Empty-database API startup has no dedicated test. Template preparation does not establish that coverage.
+- Controlled clocks, concurrency barriers, failure injection, and host restart remain unimplemented.
+- Abrupt process termination cleanup is unverified.
+- SMTP checks depend on TECH-12.
 
 ## Implementation sequence
 
-1. Keep integration tests deferred. Add only unit tests under SDD 0013.
-2. If the user authorizes integration tests later, review this draft and select the fixture and execution rules.
-3. If the user approves that design, implement only the authorized checks with isolated test resources.
-4. Report results separately from deferred checks and from source inspection.
+1. Enter the project devenv shell. The fixture starts its own PostgreSQL instance; `devenv up` is not required.
+2. Run `dotnet test tests/Unrolld.IntegrationTests/Unrolld.IntegrationTests.csproj` for integration tests.
+3. Run `dotnet test Unrolld.sln` for all tests.
