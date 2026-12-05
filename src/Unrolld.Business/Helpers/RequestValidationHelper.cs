@@ -4,7 +4,7 @@ using Unrolld.Business.Exceptions;
 
 namespace Unrolld.Business.Helpers;
 
-internal static class RequestValidation
+internal static class RequestValidationHelper
 {
     public static void ValidateId(string? id)
     {

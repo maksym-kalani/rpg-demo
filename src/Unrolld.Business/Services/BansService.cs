@@ -29,7 +29,7 @@ public class BansService(
     /// <inheritdoc />
     public async Task BanUserAsync(BanUserRequest request, CancellationToken ct = default)
     {
-        RequestValidation.Validate(request);
+        RequestValidationHelper.Validate(request);
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Banning user {UserId}", request.UserId);
         var actingUserId = authContext.GetUserIdOrThrow();
@@ -91,7 +91,7 @@ public class BansService(
     /// <inheritdoc />
     public async Task UnbanUserAsync(UnbanUserRequest request, CancellationToken ct = default)
     {
-        RequestValidation.Validate(request);
+        RequestValidationHelper.Validate(request);
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Unbanning user {UserId}", request.UserId);
         var actingUserId = authContext.GetUserIdOrThrow();
@@ -125,7 +125,7 @@ public class BansService(
     /// <inheritdoc />
     public async Task<PagedResponse<UserBanResponse>> QueryAsync(BanQueryRequest request, CancellationToken ct = default)
     {
-        RequestValidation.Validate(request);
+        RequestValidationHelper.Validate(request);
         logger.LogDebug("Querying user bans");
         IQueryable<UserBan> query = dbContext.UserBans
             .Include(b => b.User)

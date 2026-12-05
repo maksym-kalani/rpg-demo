@@ -20,7 +20,7 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
     /// <inheritdoc />
     public async Task<PagedResponse<GameSystemResponse>> GetAllAsync(GameSystemQueryRequest request, CancellationToken ct = default)
     {
-        RequestValidation.Validate(request);
+        RequestValidationHelper.Validate(request);
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Retrieving game systems page {Page} size {PageSize}", request.Page, request.PageSize);
 
@@ -48,7 +48,7 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
     /// <inheritdoc />
     public async Task<GameSystemResponse> CreateAsync(CreateGameSystemRequest request, CancellationToken ct = default)
     {
-        RequestValidation.Validate(request);
+        RequestValidationHelper.Validate(request);
         var entity = new GameSystem
         {
             Id = Guid.NewGuid(),
@@ -67,7 +67,7 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
     /// <inheritdoc />
     public async Task<GameSystemResponse?> UpdateAsync(Guid id, UpdateGameSystemRequest request, CancellationToken ct = default)
     {
-        RequestValidation.Validate(request);
+        RequestValidationHelper.Validate(request);
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Updating game system {Id}", id);
         var existing = await context.GameSystems.FindAsync([id], ct);
