@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Unrolld.Api.Errors;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Extensions;
 
 public static class ProblemDetailsExtensions
 {

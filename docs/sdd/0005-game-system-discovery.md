@@ -148,7 +148,7 @@ The [shared list query SDD](0009-shared-list-queries.md) owns the common impleme
 ### Access and failures
 
 The controller applies `[Authorize(Policy = AppPolicies.RequireUser)]` to both read actions.
-[AuthorizationExtensions](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs) accepts `Admin`, `Moderator`, and `User` for this policy.
+[AuthorizationExtensions](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs) accepts `Admin`, `Moderator`, and `User` for this policy.
 The service applies no ownership or extra role restriction.
 
 | Condition | Target contract |
@@ -167,7 +167,7 @@ The unsupported-field message is `Sort field '{0}' is not supported. Supported f
 The catalog map supplies `Name, CreatedAt` as supported fields.
 The page-offset message is `Requested page is too large.`.
 
-[ProblemDetailsJwtBearerEvents](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) checks required claims, user existence, and security-stamp equality.
+[ProblemDetailsJwtBearerEvents](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs) checks required claims, user existence, and security-stamp equality.
 The [API infrastructure SDD](0010-api-infrastructure.md) owns JWT checks and shared error output.
 Target failures use the explicit Problem Details contract with `traceId` under TECH-10 and the API infrastructure SDD.
 Current business errors use [ExceptionHandlingMiddleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs); direct `NotFound()` uses framework processing.

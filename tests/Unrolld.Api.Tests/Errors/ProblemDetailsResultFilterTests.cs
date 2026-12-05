@@ -3,11 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
-using Unrolld.Api.Helpers;
+using Unrolld.Api.Errors;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Models.Auth;
 
-namespace Unrolld.Api.Tests.Helpers;
+namespace Unrolld.Api.Tests.Errors;
 
 public class ProblemDetailsResultFilterTests
 {

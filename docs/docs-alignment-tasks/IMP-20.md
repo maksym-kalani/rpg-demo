@@ -22,4 +22,4 @@
 - [ ] HTTPS origin handling is correct through the trusted proxy. Key files and signing material are not publicly exposed or logged.
 - [ ] An isolated deployment test distinguishes source configuration from actual runtime enforcement.
 
-**Current evidence:** [RateLimitingExtensions.cs](../../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs); [Program.cs](../../src/Unrolld.Api/Program.cs); [ServiceCollectionExtensions.cs](../../src/Unrolld.Data/ServiceCollectionExtensions.cs).
+**Current evidence:** [RateLimitingExtensions.cs](../../src/Unrolld.Api/Extensions/RateLimitingExtensions.cs); [Program.cs](../../src/Unrolld.Api/Program.cs); [ServiceCollectionExtensions.cs](../../src/Unrolld.Data/ServiceCollectionExtensions.cs).

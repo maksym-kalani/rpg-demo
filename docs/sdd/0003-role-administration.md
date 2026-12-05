@@ -234,10 +234,10 @@ These facts describe source at the recorded revision. They do not override the t
 | [AuthService](../../src/Unrolld.Business/Services/AuthService.cs), lines 154–172. | Target lookup precedes the exact allowlist, duplicate check, and Identity addition. |
 | `AuthService.AssignRoleAsync`, lines 154–172. | Has no actor lookup, self/deleted-target guard, durable audit, encompassing transaction, or explicit shared concurrency retry. |
 | [AppUserRoleConfiguration](../../src/Unrolld.Data/Configurations/AppUserRoleConfiguration.cs); [model snapshot](../../src/Unrolld.Data/Migrations/AppDbContextModelSnapshot.cs). | Maps required relationships, composite membership key, and account concurrency stamp. This does not prove coordinated assignment races. |
-| [AuthorizationExtensions](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs), lines 9–15. | Defines the Admin/Moderator/User effective policy hierarchy. |
-| `AuthService`, lines 249–265; [bearer events](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs), lines 12–29. | Issuance reads current roles. Bearer validation checks the stored stamp without reloading roles into issued JWT claims. |
+| [AuthorizationExtensions](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs), lines 9–15. | Defines the Admin/Moderator/User effective policy hierarchy. |
+| `AuthService`, lines 249–265; [bearer events](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs), lines 13–30. | Issuance reads current roles. Bearer validation checks the stored stamp without reloading roles into issued JWT claims. |
 | [UsersService](../../src/Unrolld.Business/Services/UsersService.cs), lines 83–118. | Deletion removes roles but retains identifying account links. It lacks self-service and last-working-Admin coordination. |
-| [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs); [ProblemDetailsHelper](../../src/Unrolld.Api/Helpers/ProblemDetailsHelper.cs). | Maps business failures and adds trace IDs. Other HTTP error paths still need the selected uniform contract. |
+| [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs); [ProblemDetailsHelper](../../src/Unrolld.Api/Errors/ProblemDetailsHelper.cs). | Maps business failures and adds trace IDs. Other HTTP error paths still need the selected uniform contract. |
 
 ### Existing test definitions and limits
 

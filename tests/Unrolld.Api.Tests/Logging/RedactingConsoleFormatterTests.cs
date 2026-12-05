@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Unrolld.Api.Helpers;
+using Unrolld.Api.Extensions;
 using Unrolld.Api.Logging;
 
 namespace Unrolld.Api.Tests.Logging;

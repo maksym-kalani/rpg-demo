@@ -18,7 +18,7 @@ Shared list behavior remains in SDD 0009. SDD 0010 owns shared authentication, e
 ### Current-code evidence
 
 [UsersController](../../src/Unrolld.Api/Controllers/UsersController.cs), `Query`, exposes `GET /api/users` under `RequireUser`.
-[Authorization policies](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs) admit Admin, Moderator, and User through that policy.
+[Authorization policies](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs) admit Admin, Moderator, and User through that policy.
 [UsersService](../../src/Unrolld.Business/Services/UsersService.cs), `QueryAsync`, uses one request type and one response type.
 It searches usernames or emails, includes roles, and permits ban and deletion filters for every recognized role.
 [UserMapper](../../src/Unrolld.Business/Mappers/UserMapper.cs) returns `Id`, `UserName`, `Email`, `CreatedAt`, `Roles`, `IsBanned`, and `IsDeleted`.

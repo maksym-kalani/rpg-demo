@@ -23,4 +23,4 @@
 - [ ] Concurrent refresh/refresh and refresh/termination tests cannot return access usable after the committed cutoff.
 - [ ] A cleanup fault returns the committed rotation response and leaves cleanup retryable without secret logs.
 
-**Current evidence:** [AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs); [AuthController.cs](../../src/Unrolld.Api/Controllers/AuthController.cs); [ProblemDetailsJwtBearerEvents.cs](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs).
+**Current evidence:** [AuthService.cs](../../src/Unrolld.Business/Services/AuthService.cs); [AuthController.cs](../../src/Unrolld.Api/Controllers/AuthController.cs); [ProblemDetailsJwtBearerEvents.cs](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs).

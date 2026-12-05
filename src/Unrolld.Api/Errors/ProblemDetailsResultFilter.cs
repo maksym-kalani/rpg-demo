@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Unrolld.Business.Constants;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Errors;
 
 public class ProblemDetailsResultFilter : IAlwaysRunResultFilter
 {

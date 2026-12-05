@@ -35,7 +35,7 @@ SMTP refinement remains deferred under TECH-12. No reset-page UI forms part of t
 
 - `AddData()` registers PostgreSQL and Identity stores.
 - `AddBusiness()` registers scoped feature services and binds configuration.
-- API helpers register authentication, named policies, rate limiting, controllers, OpenAPI, and development tools.
+- API extension methods register authentication, named policies, rate limiting, controllers, OpenAPI, and development tools.
 - Startup continues to apply database migrations before requests reach controllers.
 - Trusted proxy processing must establish the client IP and scheme before IP-based rate limiting uses them.
 - Exception handling, automatic validation, bearer events, authorization, and rate-limit rejection share the public error contract.
@@ -186,13 +186,13 @@ Provider tests do not replace separate deployment checks.
 
 ### Sources
 
-- [Entry point](../../src/Unrolld.Api/Program.cs) and [pipeline helpers](../../src/Unrolld.Api/Helpers/WebApplicationExtensions.cs).
-- [Authentication](../../src/Unrolld.Api/Helpers/AuthenticationExtensions.cs) and [policies](../../src/Unrolld.Api/Helpers/AuthorizationExtensions.cs).
-- [Bearer events](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) and [rate limit](../../src/Unrolld.Api/Helpers/RateLimitingExtensions.cs).
-- [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs) and [error helper](../../src/Unrolld.Api/Helpers/ProblemDetailsHelper.cs).
+- [Entry point](../../src/Unrolld.Api/Program.cs) and [pipeline extensions](../../src/Unrolld.Api/Extensions/WebApplicationExtensions.cs).
+- [Authentication](../../src/Unrolld.Api/Extensions/AuthenticationExtensions.cs) and [policies](../../src/Unrolld.Api/Extensions/AuthorizationExtensions.cs).
+- [Bearer events](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs) and [rate limit](../../src/Unrolld.Api/Extensions/RateLimitingExtensions.cs).
+- [Exception middleware](../../src/Unrolld.Api/Middleware/ExceptionHandlingMiddleware.cs) and [error helper](../../src/Unrolld.Api/Errors/ProblemDetailsHelper.cs).
 - [Request logging](../../src/Unrolld.Api/Middleware/RequestLoggingMiddleware.cs) and [recovery notifier](../../src/Unrolld.Business/Services/ConsoleNotificationService.cs).
-- [Production console setup](../../src/Unrolld.Api/Helpers/ProductionLoggingExtensions.cs), [formatter](../../src/Unrolld.Api/Logging/RedactingConsoleFormatter.cs), and [formatter tests](../../tests/Unrolld.Api.Tests/Logging/RedactingConsoleFormatterTests.cs).
-- [Exception tests](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs), [logging tests](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs), and [auth-context tests](../../tests/Unrolld.Api.Tests/Helpers/AuthContextTests.cs).
+- [Production console setup](../../src/Unrolld.Api/Extensions/ProductionLoggingExtensions.cs), [formatter](../../src/Unrolld.Api/Logging/RedactingConsoleFormatter.cs), and [formatter tests](../../tests/Unrolld.Api.Tests/Logging/RedactingConsoleFormatterTests.cs).
+- [Exception tests](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs), [logging tests](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs), and [auth-context tests](../../tests/Unrolld.Api.Tests/Auth/AuthContextTests.cs).
 
 These references identify existing code and tests, not successful execution of the planned checks.
 The previous audit recorded an OpenAPI dependency update. It was not a fresh dependency-security scan.

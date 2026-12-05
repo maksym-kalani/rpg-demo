@@ -1,10 +1,9 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
-using Unrolld.Api.Constants;
 using Unrolld.Business.Constants;
 
-namespace Unrolld.Api.Helpers;
+namespace Unrolld.Api.Errors;
 
 public static class ProblemDetailsHelper
 {

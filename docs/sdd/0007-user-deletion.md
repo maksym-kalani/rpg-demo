@@ -157,7 +157,7 @@ Login and refresh recheck deletion and active-ban state inside the shared accoun
 Concurrent issuance cannot create usable credentials after a completed deletion.
 Requests already authenticated and executing are not cancelled.
 
-The current [bearer event](../../src/Unrolld.Api/Helpers/ProblemDetailsJwtBearerEvents.cs) compares stored and token security stamps.
+The current [bearer event](../../src/Unrolld.Api/Auth/ProblemDetailsJwtBearerEvents.cs) compares stored and token security stamps.
 It does not independently check deletion or active-ban state.
 Current deletion calls `RemovePasswordAsync`, but has no explicit stamp-change call.
 Substituted Identity tests cannot establish real stamp persistence or complete access cutoff.

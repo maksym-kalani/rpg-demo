@@ -8,11 +8,12 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Unrolld.Api.Helpers;
+using Unrolld.Api.Auth;
+using Unrolld.Api.Extensions;
 using Unrolld.Business.Constants;
 using Unrolld.Data.Entities;
 
-namespace Unrolld.Api.Tests.Helpers;
+namespace Unrolld.Api.Tests.Errors;
 
 public class ProblemDetailsCallbackTests
 {
