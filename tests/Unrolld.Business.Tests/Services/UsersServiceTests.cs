@@ -63,39 +63,6 @@ public sealed class UsersServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task QueryAsync_WithSearch_MatchesUserNameOrEmailSubstring()
-    {
-        // Arrange
-        await SeedUsersAsync(
-            User("user-1", "alice", "alice@example.com"),
-            User("user-2", "bob", "player@example.com"),
-            User("user-3", "charlie", "charlie@example.com"));
-
-        // Act
-        var result = await _service.QueryAsync(new UserQueryRequest { Search = "player" });
-
-        // Assert
-        var user = Assert.Single(result.Items);
-        Assert.Equal("bob", user.UserName);
-    }
-
-    [Fact]
-    public async Task QueryAsync_WithSearchDifferentCasing_MatchesRegardlessOfCase()
-    {
-        // Arrange
-        await SeedUsersAsync(
-            User("user-1", "alice", "alice@example.com"),
-            User("user-2", "bob", "bob@example.com"));
-
-        // Act
-        var result = await _service.QueryAsync(new UserQueryRequest { Search = "ALICE" });
-
-        // Assert
-        var user = Assert.Single(result.Items);
-        Assert.Equal("alice", user.UserName);
-    }
-
-    [Fact]
     public async Task QueryAsync_WithRoleFilter_ReturnsOnlyUsersAssignedThatRole()
     {
         // Arrange

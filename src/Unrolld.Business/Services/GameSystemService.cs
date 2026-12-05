@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Unrolld.Business.Interfaces;
 using Unrolld.Business.Mappers;
@@ -23,7 +25,13 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
 
         IQueryable<GameSystem> query = context.GameSystems;
         if (!string.IsNullOrWhiteSpace(request.Name))
-            query = query.Where(g => g.Name.ToLower().Contains(request.Name.ToLower()));
+        {
+            var pattern = "%" + request.Name.ToLower(CultureInfo.CurrentCulture)
+                .Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            query = query.Where(g => EF.Functions.ILike(g.Name, pattern, "\\"));
+        }
 
         var result = await query.ToPagedResponseAsync(request, SortMap, e => e.ToResponse(), ct);
         if (logger.IsEnabled(LogLevel.Debug))

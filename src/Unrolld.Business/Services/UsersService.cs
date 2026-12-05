@@ -41,8 +41,12 @@ public class UsersService(
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var search = request.Search.ToLower(CultureInfo.CurrentCulture);
-            query = query.Where(u => u.UserName!.ToLower().Contains(search) || u.Email!.ToLower().Contains(search));
+            var pattern = "%" + request.Search.ToLower(CultureInfo.CurrentCulture)
+                .Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            query = query.Where(u => EF.Functions.ILike(u.UserName!, pattern, "\\")
+                || EF.Functions.ILike(u.Email!, pattern, "\\"));
         }
 
         if (!string.IsNullOrWhiteSpace(request.Role))

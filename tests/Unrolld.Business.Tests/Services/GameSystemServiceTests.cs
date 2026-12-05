@@ -60,22 +60,6 @@ public sealed class GameSystemServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetAllAsync_OnNameFilter_ReturnsOnlyMatches()
-    {
-        _context.GameSystems.AddRange(
-            new GameSystem { Id = Guid.NewGuid(), Name = "Dungeons & Dragons", CreatedAt = DateTime.UtcNow },
-            new GameSystem { Id = Guid.NewGuid(), Name = "Pathfinder 2e", CreatedAt = DateTime.UtcNow }
-        );
-        await _context.SaveChangesAsync();
-
-        var result = await _service.GetAllAsync(new GameSystemQueryRequest { Name = "dUnGeOn" });
-
-        var item = Assert.Single(result.Items);
-        Assert.Equal("Dungeons & Dragons", item.Name);
-        Assert.Equal(1, result.TotalCount);
-    }
-
-    [Fact]
     public async Task GetByIdAsync_WhenItemExists_ReturnsItem()
     {
         var id = Guid.NewGuid();

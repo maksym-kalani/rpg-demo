@@ -98,14 +98,17 @@ Exceptions in `.editorconfig` have these limits:
   separate source-generated methods for each message.
 - `CA1707` is off only for test source files. Test names use
   `Method_OnCondition_DoesThat`, as required by the project standard.
-- `CA1304`, `CA1311`, and `CA1862` are off only in `GameSystemService.cs`
-  and `UsersService.cs`. The existing EF search expressions use
-  `ToLower().Contains()` for provider translation. A different comparison can
-  change search results or fail translation. Local conversions use explicit
-  `CurrentCulture`; query expressions keep their existing behavior.
-- `S1186` is off only in `20260713164247_AddAppUserRoleNavigation.cs`.
-  Its existing `Up` and `Down` methods contain no operations. Adding an
-  operation or exception would change migration behavior. The file stays unchanged.
+
+Catalog name and username/email searches use parameterized Npgsql `ILike` with
+an explicit escape character. Request text keeps its `CurrentCulture` lowercase
+conversion. The pattern escapes backslash, `%`, and `_` to keep literal substring
+matching. Null, empty, and whitespace-only filters add no predicate. Other spaces
+stay unchanged. PostgreSQL tests cover these cases, nullable account fields,
+Unicode, Turkish request casing, and server-side count and page queries.
+
+`AddAppUserRoleNavigation.Up` and `Down` reject a null `MigrationBuilder` with
+`ArgumentNullException`. Tests check this guard and zero operations for valid
+builders. The migration ID, designer, snapshot, and database operations stay unchanged.
 
 Body masking has a one-second regex timeout. A timeout throws; it does not
 log an unmasked body.
@@ -124,9 +127,10 @@ These checks do not change API access control or runtime data.
 
 ## Migration and rollout
 
-This change moves documentation only.
-Analyzer configuration, application code, tests, and database operations remain unchanged.
-No database migration or service restart is required.
+The search corrections require an application rollout, not a schema change.
+The existing migration keeps zero operations in both directions.
+Only invalid direct calls with a null builder change behavior: they now throw
+`ArgumentNullException`. EF Core supplies a valid builder during migration execution.
 
 ## Requirements coverage and verification
 
@@ -139,13 +143,19 @@ The table describes verification methods, not a new execution report.
 | Required naming and whitespace checks fail the formatter gate. | Style policy. | Add temporary violations; require IDE1006 or WHITESPACE and a nonzero result. Remove each fixture. |
 | Enum-member names retain mandatory coverage. | Style policy. | Build a lowercase enum-member fixture; require SA1300. Remove the fixture. |
 | Compiler and quality findings fail builds. | Quality checks. | Check Debug and Release builds with temporary CS8602, S2190, and S1764 violations. Remove the fixtures. |
-| Scoped exceptions preserve their documented limits. | Quality checks. | Compare each exception with its file scope and relevant source. |
+| Exceptions preserve their documented limits. | Quality checks. | Compare the logging and test-name exceptions with their scopes. |
+| Search remains literal and runs on PostgreSQL. | Quality checks. | Run [SearchQueryTests](../../tests/Unrolld.Business.Tests/Services/SearchQueryTests.cs) with the devenv PostgreSQL tools. |
+| The empty migration rejects invalid builders without adding operations. | Quality checks. | Run [AddAppUserRoleNavigationTests](../../tests/Unrolld.Business.Tests/Migrations/AddAppUserRoleNavigationTests.cs). |
 | Body masking keeps a finite timeout. | Quality checks. | Inspect [MaskingRegex_OnConstruction_HasFiniteTimeout](../../tests/Unrolld.Api.Tests/Middleware/RequestLoggingMiddlewareTests.cs) and run the test. |
 | Direct logs retain structured exceptions. | Quality checks. | Run [InvokeAsync_OnException_LogsStructuredMessageAndSameException](../../tests/Unrolld.Api.Tests/Middleware/ExceptionHandlingMiddlewareTests.cs). |
 
 ## Open questions and risks
 
-This documentation move introduces no new design decisions.
+The PostgreSQL fixture uses `initdb` and `pg_ctl` from the pinned devenv shell.
+It creates a temporary cluster with a private Unix socket, no TCP listener, and
+`en_US.utf8` collation. It stops the cluster and removes its files after the tests.
+Other database collations retain provider-specific behavior; these tests do not
+promise universal Unicode equivalence.
 Analyzer or SDK upgrades can change coverage. Repeat negative controls before replacing rules.
 Body masking alone does not establish complete protection of secrets in logs.
 

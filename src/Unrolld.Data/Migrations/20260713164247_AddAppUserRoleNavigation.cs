@@ -9,12 +9,12 @@ public partial class AddAppUserRoleNavigation : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
     }
 }
