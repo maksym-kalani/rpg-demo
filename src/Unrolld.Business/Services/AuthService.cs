@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -26,12 +25,6 @@ public class AuthService(
     INotificationService notificationService,
     IAuthContext authContext) : IAuthService
 {
-    private static readonly CompositeFormat BannedPermanentlyFormat = CompositeFormat.Parse(StringConstants.BannedPermanently);
-    private static readonly CompositeFormat BannedTemporarilyFormat = CompositeFormat.Parse(StringConstants.BannedTemporarily);
-    private static readonly CompositeFormat UserNotFoundFormat = CompositeFormat.Parse(StringConstants.UserNotFound);
-    private static readonly CompositeFormat InvalidRoleFormat = CompositeFormat.Parse(StringConstants.InvalidRole);
-    private static readonly CompositeFormat UserAlreadyHasRoleFormat = CompositeFormat.Parse(StringConstants.UserAlreadyHasRole);
-
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
     /// <inheritdoc />
@@ -87,8 +80,8 @@ public class AuthService(
                 throw new AuthenticationException(StringConstants.AccountLockedOut);
 
             throw new AuthenticationException(activeBan.BannedUntil is null
-                ? string.Format(CultureInfo.CurrentCulture, BannedPermanentlyFormat, activeBan.Reason)
-                : string.Format(CultureInfo.CurrentCulture, BannedTemporarilyFormat, activeBan.BannedUntil, activeBan.Reason));
+                ? StringConstants.BannedPermanently.Format(activeBan.Reason)
+                : StringConstants.BannedTemporarily.Format(activeBan.BannedUntil, activeBan.Reason));
         }
 
         if (!result.Succeeded)
@@ -161,14 +154,14 @@ public class AuthService(
     public async Task AssignRoleAsync(AssignRoleRequest request)
     {
         var user = await userManager.FindByNameAsync(request.UserName)
-            ?? throw new NotFoundException(string.Format(CultureInfo.CurrentCulture, UserNotFoundFormat, request.UserName));
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserName));
 
         var validRoles = new[] { AppRoles.Admin, AppRoles.Moderator, AppRoles.User };
         if (!validRoles.Contains(request.Role))
-            throw new BusinessValidationException(string.Format(CultureInfo.CurrentCulture, InvalidRoleFormat, request.Role, string.Join(", ", validRoles)));
+            throw new BusinessValidationException(StringConstants.InvalidRole.Format(request.Role, string.Join(", ", validRoles)));
 
         if (await userManager.IsInRoleAsync(user, request.Role))
-            throw new ConflictException(string.Format(CultureInfo.CurrentCulture, UserAlreadyHasRoleFormat, request.Role));
+            throw new ConflictException(StringConstants.UserAlreadyHasRole.Format(request.Role));
 
         var result = await userManager.AddToRoleAsync(user, request.Role);
         if (!result.Succeeded)

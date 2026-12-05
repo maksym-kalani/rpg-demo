@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -23,8 +21,6 @@ public class BansService(
     ILogger<BansService> logger,
     IAuthContext authContext) : IBansService
 {
-    private static readonly CompositeFormat UserNotFoundFormat = CompositeFormat.Parse(StringConstants.UserNotFound);
-
     private static readonly SortMap<UserBan> SortMap =
         new SortMap<UserBan>(nameof(UserBan.BannedAt), SortDirection.Desc, b => b.Id)
             .Add(nameof(UserBan.BannedAt), b => b.BannedAt)
@@ -49,7 +45,7 @@ public class BansService(
 
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
-            ?? throw new NotFoundException(string.Format(CultureInfo.CurrentCulture, UserNotFoundFormat, request.UserId));
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserId));
 
         await EnsureCanActOnAsync(actor, target);
 
@@ -99,7 +95,7 @@ public class BansService(
         var actingUserId = authContext.GetUserIdOrThrow();
         var actor = await GetUserAsync(actingUserId);
         var target = await userManager.FindByIdAsync(request.UserId)
-            ?? throw new NotFoundException(string.Format(CultureInfo.CurrentCulture, UserNotFoundFormat, request.UserId));
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(request.UserId));
 
         await EnsureCanActOnAsync(actor, target);
 

@@ -1,16 +1,13 @@
-using System.Globalization;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Unrolld.Business.Constants;
 using Unrolld.Business.Exceptions;
+using Unrolld.Business.Helpers;
 using Unrolld.Business.Models.Common;
 
 namespace Unrolld.Business.Services;
 
 internal static class PagedQueryExtensions
 {
-    private static readonly CompositeFormat UnsupportedSortFieldFormat = CompositeFormat.Parse(StringConstants.UnsupportedSortField);
-
     public static async Task<PagedResponse<TResponse>> ToPagedResponseAsync<TEntity, TResponse>(
         this IQueryable<TEntity> query,
         PagedRequest request,
@@ -48,8 +45,7 @@ internal static class PagedQueryExtensions
             : (request.SortBy, request.SortDirection);
 
         if (!sortMap.TryGet(field, out var keySelector))
-            throw new BusinessValidationException(string.Format(
-                CultureInfo.CurrentCulture, UnsupportedSortFieldFormat,
+            throw new BusinessValidationException(StringConstants.UnsupportedSortField.Format(
                 field,
                 string.Join(", ", sortMap.SupportedFields)));
 

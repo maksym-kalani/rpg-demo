@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -21,8 +20,6 @@ public class UsersService(
     IAuthContext authContext,
     ILogger<UsersService> logger) : IUsersService
 {
-    private static readonly CompositeFormat UserNotFoundFormat = CompositeFormat.Parse(StringConstants.UserNotFound);
-
     private static readonly SortMap<AppUser> SortMap =
         new SortMap<AppUser>(nameof(AppUser.UserName), SortDirection.Asc, u => u.Id)
             .Add(nameof(AppUser.UserName), u => u.UserName!)
@@ -101,7 +98,7 @@ public class UsersService(
             throw new BusinessValidationException(StringConstants.CannotDeleteSelf);
 
         var user = await userManager.FindByIdAsync(id)
-            ?? throw new NotFoundException(string.Format(CultureInfo.CurrentCulture, UserNotFoundFormat, id));
+            ?? throw new NotFoundException(StringConstants.UserNotFound.Format(id));
 
         if (user.DeletedAt is not null)
             throw new ConflictException(StringConstants.UserAlreadyDeleted);
