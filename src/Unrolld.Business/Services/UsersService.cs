@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -36,15 +35,9 @@ public class UsersService(
             .Include(u => u.UserRoles)
             .ThenInclude(ur => ur.Role);
 
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var pattern = "%" + request.Search.ToLower(CultureInfo.CurrentCulture)
-                .Replace("\\", "\\\\", StringComparison.Ordinal)
-                .Replace("%", "\\%", StringComparison.Ordinal)
-                .Replace("_", "\\_", StringComparison.Ordinal) + "%";
-            query = query.Where(u => EF.Functions.ILike(u.UserName!, pattern, "\\")
-                || EF.Functions.ILike(u.Email!, pattern, "\\"));
-        }
+        if (PostgresLikePattern.ForLiteralSubstring(request.Search) is { } pattern)
+            query = query.Where(u => EF.Functions.ILike(u.UserName!, pattern, PostgresLikePattern.EscapeCharacter)
+                || EF.Functions.ILike(u.Email!, pattern, PostgresLikePattern.EscapeCharacter));
 
         if (!string.IsNullOrWhiteSpace(request.Role))
             query = query.Where(u => u.UserRoles.Any(ur => ur.Role.Name == request.Role));

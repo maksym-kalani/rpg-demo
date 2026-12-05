@@ -1,6 +1,6 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Unrolld.Business.Helpers;
 using Unrolld.Business.Interfaces;
 using Unrolld.Business.Mappers;
 using Unrolld.Business.Models.Common;
@@ -24,14 +24,8 @@ public class GameSystemService(AppDbContext context, ILogger<GameSystemService> 
             logger.LogDebug("Retrieving game systems page {Page} size {PageSize}", request.Page, request.PageSize);
 
         IQueryable<GameSystem> query = context.GameSystems;
-        if (!string.IsNullOrWhiteSpace(request.Name))
-        {
-            var pattern = "%" + request.Name.ToLower(CultureInfo.CurrentCulture)
-                .Replace("\\", "\\\\", StringComparison.Ordinal)
-                .Replace("%", "\\%", StringComparison.Ordinal)
-                .Replace("_", "\\_", StringComparison.Ordinal) + "%";
-            query = query.Where(g => EF.Functions.ILike(g.Name, pattern, "\\"));
-        }
+        if (PostgresLikePattern.ForLiteralSubstring(request.Name) is { } pattern)
+            query = query.Where(g => EF.Functions.ILike(g.Name, pattern, PostgresLikePattern.EscapeCharacter));
 
         var result = await query.ToPagedResponseAsync(request, SortMap, e => e.ToResponse(), ct);
         if (logger.IsEnabled(LogLevel.Debug))
